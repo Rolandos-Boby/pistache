@@ -1,6 +1,7 @@
 // Pistache XL sprite generator (front view), all expressions for the desktop pet.
 // Usage: node gen3.js <outDir>   -> sheet.png + manifest.json
 const zlib = require('zlib'); const fs = require('fs'); const path = require('path');
+const { HATS, EXTRA_OVER, grid: exGrid } = require('./extras.js');
 
 // ---------- PNG encoder ----------
 function crc32(buf){let c,crc=0xffffffff;for(let n=0;n<buf.length;n++){c=(crc^buf[n])&0xff;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;crc=(crc>>>8)^c;}return (crc^0xffffffff)>>>0;}
@@ -145,6 +146,9 @@ function frame(spec){
   return out;
 }
 
+// lean the upper body sideways (listening / dancing): top rows move up to 2 px
+function shear(g,dir){ const o=g.map((r,y)=>{ const s=dir*Math.floor(Math.max(0,30-y)/11); return r.map((_,x)=>{ const sx=x-s; return sx>=0&&sx<r.length? r[sx] : ''; }); }); o.shift=g.shift; return o; }
+
 // small overlay sprites (drawn by the app above the frog)
 PAL.P='5A4A6A';
 const OVER={
@@ -170,7 +174,8 @@ const dirs=[-1,0,1];
 for(const dx of dirs)for(const dy of dirs)for(const b of [0,1]){
   frames[`idle_${dx}_${dy}_${b}`]=frame({look:[dx,dy],mouth:'smile',squash:b});
   frames[`annoyed_${dx}_${dy}_${b}`]=frame({lid:'angry',look:[dx,dy],mouth:'frown',blush:'K',squash:b});
-  frames[`listen_${dx}_${dy}_${b}`]=frame({lid:'sparkle',look:[dx,dy],mouth:'o',squash:b});
+  const lis=frame({lid:'sparkle',look:[dx,dy],mouth:'o',squash:b});
+  frames[`listenL_${dx}_${dy}_${b}`]=shear(lis,-1); frames[`listenR_${dx}_${dy}_${b}`]=shear(lis,1);
 }
 for(const b of [0,1]){
   frames[`blink1_${b}`]=frame({lid:'half',mouth:'smile',squash:b});
@@ -198,6 +203,9 @@ frames.gulp=frame({lid:'happy',mouth:'flat',blush:'K',squash:1});
 frames.grumpy=frame({lid:'angry',look:[0,0],mouth:'frown',blush:'K',anger:1,squash:1});
 frames.land=frame({lid:'closed',mouth:'flat',squash:2});
 frames.love=frame({lid:'happy',mouth:'smile',blush:'K'});
+frames.eat=frame({lid:'sparkle',look:[0,-1],mouth:'open'});
+frames.dance_0=shear(frame({lid:'happy',mouth:'grin',blush:'K'}),-1);
+frames.dance_1=shear(frame({lid:'happy',mouth:'grin',blush:'K',squash:1}),1);
 
 // ---------- pack ----------
 const names=Object.keys(frames), cols=10, rows=Math.ceil(names.length/cols);
@@ -211,11 +219,22 @@ names.forEach((n,i)=>{const fx=(i%cols)*W, fy=Math.floor(i/cols)*H; manifest.fra
   frames[n].forEach((r,y)=>r.forEach((v,x)=>{ if(!v) return; HEATS.forEach((h,k)=>{ sheets[k][fy+y][fx+x]= (h>0 && GREENS.has(v)) ? heat(v,h) : v; }); }));});
 const sheet=sheets[0];
 // overlays in an extra strip
-let ox=0; const strip=Array.from({length:12},()=>Array(120).fill(''));
-for(const [k,rows] of Object.entries(OVER)){ const gq=overGrid(rows); gq.forEach((r,y)=>r.forEach((v,x)=>{ if(v) strip[y][ox+x]=v; })); manifest.overlays[k]=[ox,0,gq[0].length,gq.length]; ox+=gq[0].length+1; }
+const ovs=[...Object.entries(OVER).map(([k,rows])=>[k,overGrid(rows)]), ...Object.entries(EXTRA_OVER).map(([k,o])=>[k,exGrid(o.rows,o.pal)])];
+let ox=0; const strip=Array.from({length:16},()=>Array(ovs.reduce((s,[,g])=>s+g[0].length+1,0)).fill(''));
+for(const [k,gq] of ovs){ gq.forEach((r,y)=>r.forEach((v,x)=>{ if(v) strip[y][ox+x]=v; })); manifest.overlays[k]=[ox,0,gq[0].length,gq.length]; ox+=gq[0].length+1; }
+// hats strip (drawn behind the frog at frame position manifest.hatAt)
+const hatKeys=Object.keys(HATS); const hatStrip=Array.from({length:22},()=>Array(hatKeys.length*25).fill(''));
+manifest.hats={}; manifest.hatAt=[8,-6];
+hatKeys.forEach((k,i)=>{ const hg=exGrid(HATS[k].rows.map(r=>r.padEnd(24,'.').slice(0,24)),HATS[k].pal); hg.forEach((r,y)=>r.forEach((v,x)=>{ if(v) hatStrip[y][i*25+x]=v; })); manifest.hats[k]=[i*25,0,24,22,HATS[k].name]; });
+// companion frogs: same art, other colours (greens -> blue, pink, gold, purple)
+const COMP=[205,335,45,275]; manifest.companions=COMP.length;
+const compSheets=COMP.map(()=>Array.from({length:rows*H},()=>Array(cols*W).fill('')));
+names.forEach((n,i)=>{const fx=(i%cols)*W, fy=Math.floor(i/cols)*H; frames[n].forEach((r,y)=>r.forEach((v,x)=>{ if(!v) return; COMP.forEach((hue,k)=>{ compSheets[k][fy+y][fx+x]= GREENS.has(v) ? (()=>{const [h,s,l]=rgb2hsl(v); return hsl2rgb(hue,s,l);})() : v; }); }));});
 const out=process.argv[2]||'.'; fs.mkdirSync(out,{recursive:true});
 sheets.forEach((s,k)=>fs.writeFileSync(path.join(out,'sheet'+k+'.png'),png(s)));
 fs.writeFileSync(path.join(out,'overlays.png'),png(strip));
+fs.writeFileSync(path.join(out,'hats.png'),png(hatStrip));
+compSheets.forEach((s,k)=>fs.writeFileSync(path.join(out,'comp'+k+'.png'),png(s)));
 fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,1));
 // app icon (.ico with PNG entries) from the neutral frame
 {
@@ -227,11 +246,11 @@ fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,1))
   fs.writeFileSync(path.join(out,'pistache.ico'),Buffer.concat([head,...dirs,...imgs]));
 }
 if(process.argv[3]==='preview'){
-  const pick=['idle_0_0_0','idle_0_0_1','sleep_0','happy_0','dscream_0','drag_0'];
-  const hat=overGrid(OVER.santa); for(const n of pick){ const f=frames[n].map(r=>r.slice()); const sh=frames[n].shift||0; hat.forEach((r,y)=>r.forEach((v,x)=>{ if(v&&f[y+sh]) f[y+sh][23+x]=v; })); frames['__'+n]=f; }
-  pick.splice(0,pick.length,...pick.map(n=>'__'+n));
-  const pc=7, pr=Math.ceil(pick.length/pc); const pv=Array.from({length:pr*(H+2)},()=>Array(pc*(W+2)).fill(''));
-  pick.forEach((n,i)=>frames[n].forEach((r,y)=>r.forEach((v,x)=>{ if(v) pv[Math.floor(i/pc)*(H+2)+y][(i%pc)*(W+2)+x]=v; })));
+  const pick=[];
+  for(const k of Object.keys(HATS)){ const hg=exGrid(HATS[k].rows.map(r=>r.padEnd(24,'.').slice(0,24)),HATS[k].pal); const base=frames['idle_0_0_0']; const f=Array.from({length:H+6},()=>Array(W).fill('')); hg.forEach((r,y)=>r.forEach((v,x)=>{ if(v&&f[y]) f[y][8+x]=v; })); base.forEach((r,y)=>r.forEach((v,x)=>{ if(v) f[y+6][x]=v; })); frames['__'+k]=f; pick.push('__'+k); }
+  frames.__lis=frames['listenL_-1_-1_0']; frames.__dance=frames.dance_1; frames.__eat=frames.eat; pick.push('__lis','__dance','__eat');
+  const pc=7, pr=Math.ceil(pick.length/pc); const PH=H+8; const pv=Array.from({length:pr*PH},()=>Array(pc*(W+2)).fill(''));
+  pick.forEach((n,i)=>frames[n].forEach((r,y)=>r.forEach((v,x)=>{ if(v&&y<PH) pv[Math.floor(i/pc)*PH+y][(i%pc)*(W+2)+x]=v; })));
   fs.writeFileSync(path.join(out,'preview.png'),png(pv,4,'F4F1EA'));
 }
 if(process.argv[3]==='eyes'){

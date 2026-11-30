@@ -20,7 +20,8 @@ namespace Pistache
         public int Scale = 3;
         public int X;
         public bool Enabled = true, Listen = true, Tongue = true, Flies = true, AutoUpdate = true, AutoConnect = true, Seasonal = true;
-        public int SleepAfter = 30;
+        public int SleepAfter = 30, FliesEaten, FilesEaten;
+        public string Hat = "auto";
         public string Repo = "Rolandos-Boby/pistache";
         public long LastUpdateCheck;
 
@@ -47,6 +48,9 @@ namespace Pistache
                         case "autoUpdate": s.AutoUpdate = v == "1"; break;
                         case "autoConnect": s.AutoConnect = v == "1"; break;
                         case "seasonal": s.Seasonal = v == "1"; break;
+                        case "hat": s.Hat = v; break;
+                        case "fliesEaten": s.FliesEaten = int.Parse(v); break;
+                        case "filesEaten": s.FilesEaten = int.Parse(v); break;
                         case "sleepAfter": s.SleepAfter = Math.Max(10, Math.Min(600, int.Parse(v))); break;
                         case "repo": s.Repo = v; break;
                         case "lastUpdateCheck": s.LastUpdateCheck = long.Parse(v); break;
@@ -70,6 +74,9 @@ namespace Pistache
                 sb.Append("autoUpdate=").Append(AutoUpdate ? 1 : 0).Append("\r\n");
                 sb.Append("autoConnect=").Append(AutoConnect ? 1 : 0).Append("\r\n");
                 sb.Append("seasonal=").Append(Seasonal ? 1 : 0).Append("\r\n");
+                sb.Append("hat=").Append(Hat).Append("\r\n");
+                sb.Append("fliesEaten=").Append(FliesEaten).Append("\r\n");
+                sb.Append("filesEaten=").Append(FilesEaten).Append("\r\n");
                 sb.Append("sleepAfter=").Append(SleepAfter).Append("\r\n");
                 sb.Append("repo=").Append(Repo).Append("\r\n");
                 sb.Append("lastUpdateCheck=").Append(LastUpdateCheck).Append("\r\n");

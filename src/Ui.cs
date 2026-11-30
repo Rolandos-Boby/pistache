@@ -1,10 +1,10 @@
-// Tray icon, cute pop-up menu and settings window.
+// Tray icon, cute pop-up menu, hat picker and settings window.
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
-using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -30,18 +30,25 @@ namespace Pistache
             p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
             p.CloseFigure(); return p;
         }
-        // a frog portrait taken from the sprite sheet, upscaled crisp
-        public static Bitmap Portrait(Sprites spr, string frame, int scale, int crop)
+        // frog portrait (optionally with its hat), crisp upscaled
+        public static Bitmap Portrait(Sprites spr, string frame, int scale, string hat, Bitmap sheet)
         {
-            var src = spr.FrameRect(frame);
-            src = new Rectangle(src.X + crop, src.Y + crop + 1, src.Width - crop * 2, src.Height - crop * 2);
-            var b = new Bitmap(src.Width * scale, src.Height * scale, PixelFormat.Format32bppArgb);
+            const int TOP = 11;    // room for the hat above the head
+            var b = new Bitmap(34 * scale, (33 + TOP) * scale, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(b))
             {
                 g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                g.DrawImage(spr.Sheets[0], new Rectangle(0, 0, b.Width, b.Height), src, GraphicsUnit.Pixel);
+                Rectangle hr;
+                if (hat != null && spr.Hats.TryGetValue(hat, out hr))
+                    g.DrawImage(spr.HatSheet, new Rectangle((spr.HatAt.X - 3) * scale, (spr.HatAt.Y - 4 + TOP) * scale, hr.Width * scale, hr.Height * scale), hr, GraphicsUnit.Pixel);
+                var src = spr.FrameRect(frame);
+                g.DrawImage(sheet ?? spr.Sheets[0], new Rectangle(-3 * scale, (TOP - 4) * scale, src.Width * scale, src.Height * scale), src, GraphicsUnit.Pixel);
             }
             return b;
+        }
+        public static Bitmap Portrait(FrogForm f, string frame, int scale)
+        {
+            return Portrait(f.Spr, frame, scale, Sprites.ResolveHat(f.S.Hat), f.IsCompanion ? f.Spr.Comps[Math.Max(0, f.Color) % f.Spr.Comps.Length] : null);
         }
     }
 
@@ -91,6 +98,7 @@ namespace Pistache
         FrogForm frog;
         PopupMenu popup;
         SettingsForm settings;
+        HatPicker hats;
 
         public Tray(FrogForm f)
         {
@@ -108,7 +116,7 @@ namespace Pistache
             menu.Items.Add("Quitter", null, delegate { frog.Quit(); });
             menu.Opening += delegate { toggle.Checked = frog.Active; toggle.Text = frog.Active ? "Pistache est activée" : "Activer Pistache"; };
             icon.ContextMenuStrip = menu;
-            icon.MouseClick += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowPopup(); };
+            icon.MouseClick += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowPopup(null); };
             icon.Visible = true;
         }
 
@@ -129,16 +137,21 @@ namespace Pistache
             }
         }
 
-        public void ShowPopup()
+        public void ShowPopup(FrogForm target)
         {
             if (popup != null && !popup.IsDisposed) { popup.Close(); popup = null; return; }
-            popup = new PopupMenu(frog, this);
+            popup = new PopupMenu(target ?? frog, this);
             popup.ShowNearTray();
         }
         public void ShowSettings()
         {
-            if (settings == null || settings.IsDisposed) settings = new SettingsForm(frog);
+            if (settings == null || settings.IsDisposed) settings = new SettingsForm(frog, this);
             settings.Show(); settings.WindowState = FormWindowState.Normal; settings.Activate();
+        }
+        public void ShowHats()
+        {
+            if (hats == null || hats.IsDisposed) hats = new HatPicker(frog);
+            hats.Show(); hats.Activate();
         }
         public void Notify(string title, string text)
         {
@@ -162,88 +175,184 @@ namespace Pistache
         }
     }
 
-    // ------------------------------------------------------------------ cute pop-up menu (left click on the tray icon)
+    // ------------------------------------------------------------------ cute pop-up menu
     class PopupMenu : Form
     {
         [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+        class Item { public string Text; public Action Do; public int Kind; public int Y, H; }   // Kind: 0 normal, 1 section title, 2 project, 3 quit
         FrogForm frog; Tray tray;
         Bitmap portrait;
-        List<KeyValuePair<string, Action>> items = new List<KeyValuePair<string, Action>>();
+        List<Item> items = new List<Item>();
         int hover = -1;
-        const int W = 250, HEAD = 92, ITEM = 38, PAD = 10;
+        const int W = 260, HEAD = 104, ITEM = 36, SECTION = 28, PAD = 10;
+
+        void Add(string text, Action a, int kind) { var it = new Item(); it.Text = text; it.Do = a; it.Kind = kind; items.Add(it); }
 
         public PopupMenu(FrogForm f, Tray t)
         {
             frog = f; tray = t;
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
             BackColor = Theme.Cream; DoubleBuffered = true; KeyPreview = true;
-            portrait = Theme.Portrait(f.Spr, f.PortraitFrame, 2, 4);
-            items.Add(new KeyValuePair<string, Action>("Ouvrir Claude", delegate { frog.OpenClaude(); }));
-            items.Add(new KeyValuePair<string, Action>(frog.Active ? "Cacher Pistache" : "Afficher Pistache", delegate { frog.SetActive(!frog.Active); }));
-            if (frog.Active)
+            portrait = Theme.Portrait(f, f.PortraitFrame, 2);
+            Add("Ouvrir Claude", delegate { frog.OpenClaude(); }, 0);
+            if (f.IsCompanion)
             {
-                items.Add(new KeyValuePair<string, Action>(frog.Sleeping ? "Réveiller Pistache" : "Faire dodo", delegate { frog.ToggleSleep(); }));
-                if (frog.S.Flies) items.Add(new KeyValuePair<string, Action>("Appeler une mouche", delegate { frog.CallFly(); }));
-                items.Add(new KeyValuePair<string, Action>("Remettre au-dessus de l'heure", delegate { frog.ResetPosition(); }));
+                Add(f.Sleeping ? "Réveiller" : "Faire dodo", delegate { frog.ToggleSleep(); }, 0);
+                Add("Chapeaux", delegate { frog.ShowHats(); }, 0);
+                Add("Renvoyer cette grenouille", delegate { frog.SendAway(); }, 3);
             }
-            items.Add(new KeyValuePair<string, Action>("Réglages", delegate { tray.ShowSettings(); }));
-            items.Add(new KeyValuePair<string, Action>("Quitter", delegate { frog.Quit(); }));
-            Size = new Size(W, HEAD + PAD + items.Count * ITEM + PAD);
+            else
+            {
+                Add(f.Active ? "Cacher Pistache" : "Afficher Pistache", delegate { frog.SetActive(!frog.Active); }, 0);
+                if (f.Active)
+                {
+                    Add(f.Sleeping ? "Réveiller Pistache" : "Faire dodo", delegate { frog.ToggleSleep(); }, 0);
+                    if (f.S.Flies) Add("Appeler une mouche", delegate { frog.CallFly(); }, 0);
+                    Add("Chapeaux", delegate { frog.ShowHats(); }, 0);
+                    Add("Remettre au-dessus de l'heure", delegate { frog.ResetPosition(); }, 0);
+                }
+                var projects = ClaudeState.RecentProjects(4);
+                if (projects.Count > 0)
+                {
+                    Add("Grenouilles par projet", null, 1);
+                    foreach (var p in projects)
+                    {
+                        string key = p.Key;
+                        Add((FrogForm.HasCompanion(key) ? "✓  " : "+  ") + ClaudeState.ProjectName(key), delegate { FrogForm.ToggleCompanion(key); }, 2);
+                    }
+                }
+                Add("Réglages", delegate { if (tray != null) tray.ShowSettings(); }, 0);
+                Add("Quitter", delegate { frog.Quit(); }, 3);
+            }
+            int y = HEAD + PAD;
+            foreach (var it in items) { it.Y = y; it.H = it.Kind == 1 ? SECTION : ITEM; y += it.H; }
+            Size = new Size(W, y + PAD);
             Region = Region.FromHrgn(CreateRoundRectRgn(0, 0, Width + 1, Height + 1, 22, 22));
         }
         public void ShowNearTray()
         {
             var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-            Location = new Point(Math.Min(wa.Right - Width - 8, Cursor.Position.X - Width / 2), wa.Bottom - Height - 8);
+            Location = new Point(Math.Max(wa.Left + 8, Math.Min(wa.Right - Width - 8, Cursor.Position.X - Width / 2)), wa.Bottom - Height - 8);
             Show(); Activate();
         }
         protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); Close(); }
         protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); base.OnKeyDown(e); }
-        int ItemAt(Point p) { if (p.Y < HEAD + PAD) return -1; int i = (p.Y - HEAD - PAD) / ITEM; return i >= 0 && i < items.Count ? i : -1; }
+        int ItemAt(Point p) { for (int i = 0; i < items.Count; i++) if (items[i].Kind != 1 && p.Y >= items[i].Y && p.Y < items[i].Y + items[i].H) return i; return -1; }
         protected override void OnMouseMove(MouseEventArgs e) { int h = ItemAt(e.Location); if (h != hover) { hover = h; Cursor = h >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); } }
         protected override void OnMouseLeave(EventArgs e) { hover = -1; Invalidate(); }
         protected override void OnMouseClick(MouseEventArgs e)
         {
-            int i = ItemAt(e.Location); if (i < 0) return;
-            var a = items[i].Value; Close(); a();
+            int i = ItemAt(e.Location); if (i < 0 || items[i].Do == null) return;
+            var a = items[i].Do; Close(); a();
         }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            // green header with the frog
             using (var b = new SolidBrush(Theme.Green)) g.FillRectangle(b, 0, 0, Width, HEAD);
             using (var b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) { g.FillEllipse(b, Width - 90, -30, 120, 90); g.FillEllipse(b, -20, HEAD - 30, 70, 50); }
             g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.DrawImage(portrait, 12, HEAD - portrait.Height - 4);
+            g.DrawImage(portrait, 10, HEAD - portrait.Height - 2);
             g.PixelOffsetMode = PixelOffsetMode.Default;
-            using (var f = Theme.Font(15f, true)) TextRenderer.DrawText(g, "Pistache", f, new Point(12 + portrait.Width + 8, 22), Color.White);
-            using (var f = Theme.Font(9f, false)) TextRenderer.DrawText(g, frog.StatusText, f, new Point(14 + portrait.Width + 8, 52), Theme.GreenLight);
-            // items
+            int tx = 14 + portrait.Width;
+            using (var f = Theme.Font(14f, true)) TextRenderer.DrawText(g, frog.ProjectName, f, new Point(tx, 18), Color.White);
+            using (var f = Theme.Font(8.5f, false))
+            {
+                TextRenderer.DrawText(g, frog.IsCompanion ? "Ne regarde que ce projet" : frog.StatusText, f, new Point(tx + 2, 48), Theme.GreenLight);
+                if (!frog.IsCompanion) TextRenderer.DrawText(g, frog.S.FliesEaten + (frog.S.FliesEaten > 1 ? " mouches gobées" : " mouche gobée"), f, new Point(tx + 2, 66), Color.FromArgb(230, 255, 255, 255));
+            }
             for (int i = 0; i < items.Count; i++)
             {
-                var r = new RectangleF(PAD, HEAD + PAD + i * ITEM + 2, Width - PAD * 2, ITEM - 4);
-                bool quit = items[i].Key == "Quitter";
+                var it = items[i];
+                if (it.Kind == 1)
+                {
+                    using (var pen = new Pen(Theme.Line)) g.DrawLine(pen, PAD + 4, it.Y + 6, Width - PAD - 4, it.Y + 6);
+                    using (var f = Theme.Font(8f, true)) TextRenderer.DrawText(g, it.Text.ToUpperInvariant(), f, new Point(PAD + 8, it.Y + 10), Theme.Muted);
+                    continue;
+                }
+                var r = new RectangleF(PAD, it.Y + 2, Width - PAD * 2, it.H - 4);
+                bool quit = it.Kind == 3;
                 if (i == hover) using (var p = Theme.Round(r, 10)) using (var b = new SolidBrush(quit ? Color.FromArgb(250, 226, 220) : Theme.GreenLight)) g.FillPath(b, p);
-                using (var b = new SolidBrush(quit ? Theme.Pink : Theme.Green)) g.FillEllipse(b, r.X + 10, r.Y + r.Height / 2 - 4, 8, 8);
-                using (var f = Theme.Font(10f, i == hover)) TextRenderer.DrawText(g, items[i].Key, f, new Point((int)r.X + 28, (int)(r.Y + r.Height / 2 - 10)), Theme.Ink);
+                if (it.Kind != 2) using (var b = new SolidBrush(quit ? Theme.Pink : Theme.Green)) g.FillEllipse(b, r.X + 10, r.Y + r.Height / 2 - 4, 8, 8);
+                using (var f = Theme.Font(10f, i == hover)) TextRenderer.DrawText(g, it.Text, f, new Point((int)r.X + (it.Kind == 2 ? 12 : 28), (int)(r.Y + r.Height / 2 - 10)), Theme.Ink);
             }
             using (var pen = new Pen(Theme.Line)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
         }
         protected override void Dispose(bool disposing) { if (disposing && portrait != null) portrait.Dispose(); base.Dispose(disposing); }
     }
 
+    // ------------------------------------------------------------------ hat picker
+    class HatPicker : Form
+    {
+        FrogForm frog;
+        List<string> keys = new List<string>();
+        List<Bitmap> pics = new List<Bitmap>();
+        int hover = -1;
+        const int CELL = 114, COLS = 4, TOPBAR = 56;
+
+        public HatPicker(FrogForm f)
+        {
+            frog = f;
+            Text = "Pistache - Chapeaux"; Icon = f.AppIcon;
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Theme.Cream; DoubleBuffered = true; AutoScaleMode = AutoScaleMode.None;
+            keys.Add("auto"); keys.Add("none"); keys.AddRange(f.Spr.HatOrder);
+            foreach (var k in keys)
+            {
+                string hat = k == "auto" ? Sprites.ResolveHat("auto") : (k == "none" ? null : k);
+                pics.Add(Theme.Portrait(f.Spr, "idle_0_0_0", 2, hat, null));
+            }
+            int rows = (keys.Count + COLS - 1) / COLS;
+            ClientSize = new Size(COLS * CELL + 20, TOPBAR + rows * (CELL + 14) + 56);
+            var close = new CuteButton("Fermer", true) { Location = new Point(ClientSize.Width - 120, ClientSize.Height - 46), Width = 104 };
+            close.Click += delegate { Close(); };
+            Controls.Add(close);
+        }
+        string Label(string k) { if (k == "auto") return "Selon la saison"; if (k == "none") return "Aucun"; string n; return frog.Spr.HatNames.TryGetValue(k, out n) ? n : k; }
+        Rectangle CellRect(int i) { return new Rectangle(10 + (i % COLS) * CELL, TOPBAR + (i / COLS) * (CELL + 14), CELL - 8, CELL + 6); }
+        int At(Point p) { for (int i = 0; i < keys.Count; i++) if (CellRect(i).Contains(p)) return i; return -1; }
+        protected override void OnMouseMove(MouseEventArgs e) { int h = At(e.Location); if (h != hover) { hover = h; Cursor = h >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); } }
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            int i = At(e.Location); if (i < 0) return;
+            frog.S.Hat = keys[i]; frog.S.Save();
+            foreach (var f in FrogForm.All) f.Redraw();
+            Invalidate();
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            using (var f = Theme.Font(13f, true)) TextRenderer.DrawText(g, "Choisis un chapeau", f, new Point(14, 14), Theme.GreenDark);
+            for (int i = 0; i < keys.Count; i++)
+            {
+                var r = CellRect(i);
+                bool sel = frog.S.Hat == keys[i];
+                using (var p = Theme.Round(r, 12))
+                {
+                    using (var b = new SolidBrush(sel ? Theme.GreenLight : (i == hover ? Color.FromArgb(246, 242, 222) : Theme.Card))) g.FillPath(b, p);
+                    using (var pen = new Pen(sel ? Theme.Green : Theme.Line, sel ? 2.5f : 1f)) g.DrawPath(pen, p);
+                }
+                g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                var pic = pics[i];
+                g.DrawImage(pic, r.X + (r.Width - pic.Width) / 2, r.Y + 4);
+                g.PixelOffsetMode = PixelOffsetMode.Default;
+                using (var f = Theme.Font(7.5f, sel)) TextRenderer.DrawText(g, Label(keys[i]), f, new Rectangle(r.X + 2, r.Bottom - 22, r.Width - 4, 20), Theme.Ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            }
+        }
+        protected override void Dispose(bool disposing) { if (disposing) foreach (var b in pics) b.Dispose(); base.Dispose(disposing); }
+    }
+
     // ------------------------------------------------------------------ settings window
     class SettingsForm : Form
     {
-        FrogForm frog;
-        Label hookStatus, updateStatus, sleepValue;
+        FrogForm frog; Tray tray;
+        Label hookStatus, updateStatus, sleepValue, hatValue;
         CuteButton hookBtn, updateBtn, installBtn;
         string updateUrl;
         int y;
 
-        public SettingsForm(FrogForm f)
+        public SettingsForm(FrogForm f, Tray t)
         {
-            frog = f;
+            frog = f; tray = t;
             Text = "Pistache - Réglages";
             Icon = f.AppIcon;
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = true;
@@ -252,15 +361,14 @@ namespace Pistache
             ClientSize = new Size(460, 700);
             AutoScaleMode = AutoScaleMode.None;
 
-            // header
             var head = new Panel { Location = new Point(0, 0), Size = new Size(460, 84), BackColor = Theme.Green };
-            var portrait = Theme.Portrait(f.Spr, "happy_0", 2, 4);
+            var portrait = Theme.Portrait(f.Spr, "happy_0", 2, Sprites.ResolveHat(f.S.Hat), null);
             head.Paint += delegate (object s, PaintEventArgs e)
             {
                 var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
                 using (var b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) { g.FillEllipse(b, 330, -40, 160, 110); g.FillEllipse(b, 250, 50, 60, 40); }
                 g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                g.DrawImage(portrait, 18, 84 - portrait.Height - 2);
+                g.DrawImage(portrait, 16, 84 - portrait.Height);
                 g.PixelOffsetMode = PixelOffsetMode.Default;
                 using (var ft = Theme.Font(17f, true)) TextRenderer.DrawText(g, "Réglages", ft, new Point(100, 16), Color.White);
                 using (var ft = Theme.Font(9f, false)) TextRenderer.DrawText(g, "Pistache v" + Program.Version + " · ta grenouille de bureau", ft, new Point(103, 50), Theme.GreenLight);
@@ -268,29 +376,25 @@ namespace Pistache
             Controls.Add(head);
             y = 98;
 
-            // --- general
             var c1 = Card("Général", 3);
             AddToggle(c1, 0, "Lancer avec Windows", "Pistache arrive toute seule au démarrage", Startup.IsEnabled(), delegate (bool v) { Startup.Set(v); });
             AddSize(c1, 1);
             AddToggle(c1, 2, "Pistache est visible", "Désactive-la sans quitter l'appli", frog.Active, delegate (bool v) { frog.SetActive(v); });
 
-            // --- behaviour
             var c2 = Card("Comportement", 5);
             AddToggle(c2, 0, "M'écouter quand je parle à Claude", "Réagit quand tu tapes ou dictes dans Claude", frog.S.Listen, delegate (bool v) { frog.S.Listen = v; frog.S.Save(); });
             AddToggle(c2, 1, "Attraper la souris avec sa langue", "Quand on l'embête trop", frog.S.Tongue, delegate (bool v) { frog.S.Tongue = v; frog.S.Save(); });
             AddToggle(c2, 2, "Mouches", "Une mouche passe de temps en temps", frog.S.Flies, delegate (bool v) { frog.S.Flies = v; frog.S.Save(); });
             AddSleep(c2, 3);
-            AddToggle(c2, 4, "Accessoires de saison", "Bonnet de Noël en décembre…", frog.S.Seasonal, delegate (bool v) { frog.S.Seasonal = v; frog.S.Save(); });
+            AddHat(c2, 4);
 
-            // --- claude
             var c3 = Card("Claude", 1);
-            hookStatus = new Label { AutoSize = false, Location = new Point(16, 40), Size = new Size(260, 40), ForeColor = Theme.Muted, BackColor = Color.Transparent };
+            hookStatus = new Label { AutoSize = false, Location = new Point(16, 40), Size = new Size(270, 44), ForeColor = Theme.Muted, BackColor = Color.Transparent };
             hookBtn = new CuteButton("", true) { Location = new Point(c3.Width - 136, 42), Width = 120 };
             hookBtn.Click += delegate { ToggleHooks(); };
             c3.Controls.Add(hookStatus); c3.Controls.Add(hookBtn);
             RefreshHooks();
 
-            // --- updates
             var c4 = Card("Mises à jour", 2);
             updateStatus = new Label { AutoSize = false, Location = new Point(16, 40), Size = new Size(270, 40), ForeColor = Theme.Muted, BackColor = Color.Transparent, Text = "Version actuelle : v" + Program.Version };
             updateBtn = new CuteButton("Vérifier", true) { Location = new Point(c4.Width - 136, 42), Width = 120 };
@@ -300,7 +404,6 @@ namespace Pistache
             c4.Controls.Add(updateStatus); c4.Controls.Add(updateBtn); c4.Controls.Add(installBtn);
             AddToggle(c4, 1, "Vérifier au démarrage", "Une fois par jour, sur GitHub (" + frog.S.Repo + ")", frog.S.AutoUpdate, delegate (bool v) { frog.S.AutoUpdate = v; frog.S.Save(); });
 
-            // footer
             var reset = new CuteButton("Remettre au-dessus de l'heure", false) { Location = new Point(18, y + 4), Width = 230 };
             reset.Click += delegate { frog.ResetPosition(); };
             var close = new CuteButton("Fermer", true) { Location = new Point(460 - 18 - 110, y + 4), Width = 110 };
@@ -340,7 +443,7 @@ namespace Pistache
             AddRowText(card, row, title, sub);
             var t = new CuteToggle { Checked = value, Location = new Point(card.Width - 64, 36 + row * 54 + 10) };
             t.Changed += delegate { changed(t.Checked); };
-            card.Controls.Add(t);
+            card.Controls.Add(t); t.BringToFront();
         }
         void AddSize(Panel card, int row)
         {
@@ -359,7 +462,7 @@ namespace Pistache
         }
         void AddSleep(Panel card, int row)
         {
-            AddRowText(card, row, "S'endort après", "Sans activité de ta part ni de Claude");
+            AddRowText(card, row, "S'endort après", "Sans activité de ta part ni de Claude", 230);
             sleepValue = new Label { AutoSize = false, Location = new Point(card.Width - 64 - 70, 36 + row * 54 + 14), Size = new Size(64, 20), TextAlign = ContentAlignment.MiddleRight, Font = Theme.Font(10f, true), ForeColor = Theme.GreenDark, BackColor = Color.Transparent };
             var minus = new CuteButton("−", false) { Location = new Point(card.Width - 64, 36 + row * 54 + 10), Width = 22, Height = 26 };
             var plus = new CuteButton("+", false) { Location = new Point(card.Width - 38, 36 + row * 54 + 10), Width = 22, Height = 26 };
@@ -369,6 +472,22 @@ namespace Pistache
             plus.Click += delegate { int i = Array.IndexOf(steps, frog.S.SleepAfter); frog.S.SleepAfter = steps[Math.Min(steps.Length - 1, (i < 0 ? 1 : i) + 1)]; frog.S.Save(); show(); };
             show();
             card.Controls.Add(sleepValue); card.Controls.Add(minus); card.Controls.Add(plus);
+            sleepValue.BringToFront(); minus.BringToFront(); plus.BringToFront();
+        }
+        void AddHat(Panel card, int row)
+        {
+            AddRowText(card, row, "Chapeau", "", 200);
+            hatValue = new Label { AutoSize = false, Location = new Point(16, 36 + row * 54 + 25), Size = new Size(220, 20), Font = Theme.Font(8.5f, false), ForeColor = Theme.Muted, BackColor = Color.Transparent };
+            Action show = delegate
+            {
+                string h = frog.S.Hat, n;
+                hatValue.Text = h == "auto" ? "Selon la saison" : h == "none" ? "Aucun" : (frog.Spr.HatNames.TryGetValue(h, out n) ? n : h);
+            };
+            show();
+            var b = new CuteButton("Choisir…", true) { Location = new Point(card.Width - 136, 36 + row * 54 + 9), Width = 120, Height = 30 };
+            b.Click += delegate { if (tray != null) tray.ShowHats(); };
+            Activated += delegate { show(); };
+            card.Controls.Add(hatValue); card.Controls.Add(b); hatValue.BringToFront(); b.BringToFront();
         }
 
         void RefreshHooks()
@@ -386,7 +505,7 @@ namespace Pistache
                 else { ClaudeHooks.Connect(); frog.S.AutoConnect = true; }
                 frog.S.Save();
                 RefreshHooks();
-                hookStatus.Text += "\r\nOuvre une nouvelle session Claude Code pour que ce soit pris en compte.";
+                hookStatus.Text += "\r\nOuvre une nouvelle session Claude Code.";
             }
             catch (Exception e) { hookStatus.Text = "Erreur : " + e.Message; }
         }

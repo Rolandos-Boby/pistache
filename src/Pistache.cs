@@ -18,13 +18,14 @@ namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.5.0";
+        public const string Version = "0.6.0";
 
         [STAThread]
         static void Main(string[] args)
         {
             if (args.Length > 0 && args[0] == "--hook") { Hook.Run(args); return; }
             if (args.Length > 1 && args[0] == "--render-ui") { RenderUi(args[1]); return; }
+            if (args.Length > 1 && args[0] == "--diag") { Diag(args[1]); return; }
             bool created;
             using (var mutex = new Mutex(true, "Local\\PistacheFrogDesktopPet", out created))
             {
@@ -44,9 +45,23 @@ namespace Pistache
             try
             {
                 using (var p = new PopupMenu(frog, null)) { p.CreateControl(); using (var b = new Bitmap(p.Width, p.Height)) { p.DrawToBitmap(b, new Rectangle(0, 0, p.Width, p.Height)); b.Save(Path.Combine(dir, "ui_popup.png")); } }
-                using (var s = new SettingsForm(frog)) { s.ShowInTaskbar = false; s.StartPosition = FormStartPosition.Manual; s.Location = new Point(-4000, -4000); s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(0, 0, s.Width, s.Height)); b.Save(Path.Combine(dir, "ui_settings.png")); } }
+                using (var s = new SettingsForm(frog, null)) { s.ShowInTaskbar = false; s.StartPosition = FormStartPosition.Manual; s.Location = new Point(-4000, -4000); s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(0, 0, s.Width, s.Height)); b.Save(Path.Combine(dir, "ui_settings.png")); } }
+                using (var h = new HatPicker(frog)) { h.ShowInTaskbar = false; h.StartPosition = FormStartPosition.Manual; h.Location = new Point(-4000, -4000); h.Show(); Application.DoEvents(); using (var b = new Bitmap(h.Width, h.Height)) { h.DrawToBitmap(b, new Rectangle(0, 0, h.Width, h.Height)); b.Save(Path.Combine(dir, "ui_hats.png")); } }
             }
             finally { frog.DisposeTray(); }
+        }
+
+        // diagnostics: what Pistache can see right now (mic, foreground window, projects)
+        static void Diag(string file)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("version " + Version);
+            sb.AppendLine("mic state (0 idle, 1 other app, 2 claude): " + Mic.State());
+            uint pid; Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out pid);
+            try { sb.AppendLine("foreground: " + Process.GetProcessById((int)pid).ProcessName); } catch { }
+            foreach (var p in ClaudeState.RecentProjects(6)) sb.AppendLine("project: " + ClaudeState.ProjectName(p.Key) + "  (" + p.Key + ")");
+            sb.AppendLine("hooks connected here: " + ClaudeHooks.IsConnectedHere());
+            File.WriteAllText(file, sb.ToString());
         }
 
         public static string DataDir
@@ -104,6 +119,8 @@ namespace Pistache
                 if (ev == "PreToolUse") { st["tools"] = ToLong(st, "tools") + 1; st["tool"] = Str(d, "tool_name"); }
                 if (ev == "PostToolUseFailure" || ev == "StopFailure") st["failAt"] = now;
                 st["cwd"] = Str(d, "cwd");
+                // the project = the folder the session started in (cwd changes when Claude cds around)
+                if (!st.ContainsKey("root") || ev == "SessionStart") st["root"] = Str(d, "cwd");
                 string tmp = file + "." + Process.GetCurrentProcess().Id + ".tmp";
                 File.WriteAllText(tmp, js.Serialize(st));
                 if (File.Exists(file)) File.Delete(file);
@@ -140,6 +157,23 @@ namespace Pistache
         [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
         [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+        public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+        [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+        [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder sb, int max);
+        [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int index);
+        [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT r, int size);
+        [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int v, int size);
+        [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+        // visible bounds of a top-level window (without the invisible resize borders)
+        public static bool VisibleRect(IntPtr h, out Rectangle rc)
+        {
+            RECT r;
+            if (DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0 && !GetWindowRect(h, out r)) { rc = Rectangle.Empty; return false; }
+            rc = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom); return true;
+        }
+        public static bool Cloaked(IntPtr h) { int v; return DwmGetWindowAttribute(h, 14, out v, 4) == 0 && v != 0; }
         [StructLayout(LayoutKind.Sequential)] public struct POINT { public int x, y; public POINT(int x, int y) { this.x = x; this.y = y; } }
         [StructLayout(LayoutKind.Sequential)] public struct SIZE { public int cx, cy; public SIZE(int cx, int cy) { this.cx = cx; this.cy = cy; } }
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
@@ -175,12 +209,15 @@ namespace Pistache
     // ------------------------------------------------------------------ sprites
     class Sprites
     {
-        public Bitmap[] Sheets;
-        public Bitmap Over;
+        public Bitmap[] Sheets, Comps;
+        public Bitmap Over, HatSheet;
         public int FW, FH, Cols;
         public Dictionary<string, int> Frames = new Dictionary<string, int>();
         public Dictionary<string, Rectangle> Overlays = new Dictionary<string, Rectangle>();
-        public Point Mouth, Hat;
+        public Dictionary<string, Rectangle> Hats = new Dictionary<string, Rectangle>();
+        public Dictionary<string, string> HatNames = new Dictionary<string, string>();
+        public List<string> HatOrder = new List<string>();
+        public Point Mouth, HatAt;
         public Dictionary<string, int> Shifts = new Dictionary<string, int>();
 
         public Sprites()
@@ -192,7 +229,11 @@ namespace Pistache
             int heats = Convert.ToInt32(m["heats"]);
             Sheets = new Bitmap[heats];
             for (int i = 0; i < heats; i++) Sheets[i] = new Bitmap(asm.GetManifestResourceStream("sheet" + i + ".png"));
+            int comps = Convert.ToInt32(m["companions"]);
+            Comps = new Bitmap[comps];
+            for (int i = 0; i < comps; i++) Comps[i] = new Bitmap(asm.GetManifestResourceStream("comp" + i + ".png"));
             Over = new Bitmap(asm.GetManifestResourceStream("overlays.png"));
+            HatSheet = new Bitmap(asm.GetManifestResourceStream("hats.png"));
             FW = Convert.ToInt32(m["frameW"]); FH = Convert.ToInt32(m["frameH"]); Cols = Convert.ToInt32(m["cols"]);
             foreach (var kv in (Dictionary<string, object>)m["frames"]) Frames[kv.Key] = Convert.ToInt32(kv.Value);
             foreach (var kv in (Dictionary<string, object>)m["overlays"])
@@ -200,8 +241,15 @@ namespace Pistache
                 var a = (object[])kv.Value;
                 Overlays[kv.Key] = new Rectangle(Convert.ToInt32(a[0]), Convert.ToInt32(a[1]), Convert.ToInt32(a[2]), Convert.ToInt32(a[3]));
             }
+            foreach (var kv in (Dictionary<string, object>)m["hats"])
+            {
+                var a = (object[])kv.Value;
+                Hats[kv.Key] = new Rectangle(Convert.ToInt32(a[0]), Convert.ToInt32(a[1]), Convert.ToInt32(a[2]), Convert.ToInt32(a[3]));
+                HatNames[kv.Key] = Convert.ToString(a[4]);
+                HatOrder.Add(kv.Key);
+            }
             foreach (var kv in (Dictionary<string, object>)m["shifts"]) Shifts[kv.Key] = Convert.ToInt32(kv.Value);
-            var ho = (object[])m["hat"]; Hat = new Point(Convert.ToInt32(ho[0]), Convert.ToInt32(ho[1]));
+            var ho = (object[])m["hatAt"]; HatAt = new Point(Convert.ToInt32(ho[0]), Convert.ToInt32(ho[1]));
             var mo = (object[])m["mouth"];
             Mouth = new Point(Convert.ToInt32(mo[0]), Convert.ToInt32(mo[1]));
         }
@@ -211,21 +259,38 @@ namespace Pistache
             if (!Frames.TryGetValue(name, out i)) i = Frames["idle_0_0_0"];
             return new Rectangle((i % Cols) * FW, (i / Cols) * FH, FW, FH);
         }
+        // hat chosen by the user, or the seasonal one ("auto"), or none
+        public static string ResolveHat(string choice)
+        {
+            if (string.IsNullOrEmpty(choice) || choice == "none") return null;
+            if (choice != "auto") return choice;
+            var d = DateTime.Now;
+            if (d.Month == 12) return "santa";
+            if (d.Month == 10) return "witch";
+            if (d.Month == 1 && d.Day <= 7) return "party";
+            if (d.Month == 7 || d.Month == 8) return "straw";
+            return null;
+        }
     }
 
     // ------------------------------------------------------------------ claude state (from hook files)
+    class SessionInfo { public string Id, Cwd, Event, Tool; public long T, PromptAt, FailAt; }
+
     class ClaudeState
     {
         public bool Busy, Attention;
-        public long BusySinceMs, LastStopMs, LastFailMs, LastPromptMs;
+        public long BusySinceMs, LastStopMs, LastStopPromptAt, LastFailMs, LastPromptMs, LastToolT;
+        public string Tool;
 
-        public void Refresh()
+        public static string ProjectKey(string cwd) { return (cwd ?? "").Replace('\\', '/').TrimEnd('/').ToLowerInvariant(); }
+        public static string ProjectName(string key) { int i = key.LastIndexOf('/'); string n = i >= 0 ? key.Substring(i + 1) : key; return n.Length == 0 ? "Projet" : n; }
+
+        public static List<SessionInfo> ReadAll()
         {
-            Busy = false; Attention = false; BusySinceMs = 0; LastStopMs = 0; LastFailMs = 0; LastPromptMs = 0;
-            long now = Program.NowMs();
+            var list = new List<SessionInfo>();
             var js = new JavaScriptSerializer();
             string[] files;
-            try { files = Directory.GetFiles(Program.SessionsDir, "*.json"); } catch { return; }
+            try { files = Directory.GetFiles(Program.SessionsDir, "*.json"); } catch { return list; }
             foreach (string f in files)
             {
                 try
@@ -233,35 +298,175 @@ namespace Pistache
                     if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(f)).TotalHours > 24) { File.Delete(f); continue; }
                     var d = js.DeserializeObject(File.ReadAllText(f)) as Dictionary<string, object>;
                     if (d == null) continue;
-                    string ev = d.ContainsKey("event") ? Convert.ToString(d["event"]) : "";
-                    long t = Hook.ToLong(d, "t"), promptAt = Hook.ToLong(d, "promptAt"), failAt = Hook.ToLong(d, "failAt");
-                    bool fresh = now - t < 10 * 60 * 1000;
-                    if (fresh && (ev == "UserPromptSubmit" || ev == "PreToolUse" || ev == "PostToolUse" || ev == "PostToolUseFailure" || ev == "SubagentStop" || ev == "PreCompact"))
-                    {
-                        Busy = true;
-                        long since = promptAt > 0 ? promptAt : t;
-                        if (BusySinceMs == 0 || since < BusySinceMs) BusySinceMs = since;
-                    }
-                    if (fresh && ev == "Notification") Attention = true;
-                    if (ev == "Stop" && t > LastStopMs) LastStopMs = t;
-                    if (failAt > LastFailMs) LastFailMs = failAt;
-                    if (promptAt > LastPromptMs) LastPromptMs = promptAt;
+                    var s = new SessionInfo();
+                    s.Id = Path.GetFileNameWithoutExtension(f);
+                    s.Event = d.ContainsKey("event") ? Convert.ToString(d["event"]) : "";
+                    s.Tool = d.ContainsKey("tool") ? Convert.ToString(d["tool"]) : "";
+                    s.Cwd = ProjectKey(d.ContainsKey("root") ? Convert.ToString(d["root"]) : (d.ContainsKey("cwd") ? Convert.ToString(d["cwd"]) : ""));
+                    s.T = Hook.ToLong(d, "t"); s.PromptAt = Hook.ToLong(d, "promptAt"); s.FailAt = Hook.ToLong(d, "failAt");
+                    list.Add(s);
                 }
                 catch { }
             }
+            return list;
+        }
+
+        // projects seen in the last hours, most recent first
+        public static List<KeyValuePair<string, long>> RecentProjects(int max)
+        {
+            var best = new Dictionary<string, long>();
+            long now = Program.NowMs();
+            foreach (var s in ReadAll())
+            {
+                if (s.Cwd.Length == 0 || now - s.T > 6L * 3600 * 1000) continue;
+                long v; if (!best.TryGetValue(s.Cwd, out v) || s.T > v) best[s.Cwd] = s.T;
+            }
+            var l = new List<KeyValuePair<string, long>>(best);
+            l.Sort((a, b) => b.Value.CompareTo(a.Value));
+            if (l.Count > max) l.RemoveRange(max, l.Count - max);
+            return l;
+        }
+
+        public void Refresh(Func<string, bool> include)
+        {
+            Busy = false; Attention = false; BusySinceMs = 0; LastStopMs = 0; LastStopPromptAt = 0; LastFailMs = 0; LastPromptMs = 0; LastToolT = 0; Tool = null;
+            long now = Program.NowMs();
+            foreach (var s in ReadAll())
+            {
+                if (include != null && !include(s.Cwd)) continue;
+                bool fresh = now - s.T < 10 * 60 * 1000;
+                string ev = s.Event;
+                if (fresh && (ev == "UserPromptSubmit" || ev == "PreToolUse" || ev == "PostToolUse" || ev == "PostToolUseFailure" || ev == "SubagentStop" || ev == "PreCompact"))
+                {
+                    Busy = true;
+                    long since = s.PromptAt > 0 ? s.PromptAt : s.T;
+                    if (BusySinceMs == 0 || since < BusySinceMs) BusySinceMs = since;
+                    if (ev == "PreToolUse" && s.T > LastToolT) { LastToolT = s.T; Tool = s.Tool; }
+                }
+                if (fresh && ev == "Notification") Attention = true;
+                if (ev == "Stop" && s.T > LastStopMs) { LastStopMs = s.T; LastStopPromptAt = s.PromptAt; }
+                if (s.FailAt > LastFailMs) LastFailMs = s.FailAt;
+                if (s.PromptAt > LastPromptMs) LastPromptMs = s.PromptAt;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ microphone in use? (Windows Core Audio sessions)
+    static class Mic
+    {
+        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
+        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceEnumerator
+        {
+            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
+            [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
+        }
+        [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceCollection
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int Item(int index, out IMMDevice device);
+        }
+        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDevice
+        {
+            [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+        }
+        [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioSessionManager2
+        {
+            [PreserveSig] int GetAudioSessionControl(IntPtr a, int b, out IntPtr c);
+            [PreserveSig] int GetSimpleAudioVolume(IntPtr a, int b, out IntPtr c);
+            [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator e);
+        }
+        [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioSessionEnumerator
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int GetSession(int index, out IAudioSessionControl2 session);
+        }
+        [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioSessionControl2
+        {
+            [PreserveSig] int GetState(out int state);
+            [PreserveSig] int GetDisplayName(out IntPtr name);
+            [PreserveSig] int SetDisplayName(IntPtr a, IntPtr b);
+            [PreserveSig] int GetIconPath(out IntPtr p);
+            [PreserveSig] int SetIconPath(IntPtr a, IntPtr b);
+            [PreserveSig] int GetGroupingParam(out Guid g);
+            [PreserveSig] int SetGroupingParam(IntPtr a, IntPtr b);
+            [PreserveSig] int RegisterAudioSessionNotification(IntPtr a);
+            [PreserveSig] int UnregisterAudioSessionNotification(IntPtr a);
+            [PreserveSig] int GetSessionIdentifier(out IntPtr s);
+            [PreserveSig] int GetSessionInstanceIdentifier(out IntPtr s);
+            [PreserveSig] int GetProcessId(out uint pid);
+        }
+
+        // returns 0 = mic idle, 1 = in use by some app, 2 = in use by Claude
+        public static int State()
+        {
+            int result = 0;
+            IMMDeviceEnumerator en = null; IMMDeviceCollection col = null;
+            try
+            {
+                en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+                if (en.EnumAudioEndpoints(1 /*capture*/, 1 /*active*/, out col) != 0 || col == null) return 0;
+                int n; col.GetCount(out n);
+                Guid iid = typeof(IAudioSessionManager2).GUID;
+                for (int i = 0; i < n; i++)
+                {
+                    IMMDevice dev = null; object o = null; IAudioSessionEnumerator se = null;
+                    try
+                    {
+                        if (col.Item(i, out dev) != 0 || dev == null) continue;
+                        if (dev.Activate(ref iid, 23 /*CLSCTX_ALL*/, IntPtr.Zero, out o) != 0 || o == null) continue;
+                        var mgr = (IAudioSessionManager2)o;
+                        if (mgr.GetSessionEnumerator(out se) != 0 || se == null) continue;
+                        int sc; se.GetCount(out sc);
+                        for (int k = 0; k < sc; k++)
+                        {
+                            IAudioSessionControl2 s = null;
+                            try
+                            {
+                                if (se.GetSession(k, out s) != 0 || s == null) continue;
+                                int st; s.GetState(out st);
+                                if (st != 1) continue;                      // AudioSessionStateActive
+                                result = Math.Max(result, 1);
+                                uint pid; s.GetProcessId(out pid);
+                                try { if (string.Equals(Process.GetProcessById((int)pid).ProcessName, "claude", StringComparison.OrdinalIgnoreCase)) result = 2; } catch { }
+                            }
+                            finally { if (s != null) Marshal.ReleaseComObject(s); }
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        if (se != null) Marshal.ReleaseComObject(se);
+                        if (o != null) Marshal.ReleaseComObject(o);
+                        if (dev != null) Marshal.ReleaseComObject(dev);
+                    }
+                }
+            }
+            catch { }
+            finally
+            {
+                if (col != null) Marshal.ReleaseComObject(col);
+                if (en != null) Marshal.ReleaseComObject(en);
+            }
+            return result;
         }
     }
 
     // ------------------------------------------------------------------ "is the user talking to Claude?"
     // Typing: the last-input time changes while the cursor did not move and no mouse button is down,
-    // and the foreground window belongs to Claude. Voice: Windows marks the microphone as in use.
-    // Nothing is recorded: only timestamps are looked at.
+    // and the foreground window belongs to Claude. Voice: an active microphone capture session.
+    // Nothing is recorded: only timestamps / "is the mic open" are looked at.
     class Listener
     {
         uint lastInputTick; Point lastCur; IntPtr lastFg; bool fgIsClaude;
         long nextFgCheck, nextMicCheck;
         public long LastKeyMs;
-        public bool MicActive;
+        public bool MicActive, MicByClaude;
         public Point ClaudeCenter;
         public bool ClaudeForeground { get { return fgIsClaude; } }
 
@@ -289,34 +494,12 @@ namespace Pistache
                 Native.RECT r;
                 if (fgIsClaude && Native.GetWindowRect(fg, out r)) ClaudeCenter = new Point((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
             }
-            if (now > nextMicCheck) { nextMicCheck = now + 700; MicActive = CheckMic(); }
-        }
-        static bool CheckMic()
-        {
-            try
+            if (now > nextMicCheck)
             {
-                using (var root = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"))
-                {
-                    if (root == null) return false;
-                    foreach (string name in root.GetSubKeyNames())
-                        using (var k = root.OpenSubKey(name))
-                        {
-                            if (k == null) continue;
-                            if (name == "NonPackaged") { foreach (string n2 in k.GetSubKeyNames()) using (var k2 = k.OpenSubKey(n2)) if (InUse(k2)) return true; }
-                            else if (InUse(k)) return true;
-                        }
-                }
+                nextMicCheck = now + 500;
+                int st = Mic.State();
+                MicActive = st > 0; MicByClaude = st == 2;
             }
-            catch { }
-            return false;
-        }
-        static bool InUse(RegistryKey k)
-        {
-            if (k == null) return false;
-            object s = k.GetValue("LastUsedTimeStart"), e = k.GetValue("LastUsedTimeStop");
-            if (s == null || e == null) return false;
-            long ls = Convert.ToInt64(s), le = Convert.ToInt64(e);
-            return ls > 0 && le == 0;
         }
     }
 
