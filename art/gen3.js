@@ -1,0 +1,244 @@
+// Pistache XL sprite generator (front view), all expressions for the desktop pet.
+// Usage: node gen3.js <outDir>   -> sheet.png + manifest.json
+const zlib = require('zlib'); const fs = require('fs'); const path = require('path');
+
+// ---------- PNG encoder ----------
+function crc32(buf){let c,crc=0xffffffff;for(let n=0;n<buf.length;n++){c=(crc^buf[n])&0xff;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;crc=(crc>>>8)^c;}return (crc^0xffffffff)>>>0;}
+function chunk(t,d){const l=Buffer.alloc(4);l.writeUInt32BE(d.length);const td=Buffer.concat([Buffer.from(t),d]);const c=Buffer.alloc(4);c.writeUInt32BE(crc32(td));return Buffer.concat([l,td,c]);}
+function png(grid,scale=1,bg=null){const h=grid.length*scale,w=grid[0].length*scale;const raw=Buffer.alloc((w*4+1)*h);
+  for(let y=0;y<h;y++){raw[y*(w*4+1)]=0;for(let x=0;x<w;x++){const v=grid[Math.floor(y/scale)][Math.floor(x/scale)]||bg;const i=y*(w*4+1)+1+x*4;
+    if(v){raw[i]=parseInt(v.slice(0,2),16);raw[i+1]=parseInt(v.slice(2,4),16);raw[i+2]=parseInt(v.slice(4,6),16);raw[i+3]=255;}}}
+  const ih=Buffer.alloc(13);ih.writeUInt32BE(w,0);ih.writeUInt32BE(h,4);ih[8]=8;ih[9]=6;
+  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);}
+
+// ---------- palette ----------
+const PAL={o:'0E0D15',D:'2F6B3A',d:'4E9A3C',g:'7BC043',h:'95D150',y:'CDEB7A',c:'FCEEB2',e:'E6BD5D',n:'C28E5C',
+  m:'422B40',a:'EFA448',A:'B8642E',p:'241624',w:'FFFFFF',t:'DE553C',T:'AE2B32',k:'F0A08C',K:'E8707A',
+  r:'EC7C86',R:'5A2438',W:'F4F4EE',G:'C9D3DA',B:'8FD3F4',b:'4FA8D8',V:'7C8BD6',z:'A99BDB',X:'D8343F'};
+const REDS={D:'7A2A2A',d:'B23A36',g:'E0574A',h:'EE7A62',y:'F7B090'};
+function rgb2hsl(h){let r=parseInt(h.slice(0,2),16)/255,g=parseInt(h.slice(2,4),16)/255,b=parseInt(h.slice(4,6),16)/255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let H=0,S=0,L=(mx+mn)/2;if(mx!==mn){const d=mx-mn;S=L>0.5?d/(2-mx-mn):d/(mx+mn);H=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;H*=60;}return [H,S,L];}
+function hsl2rgb(H,S,L){const f=n=>{const k=(n+H/30)%12,a=S*Math.min(L,1-L);return L-a*Math.max(-1,Math.min(k-3,9-k,1));};return [f(0),f(8),f(4)].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('').toUpperCase();}
+function heat(hex,t){const [H,S,L]=rgb2hsl(hex);return hsl2rgb(H+(4-H)*t,Math.min(1,S*(1+0.15*t)),L+(t*0.02));}
+const mix=(a,b,t)=>[0,2,4].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('').toUpperCase();
+
+// ---------- frog ----------
+const W=40,H=40,CX=20,OY=4;
+const P={by:22+OY,bw:32,bh:22,bn:3.0,ex:9,ey:9+OY,er:6.5,eyeR:4.6,belly:{y:26+OY,w:14,h:12},blush:{x:11,y:16+OY,w:3},mouthY:17+OY,mouthW:16};
+const se=(px,py,cx,cy,a,b,n)=>Math.pow(Math.abs((px-cx)/a),n)+Math.pow(Math.abs((py-cy)/b),n)<=1;
+
+function body(){
+  const g=Array.from({length:H},()=>Array(W).fill(''));
+  const kind=(x,y)=>{const px=x+0.5,py=y+0.5;
+    if(se(px,py,CX,P.by,P.bw/2,P.bh/2,P.bn)) return 'body';
+    for(const s of [-1,1]) if(Math.hypot(px-(CX+s*P.ex),py-P.ey)<=P.er) return 'bump';
+    return null;};
+  const ins=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&!!kind(x,y);
+  const bellyIn=(x,y)=>se(x+0.5,y+0.5,CX,P.belly.y,P.belly.w/2,P.belly.h/2,2);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const k=kind(x,y); if(!k) continue; const px=x+0.5,py=y+0.5;
+    let c='g';
+    const rimR=!ins(x+1,y)&&px>CX, rimL=!ins(x-1,y)&&px<CX, rimB=!ins(x,y+1), rimT=!ins(x,y-1);
+    if(se(px,py,CX,P.by-P.bh*0.32,P.bw*0.36,P.bh*0.28,2)) c='h';
+    if(k==='bump') c='h';
+    if(rimB||(rimR&&py>P.ey)||(rimL&&py>P.ey)) c='d';
+    if(rimT) c= px<CX-2?'y':'h';
+    if(bellyIn(x,y)&&k==='body'){const b2=(py-P.belly.y)/(P.belly.h/2); c=b2>0.55?'e':'c';
+      if(!bellyIn(x-1,y)||!bellyIn(x+1,y)) c='e'; if(!bellyIn(x,y+1)) c='n';}
+    g[y][x]=c;
+  }
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){ // arms
+    if(!g[y][x]||bellyIn(x,y)) continue; if(y+0.5<P.belly.y-P.belly.h*0.1) continue;
+    if((bellyIn(x+1,y)&&x+0.5<CX)||(bellyIn(x-1,y)&&x+0.5>CX)) g[y][x]='o';
+  }
+  for(const s of [-1,1]){ const hx=CX+s*(P.belly.w/2-1.5), hy=P.by+P.bh/2-1;
+    for(const dx of [-1,0,1]){const x=Math.floor(hx+dx),y=Math.floor(hy); if(g[y]&&g[y][x]) g[y][x]=dx===0?'T':'t';} }
+  const o=g.map(r=>r.slice());
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++) if(!g[y][x]&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>g[y+b]&&g[y+b][x+a])) o[y][x]='o';
+  return o;
+}
+
+// eye: look=[dx,dy] in -1..1 ; lid: none|half|closed|angry|tired|happy|scared|wide|squint
+function eye(g,cx,cy,side,lid,look){
+  const R=P.eyeR, x0=Math.floor(cx-R-1),x1=Math.ceil(cx+R+1),y0=Math.floor(cy-R-1),y1=Math.ceil(cy+R+1);
+  const inE=(x,y)=>Math.hypot(x+0.5-cx,y+0.5-cy)<=R;
+  if(lid==='laugh'){ const bx=Math.floor(cx), by=Math.floor(cy); const pts=[[-2,-2],[-1,-1],[0,0],[-1,1],[-2,2],[-1,-2],[0,-1],[1,0],[0,1],[-1,2]]; for(const [a,b] of pts){ const x=bx+(side<0? a : -a-1)+ (side<0?0:0), y=by+b; g[y][x]='o'; } g[by+3][bx+(side<0?-3:2)]='B'; g[by+4][bx+(side<0?-3:2)]='b'; return; }
+  if(lid==='happy'||lid==='closed'||lid==='sleep'){
+    const up = lid==='happy';
+    const r=R*0.75, ccy= up? cy+R*0.35 : cy-R*0.55;
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const d=Math.hypot(x+0.5-cx,y+0.5-ccy);
+      if((up? y+0.5<ccy : y+0.5>ccy) && Math.abs(d-r)<0.55) g[y][x]='o';}
+    return;
+  }
+  const [lx,ly]=look||[0,0];
+  const ln=Math.hypot(lx,ly)||1, ix=cx+lx/ln*1.05*(lx||ly?1:0), iy=cy+ly/ln*1.05*(lx||ly?1:0), Ri = lid==='scared'? 1.1 : (lid==='wide'? R-1.4 : R-0.45);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    if(!inE(x,y)) continue; const px=x+0.5,py=y+0.5;
+    const edge=!inE(x+1,y)||!inE(x-1,y)||!inE(x,y+1)||!inE(x,y-1);
+    let c='W'; if(py>cy+R*0.5) c='G';
+    if(Math.hypot(px-ix,py-iy)<=Ri){ c='p'; if(lid!=='scared'){ if(py>iy+Ri*0.38) c='A'; if(py>iy+Ri*0.65) c='a'; } }
+    if(edge) c='o';
+    g[y][x]=c;
+  }
+  // glints follow the iris
+  if(lid!=='scared'){
+    const gx=Math.floor(ix-Ri*0.5), gy=Math.floor(iy-Ri*0.5);
+    for(const [dx,dy] of [[0,0],[1,0],[0,1],[1,1]]) if(g[gy+dy][gx+dx]==='p') g[gy+dy][gx+dx]='w';
+    const sx=Math.floor(ix+Ri*0.4), sy=Math.floor(iy+Ri*0.15); if(g[sy][sx]==='p'||g[sy][sx]==='A') g[sy][sx]='w';
+    if(lid==='sparkle'){ // extra twinkles: attentive, interested eyes
+      for(const [ax,ay] of [[-0.55,0.35],[0.5,-0.5]]){ const qx=Math.floor(ix+Ri*ax), qy=Math.floor(iy+Ri*ay); if(g[qy][qx]==='p'||g[qy][qx]==='A'||g[qy][qx]==='a') g[qy][qx]='w'; } }
+  }
+  // lids
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    if(!inE(x,y)) continue; const px=x+0.5,py=y+0.5;
+    let lidY=null;
+    if(lid==='half') lidY=cy-0.1;
+    if(lid==='tired') lidY=cy-R*0.1;
+    if(lid==='squint') lidY=cy+R*0.1;
+    if(lid==='angry') lidY=cy-R*0.15 + side*-(px-cx)*0.6;
+    if(lidY===null) continue;
+    if(py<lidY-0.5) g[y][x]='h'; else if(py<lidY+0.5) g[y][x]='o';
+    if(lid==='squint' && py>cy+R*0.55 && py<cy+R*0.55+1) g[y][x]='o';
+  }
+}
+function hline(g,x0,x1,y,c){for(let x=x0;x<=x1;x++) g[y][x]=c;}
+function mouth(g,type){
+  const y=P.mouthY, hw=P.mouthW/2, L=Math.round(CX-hw), R=Math.round(CX+hw)-1;
+  if(type==='smile'){ g[y-1][L]='m'; g[y-1][R]='m'; hline(g,L+1,R-1,y,'m'); }
+  if(type==='grin'){ g[y-1][L]='m'; g[y-1][R]='m'; hline(g,L+1,R-1,y,'m'); let a,b;
+    for(let i=1;i<=3;i++){ const ins=Math.ceil(i*i*0.34); a=L+1+ins; b=R-1-ins; hline(g,a,b,y+i,'R'); g[y+i][a]='m'; g[y+i][b]='m'; if(i>=2) for(let x=a+1;x<b;x++) g[y+i][x]='r'; }
+    hline(g,a+1,b-1,y+4,'m'); }
+  if(type==='flat'){ hline(g,CX-3,CX+2,y,'m'); }
+  if(type==='frown'){ hline(g,CX-3,CX+2,y,'m'); g[y+1][CX-4]='m'; g[y+1][CX+3]='m'; }
+  if(type==='wavy'){ for(let x=CX-5;x<CX+5;x++) g[y+((x-(CX-5))%2)][x]='m'; }
+  if(type==='wavy2'){ for(let x=CX-5;x<CX+5;x++) g[y+1-((x-(CX-5))%2)][x]='m'; }
+  if(type==='o'){ hline(g,CX-1,CX,y,'m'); g[y+1][CX-2]='m'; g[y+1][CX+1]='m'; hline(g,CX-1,CX,y+1,'R'); hline(g,CX-1,CX,y+2,'m'); }
+  if(type==='pout'){ hline(g,CX-1,CX+2,y,'m'); g[y-1][CX+3]='m'; }
+  if(type==='open2'){ // same open mouth, trembling: 1px narrower
+    hline(g,L+3,R-3,y,'m');
+    for(let i=1;i<=4;i++){ const ins=Math.ceil(i*i*0.3)+2; const a=L+1+ins, b=R-1-ins; hline(g,a,b,y+i,'R'); g[y+i][a]='m'; g[y+i][b]='m'; if(i>=3) for(let x=a+1;x<b;x++) g[y+i][x]='r'; }
+    hline(g,CX-3,CX+2,y+5,'m'); }
+  if(type==='open'){ // wide open, tongue launched by the app
+    hline(g,L+2,R-2,y,'m');
+    for(let i=1;i<=4;i++){ const ins=Math.ceil(i*i*0.3)+1; const a=L+1+ins, b=R-1-ins; hline(g,a,b,y+i,'R'); g[y+i][a]='m'; g[y+i][b]='m';
+      if(i>=3) for(let x=a+1;x<b;x++) g[y+i][x]='r'; }
+    hline(g,CX-3,CX+2,y+5,'m'); }
+  if(type==='yawn'){ hline(g,CX-2,CX+1,y,'m'); for(let i=1;i<=3;i++){ g[y+i][CX-3]='m'; g[y+i][CX+2]='m'; hline(g,CX-2,CX+1,y+i,i===3?'r':'R'); } hline(g,CX-2,CX+1,y+4,'m'); }
+}
+function stampS(g,rows,x0,y0){rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!=='.'&&g[y0+y]&&x0+x>=0&&x0+x<W) g[y0+y][x0+x]=c;}));}
+
+const BASE=body();
+// spec: {lid, look, mouth, blush:'k'|'K'|null, anger, sweat, red, squash, stretch}
+function frame(spec){
+  const g=BASE.map(r=>r.slice());
+  for(const s of [-1,1]) for(let i=0;i<P.blush.w;i++){ const x=s<0? CX-P.blush.x-i : CX+P.blush.x+i-1; if(g[P.blush.y][x]&&spec.blush!==null) g[P.blush.y][x]=spec.blush||'k'; }
+  for(const s of [-1,1]) eye(g,CX+s*P.ex,P.ey,s,spec.lid||'none',spec.look);
+  mouth(g,spec.mouth||'smile');
+  const top=Math.floor(P.ey-P.er);
+  if(spec.anger) stampS(g,['.X.X.','XX.XX','.....','XX.XX','.X.X.'],Math.round(CX+P.ex+P.er-2),Math.max(0,top-2));
+  if(spec.sweat) stampS(g,['.B.','BBb','BBb','.b.'],Math.round(CX-P.ex-P.er-1),Math.floor(P.ey-1));
+  let out=g;
+  if(spec.red){ out=out.map(r=>r.map(c=>c in REDS? heat(PAL[c],spec.red) : c)); }
+  out=out.map(r=>r.map(c=>!c?'':(c.length===6?c:PAL[c])));
+  if(spec.squash){ for(let i=0;i<spec.squash;i++){ const R=26+OY; out=out.map((r,y)=> y===0? r.map(()=>'') : (y<=R? out[y-1].slice(): r.slice())); } }
+  if(spec.stretch){ for(let i=0;i<spec.stretch;i++){ const R=24+OY; out=out.map((r,y)=> y<R? (out[y+1]||r).slice(): r.slice()); } }
+  out.shift=(spec.squash||0)-(spec.stretch||0);   // how far the head moved (for hats)
+  return out;
+}
+
+// small overlay sprites (drawn by the app above the frog)
+PAL.P='5A4A6A';
+const OVER={
+  z:['zzz','.z.','zzz'],
+  Z:['zzzz','..z.','.z..','zzzz'],
+  bang:['.oo.','oXXo','oXXo','oXXo','.oo.','oXXo','.oo.'],
+  dot:['.oo.','oWWo','oWWo','.oo.'],
+  steam:['.WW.','WWWW','WGGW','.WW.'],
+  heart:['.o.o.','oKoKo','oKKKo','.oKo.','..o..'],
+  drop:['.B.','BWB','BBb','.b.'],
+  ha:['K.K.KKK','K.K.K.K','KKK.KKK','K.K.K.K','K.K.K.K'],
+  fly0:['bb.bb','bbpbb','.ppp.','..p..'],
+  fly1:['.....','bbpbb','bppPb','..p..'],
+  santa:['........oWW.','.......oXWWo','......oXXoo.','....ooXXXo..','...oXXXXTo..','..oXXXXXTo..','.oWWWWWWWWo.','.oWWWWWWWWo.','..oooooooo..'],
+  waveL:['.o','o.','o.','.o'],
+  waveR:['o.','.o','.o','o.'],
+};
+const overGrid=(rows)=>{const h=rows.length,w=Math.max(...rows.map(r=>r.length));return Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>{const c=rows[y][x]; return !c||c==='.'?'':PAL[c];}));};
+
+// ---------- build all frames ----------
+const frames={};
+const dirs=[-1,0,1];
+for(const dx of dirs)for(const dy of dirs)for(const b of [0,1]){
+  frames[`idle_${dx}_${dy}_${b}`]=frame({look:[dx,dy],mouth:'smile',squash:b});
+  frames[`annoyed_${dx}_${dy}_${b}`]=frame({lid:'angry',look:[dx,dy],mouth:'frown',blush:'K',squash:b});
+  frames[`listen_${dx}_${dy}_${b}`]=frame({lid:'sparkle',look:[dx,dy],mouth:'o',squash:b});
+}
+for(const b of [0,1]){
+  frames[`blink1_${b}`]=frame({lid:'half',mouth:'smile',squash:b});
+  frames[`blink2_${b}`]=frame({lid:'closed',mouth:'smile',squash:b});
+  frames[`sleep_${b}`]=frame({lid:'sleep',mouth:'flat',squash:b});
+  frames[`think_${b}`]=frame({look:[1,-1],mouth:'pout',squash:b});
+  frames[`thinkL_${b}`]=frame({look:[-1,-1],mouth:'pout',squash:b});
+  frames[`happy_${b}`]=frame({lid:'happy',mouth:'grin',squash:b});
+  frames[`angry_${b}`]=frame({lid:'angry',look:[0,0],mouth:'frown',blush:'K',anger:1,squash:b});
+  frames[`drag_${b}`]=frame({lid:'scared',mouth:b?'wavy2':'wavy',sweat:1,stretch:2,look:[b?1:-1,0]});
+  frames[`dscream_${b}`]=frame({lid:'scared',mouth:b?'open2':'open',sweat:1,stretch:2,look:[b?1:-1,0]});
+  frames[`scream_${b}`]=frame({lid:'scared',mouth:b?'open2':'open',sweat:1,stretch:1,look:[b?1:-1,0]});
+  frames[`fall_${b}`]=frame({lid:'scared',mouth:'o',stretch:1,look:[b?1:-1,0]});
+  frames[`roll_${b}`]=frame({lid:'scared',mouth:b?'wavy2':'wavy',look:[b?1:-1,b?1:-1]});
+  frames[`laugh_${b}`]=frame({lid:'laugh',mouth:'grin',blush:'K',squash:b?2:0});
+  frames[`panic_${b}`]=frame({lid:'scared',mouth:b?'wavy2':'wavy',sweat:1,blush:null,look:[b?1:-1,0]});
+  frames[`intense_${b}`]=frame({lid:'squint',look:[0,1],mouth:'wavy',sweat:1,blush:'K',squash:b});
+}
+frames.sleep_peek=frame({lid:'tired',look:[0,0],mouth:'flat'});
+frames.yawn=frame({lid:'closed',mouth:'yawn'});
+frames.alert=frame({lid:'wide',look:[0,0],mouth:'o'});
+frames.attack=frame({lid:'angry',look:[0,0],mouth:'open',blush:'K',anger:1});
+frames.snap=frame({lid:'none',look:[1,-1],mouth:'open'});
+frames.gulp=frame({lid:'happy',mouth:'flat',blush:'K',squash:1});
+frames.grumpy=frame({lid:'angry',look:[0,0],mouth:'frown',blush:'K',anger:1,squash:1});
+frames.land=frame({lid:'closed',mouth:'flat',squash:2});
+frames.love=frame({lid:'happy',mouth:'smile',blush:'K'});
+
+// ---------- pack ----------
+const names=Object.keys(frames), cols=10, rows=Math.ceil(names.length/cols);
+// 5 copies of the sheet, from green (0) to fully red (4): the app cross-fades between neighbours
+// so the frog warms up / cools down progressively (green -> yellow -> orange -> red, never muddy)
+const HEATS=[0,0.25,0.5,0.75,1];
+const GREENS=new Set(['D','d','g','h','y'].map(k=>PAL[k]));
+const sheets=HEATS.map(()=>Array.from({length:rows*H},()=>Array(cols*W).fill('')));
+const manifest={frameW:W,frameH:H,cols,heats:HEATS.length,frames:{},shifts:{},hat:[23,0],overlays:{},mouth:[CX,P.mouthY+3],eyesY:P.ey,feetY:P.by+P.bh/2};
+names.forEach((n,i)=>{const fx=(i%cols)*W, fy=Math.floor(i/cols)*H; manifest.frames[n]=i; manifest.shifts[n]=frames[n].shift||0;
+  frames[n].forEach((r,y)=>r.forEach((v,x)=>{ if(!v) return; HEATS.forEach((h,k)=>{ sheets[k][fy+y][fx+x]= (h>0 && GREENS.has(v)) ? heat(v,h) : v; }); }));});
+const sheet=sheets[0];
+// overlays in an extra strip
+let ox=0; const strip=Array.from({length:12},()=>Array(120).fill(''));
+for(const [k,rows] of Object.entries(OVER)){ const gq=overGrid(rows); gq.forEach((r,y)=>r.forEach((v,x)=>{ if(v) strip[y][ox+x]=v; })); manifest.overlays[k]=[ox,0,gq[0].length,gq.length]; ox+=gq[0].length+1; }
+const out=process.argv[2]||'.'; fs.mkdirSync(out,{recursive:true});
+sheets.forEach((s,k)=>fs.writeFileSync(path.join(out,'sheet'+k+'.png'),png(s)));
+fs.writeFileSync(path.join(out,'overlays.png'),png(strip));
+fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,1));
+// app icon (.ico with PNG entries) from the neutral frame
+{
+  const f=frames['idle_0_0_0'], crop=f.slice(5,37).map(r=>r.slice(4,36));
+  const imgs=[1,2,8].map(s=>png(crop,s));
+  const sizes=[32,64,256];
+  const head=Buffer.alloc(6); head.writeUInt16LE(0,0); head.writeUInt16LE(1,2); head.writeUInt16LE(imgs.length,4);
+  let off=6+16*imgs.length; const dirs=imgs.map((im,i)=>{const e=Buffer.alloc(16); const s=sizes[i]; e[0]=s>=256?0:s; e[1]=s>=256?0:s; e[2]=0; e[3]=0; e.writeUInt16LE(1,4); e.writeUInt16LE(32,6); e.writeUInt32LE(im.length,8); e.writeUInt32LE(off,12); off+=im.length; return e;});
+  fs.writeFileSync(path.join(out,'pistache.ico'),Buffer.concat([head,...dirs,...imgs]));
+}
+if(process.argv[3]==='preview'){
+  const pick=['idle_0_0_0','idle_0_0_1','sleep_0','happy_0','dscream_0','drag_0'];
+  const hat=overGrid(OVER.santa); for(const n of pick){ const f=frames[n].map(r=>r.slice()); const sh=frames[n].shift||0; hat.forEach((r,y)=>r.forEach((v,x)=>{ if(v&&f[y+sh]) f[y+sh][23+x]=v; })); frames['__'+n]=f; }
+  pick.splice(0,pick.length,...pick.map(n=>'__'+n));
+  const pc=7, pr=Math.ceil(pick.length/pc); const pv=Array.from({length:pr*(H+2)},()=>Array(pc*(W+2)).fill(''));
+  pick.forEach((n,i)=>frames[n].forEach((r,y)=>r.forEach((v,x)=>{ if(v) pv[Math.floor(i/pc)*(H+2)+y][(i%pc)*(W+2)+x]=v; })));
+  fs.writeFileSync(path.join(out,'preview.png'),png(pv,4,'F4F1EA'));
+}
+if(process.argv[3]==='eyes'){
+  const pick=(process.argv[4]||'idle_0_0_0,idle_-1_0_0,idle_1_0_0,idle_0_-1_0,idle_0_1_0').split(',');
+  const crop=(g)=>g.slice(4,24).map(r=>r.slice(4,36));
+  const cs=pick.map(n=>crop(frames[n]));
+  const pv=cs[0].map((_,y)=>cs.flatMap((c,i)=>i?['',...c[y]]:c[y]));
+  fs.writeFileSync(path.join(out,'eyes.png'),png(pv,8,'F4F1EA'));
+}
+console.log(names.length+' frames');

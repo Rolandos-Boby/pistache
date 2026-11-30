@@ -1,0 +1,777 @@
+// The frog window: physics, behaviour and rendering.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Windows.Forms;
+
+namespace Pistache
+{
+    class FrogForm : Form
+    {
+        // sprite canvas (in sprite pixels): frog 40x40, room above for overlays and around for rotations
+        const int CW = 60, CH = 72, FX = 10, FY = 22;
+        const double ANNOY_AT = 950, ATTACK_AT = 1800;   // ~2-3 shakes very close, a few more for the tongue
+
+        public Sprites Spr;
+        public Settings S;
+        public Icon AppIcon;
+        ClaudeState claude = new ClaudeState();
+        Listener listener = new Listener();
+        Tray tray;
+        System.Windows.Forms.Timer timer;
+        TongueForm tongue;
+        FlyForm flyForm;
+        Random rnd = new Random();
+        int scale = 3;
+        bool allowShow, updateChecked;
+
+        // physics (screen pixels, top-left of window)
+        double px, py, vx, vy, fallTopY, throwSpeed, impactVy, dragSpeed;
+        double angle, omega, rollTarget;            // rotation in degrees, deg/s
+        double defY, defYv, defX, defXv; int wallSide = 1;   // squash springs (floor / walls)
+        bool dragging, mouseDown, grounded, thrown = true, startupDrop = true, rolling;
+        Point downScreen, dragOffset;
+        long downAt;
+        Queue<KeyValuePair<long, Point>> dragTrail = new Queue<KeyValuePair<long, Point>>();
+
+        // behaviour
+        string mode = "idle";
+        long modeSince, lastTick, lastRefresh;
+        long nextBlink, blinkUntil, nextPeek, peekUntil, landUntil, grumpyUntil, angryUntil, panicUntil, joyUntil, happyUntil, gulpUntil, nextHop;
+        long lastActivity, lastStopSeen, lastFailSeen, lastPromptSeen;
+        double agitation, redness;
+        bool cooling;
+        long attackCooldownUntil;
+        Point lastCursor;
+        // belly rub / laugh / somersault
+        double rubTime; long lastRubMove, nextHeart, laughUntil, laughStart, nextHa, nextDrop;
+        bool flipping; long flipStart; int flipDir;
+        // tongue
+        int tonguePhase; long tongueT; Point tongueTarget, tipPos; bool tongueForFly;
+        // fly
+        bool flyActive, flyCaught, flyLeaving; double flyX, flyY, flyVX, flyVY; long flySpawn, nextFlyAt;
+        List<Particle> parts = new List<Particle>();
+        bool forceSleep;
+        // render cache
+        string lastKey = ""; int lastX = int.MinValue, lastY = int.MinValue;
+
+        class Particle { public string Kind; public double X, Y, VX, VY, Grav; public long Until; }
+
+        public FrogForm()
+        {
+            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
+            Text = "Pistache";
+            Spr = new Sprites();
+            S = Settings.Load();
+            try { AppIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            scale = S.Scale; px = S.X;
+            allowShow = S.Enabled;
+            Size = new Size(CW * scale, CH * scale);
+            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            if (px == 0 || px < wa.Left - Width || px > wa.Right) px = wa.Right - Width - 6;
+            py = GroundY(wa) - 400; fallTopY = GroundY(wa);
+            long now = Program.NowMs();
+            modeSince = now; lastActivity = now; nextBlink = now + 2000; lastTick = now;
+            nextFlyAt = now + 25000 + rnd.Next(20000);
+            lastCursor = Cursor.Position;
+            claude.Refresh(); lastStopSeen = claude.LastStopMs; lastFailSeen = claude.LastFailMs; lastPromptSeen = claude.LastPromptMs;
+            tray = new Tray(this);
+            timer = new System.Windows.Forms.Timer();
+            timer.Interval = 10;
+            timer.Tick += delegate { Tick(); };
+            timer.Start();
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST;
+                return cp;
+            }
+        }
+        protected override bool ShowWithoutActivation { get { return true; } }
+        protected override void SetVisibleCore(bool value) { base.SetVisibleCore(allowShow && value); }
+
+        // ---------------------------------------------------------- public API (tray, menu, settings)
+        public bool Active { get { return allowShow; } }
+        public bool Sleeping { get { return mode == "sleep"; } }
+        public void SetActive(bool on)
+        {
+            if (on == allowShow) return;
+            allowShow = on; S.Enabled = on; S.Save();
+            if (on)
+            {
+                Rectangle wa = WorkArea();
+                py = GroundY(wa) - 300; fallTopY = GroundY(wa); vy = 0; vx = 0; grounded = false; thrown = true; startupDrop = true;
+                lastActivity = Program.NowMs(); lastKey = "";
+                Show(); timer.Start();
+            }
+            else
+            {
+                timer.Stop(); Cursor.Clip = Rectangle.Empty;
+                if (tongue != null) tongue.Hide();
+                if (flyActive) EndFly(Program.NowMs());
+                tonguePhase = 0;
+                Hide();
+            }
+        }
+        public void ToggleSleep() { forceSleep = !forceSleep; if (!forceSleep) Wake(); }
+        public void CallFly() { if (S.Flies) nextFlyAt = 0; }
+        public void ResetPosition()
+        {
+            if (!allowShow) SetActive(true);
+            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            px = wa.Right - Width - 6; py = GroundY(wa) - 300; fallTopY = GroundY(wa); vy = 0; vx = 0; omega = 0; angle = 0; rolling = false; grounded = false; thrown = true;
+        }
+        public void DisposeTray() { timer.Stop(); tray.Dispose(); }
+        public void Quit() { SaveSettings(); Cursor.Clip = Rectangle.Empty; tray.Dispose(); Application.Exit(); }
+        public void SetScale(int s)
+        {
+            double cx = px + Width / 2.0, bottom = py + Height;
+            scale = s; Size = new Size(CW * scale, CH * scale);
+            px = cx - Width / 2.0; py = bottom - Height; lastKey = ""; SaveSettings();
+        }
+        public string PortraitFrame
+        {
+            get
+            {
+                switch (mode)
+                {
+                    case "sleep": return "sleep_0";
+                    case "joy": case "love": case "laugh": return "happy_0";
+                    case "think": case "intense": return "think_0";
+                    case "listen": return "listen_0_0_0";
+                    case "annoyed": case "angry": case "cool": case "grumpy": return "annoyed_0_0_0";
+                    default: return "idle_0_0_0";
+                }
+            }
+        }
+        public string StatusText
+        {
+            get
+            {
+                if (!allowShow) return "Cachée";
+                switch (mode)
+                {
+                    case "sleep": return "Fait dodo… zzz";
+                    case "think": return "Réfléchit avec Claude…";
+                    case "intense": return "Réfléchit très fort !";
+                    case "listen": return "T'écoute attentivement";
+                    case "alert": return "Claude attend ta réponse";
+                    case "joy": return "Claude a fini, youpi !";
+                    case "love": return "Adore les gratouilles";
+                    case "laugh": return "Morte de rire";
+                    case "annoyed": case "angry": case "grumpy": case "cool": case "attack": return "Un peu fâchée…";
+                    case "panic": return "Panique !";
+                    case "drag": case "fall": case "roll": return "Au secours !";
+                    default: return "Tranquille";
+                }
+            }
+        }
+
+        void SaveSettings() { S.Scale = scale; S.X = (int)px; S.Save(); }
+
+        // ---------------------------------------------------------- geometry helpers
+        // window top such that the frog's feet (sprite row 37) rest exactly on the taskbar
+        int GroundY(Rectangle wa) { return wa.Bottom - (FY + 38) * scale; }
+        Rectangle WorkArea() { return Screen.FromPoint(new Point((int)px + Width / 2, (int)py + (FY + 20) * scale)).WorkingArea; }
+        Point EyesScreen() { return new Point((int)px + (FX + 20) * scale, (int)py + (FY + 13) * scale); }
+        Point MouthScreen() { return new Point((int)px + (FX + Spr.Mouth.X) * scale, (int)py + (FY + Spr.Mouth.Y) * scale); }
+        Rectangle FrogScreenRect() { return new Rectangle((int)px + (FX + 4) * scale, (int)py + (FY + 6) * scale, 32 * scale, 32 * scale); }
+        Rectangle BellyScreenRect() { return new Rectangle((int)px + (FX + 11) * scale, (int)py + (FY + 22) * scale, 18 * scale, 16 * scale); }
+        void Wake() { forceSleep = false; lastActivity = Program.NowMs(); }
+        static double Distance(Point a, Point b) { return Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2)); }
+        static double Clamp(double v, double a, double b) { return v < a ? a : (v > b ? b : v); }
+        static Point Lerp(Point a, Point b, double k) { return new Point((int)(a.X + (b.X - a.X) * k), (int)(a.Y + (b.Y - a.Y) * k)); }
+        static double NormAngle(double a) { a %= 360; if (a > 180) a -= 360; if (a < -180) a += 360; return a; }
+        void Hop(double v) { if (grounded && !dragging && !rolling) { vy = -v; grounded = false; py -= 1; } }
+
+        public void OpenClaude()
+        {
+            try
+            {
+                foreach (var p in Process.GetProcessesByName("claude"))
+                {
+                    if (p.MainWindowHandle != IntPtr.Zero)
+                    {
+                        if (Native.IsIconic(p.MainWindowHandle)) Native.ShowWindow(p.MainWindowHandle, 9);
+                        Native.SetForegroundWindow(p.MainWindowHandle);
+                        return;
+                    }
+                }
+                Process.Start("claude://");
+            }
+            catch { }
+        }
+
+        // ---------------------------------------------------------- mouse on the frog
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left || tonguePhase > 0) return;
+            mouseDown = true; downScreen = Cursor.Position; downAt = Program.NowMs();
+            dragOffset = new Point(Cursor.Position.X - (int)px, Cursor.Position.Y - (int)py);
+            dragTrail.Clear();
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (!mouseDown) return;
+            Point cur = Cursor.Position;
+            if (!dragging && (Math.Abs(cur.X - downScreen.X) > 4 || Math.Abs(cur.Y - downScreen.Y) > 4))
+            { dragging = true; flipping = false; rolling = false; angle = 0; omega = 0; Wake(); joyUntil = 0; }
+            if (dragging)
+            {
+                // move the window right away for smooth dragging (the timer only redraws the sprite)
+                px = cur.X - dragOffset.X; py = cur.Y - dragOffset.Y; vx = vy = 0;
+                long now = Program.NowMs();
+                dragTrail.Enqueue(new KeyValuePair<long, Point>(now, cur));
+                while (dragTrail.Count > 0 && now - dragTrail.Peek().Key > 80) dragTrail.Dequeue();
+                lastX = (int)px; lastY = (int)py;
+                Native.Move(this, lastX, lastY);
+            }
+        }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button == MouseButtons.Right) { tray.ShowPopup(); return; }
+            if (e.Button != MouseButtons.Left || !mouseDown) return;
+            mouseDown = false;
+            long now = Program.NowMs();
+            if (!dragging)
+            {
+                Wake();
+                if (now - downAt < 600) { OpenClaude(); joyUntil = 0; happyUntil = now + 1200; }
+                return;
+            }
+            dragging = false; grounded = false; thrown = true; fallTopY = py; impactVy = 0;
+            if (dragTrail.Count >= 2)
+            {
+                var arr = dragTrail.ToArray();
+                var a = arr[0]; var b = arr[arr.Length - 1];
+                double dt = Math.Max(1, b.Key - a.Key) / 1000.0;
+                vx = Clamp((b.Value.X - a.Value.X) / dt, -2500, 2500);
+                vy = Clamp((b.Value.Y - a.Value.Y) / dt, -2500, 2500);
+            }
+            throwSpeed = Math.Sqrt(vx * vx + vy * vy);
+            omega = Clamp(vx * 0.35, -900, 900);          // thrown sideways -> she spins
+            lastActivity = now;
+        }
+
+        // ---------------------------------------------------------- main loop
+        void Tick()
+        {
+            long now = Program.NowMs();
+            double dt = Math.Min(0.05, Math.Max(0.001, (now - lastTick) / 1000.0)); lastTick = now;
+            Point cur = Cursor.Position;
+            Rectangle wa = WorkArea();
+            int ground = GroundY(wa);
+
+            if (!updateChecked) { updateChecked = true; AutoUpdateCheck(); AutoConnect(); }
+
+            // --- claude events
+            if (now - lastRefresh > 400) { lastRefresh = now; claude.Refresh(); }
+            if (claude.LastStopMs > lastStopSeen) { lastStopSeen = claude.LastStopMs; if (now - lastStopSeen < 15000) { joyUntil = now + 30000; lastActivity = now; } }
+            if (claude.LastPromptMs > lastPromptSeen) { lastPromptSeen = claude.LastPromptMs; joyUntil = 0; }
+            if (claude.LastFailMs > lastFailSeen) { lastFailSeen = claude.LastFailMs; if (now - lastFailSeen < 10000) { panicUntil = now + 1800; nextHop = 0; lastActivity = now; } }
+            if (claude.Busy || claude.Attention) { lastActivity = now; forceSleep = false; }
+
+            // --- is the user typing / talking to Claude?
+            listener.Update(now, cur);
+            bool listening = S.Listen && listener.ClaudeForeground && (now - listener.LastKeyMs < 1600 || listener.MicActive);
+            if (listening) { lastActivity = now; forceSleep = false; }
+
+            // --- dragging speed (for the scream face)
+            if (dragging && dragTrail.Count >= 2)
+            {
+                var arr = dragTrail.ToArray(); var a = arr[0]; var b = arr[arr.Length - 1];
+                dragSpeed = Distance(a.Value, b.Value) / Math.Max(0.016, (b.Key - a.Key) / 1000.0);
+                if (now - b.Key > 100) dragSpeed = 0;
+            }
+
+            Physics(now, dt, wa, ground);
+
+            // --- cursor: annoyance, belly rubs
+            Point eyes = EyesScreen();
+            double dist = Distance(cur, eyes);
+            double moved = Distance(cur, lastCursor);
+            double speed = moved / dt;
+            lastCursor = cur;
+            bool inBelly = BellyScreenRect().Contains(cur);
+            agitation *= Math.Pow(0.5, dt);
+            if (!dragging && !mouseDown && tonguePhase == 0 && !flipping && grounded && !rolling)
+            {
+                if (inBelly && moved > 0.5 && speed < 1400) { rubTime += dt; lastRubMove = now; lastActivity = now; }
+                else
+                {
+                    if (now - lastRubMove > 500) rubTime = Math.Max(0, rubTime - dt * 1.5);
+                    if (dist < 42 * scale && moved > 0) agitation += Math.Min(moved, 60);
+                }
+            }
+            bool loving = rubTime > 0.2 && now - lastRubMove < 600;
+            if (loving && rubTime > 2.0) { if (laughStart == 0) laughStart = now; laughUntil = now + 1200; }
+            if (!loving && laughUntil < now) laughStart = 0;
+            // after 3 s of laughing: a big happy somersault to one side
+            if (laughStart > 0 && now - laughStart > 3000 && grounded && !flipping && !dragging)
+            {
+                flipping = true; flipStart = now; flipDir = rnd.Next(2) == 0 ? -1 : 1;
+                vy = -760; vx = flipDir * (260 + rnd.Next(200)); grounded = false; py -= 1;
+                rubTime = 0; laughStart = 0; laughUntil = now + 5000;
+            }
+            if (loving && now > nextHeart) { SpawnHeart(); nextHeart = now + 420; }
+            if (laughUntil > now && now > nextHa) { SpawnHa(); nextHa = now + 380; }
+            if (agitation > ANNOY_AT) lastActivity = now;
+
+            // --- too much: tongue attack on the cursor (or just a big angry face)
+            if (tonguePhase == 0 && !dragging && !flipping && now > attackCooldownUntil && agitation > ATTACK_AT)
+            {
+                agitation = 0; lastActivity = now;
+                if (S.Tongue && Distance(MouthScreen(), cur) < 150 * scale) StartTongue(cur, false, now);
+                else { angryUntil = now + 3500; attackCooldownUntil = now + 6000; }
+            }
+
+            UpdateFly(now, dt, wa);
+            if (tonguePhase > 0) UpdateTongue(cur, now);
+
+            // --- choose what to show
+            string next;
+            if (dragging) next = "drag";
+            else if (rolling) next = "roll";
+            else if (!grounded && thrown) next = "fall";
+            else if (landUntil > now) next = "land";
+            else if (tonguePhase > 0) next = tongueForFly ? "snap" : "attack";
+            else if (gulpUntil > now) next = "gulp";
+            else if (grumpyUntil > now) next = "grumpy";
+            else if (angryUntil > now) next = "angry";
+            else if (panicUntil > now) next = "panic";
+            else if (laughUntil > now || flipping) next = "laugh";
+            else if (loving) next = "love";
+            else if (agitation > ANNOY_AT) next = "annoyed";
+            else if (cooling && redness > 0.12) next = "cool";           // calming down: back to green, then smile
+            else if (listening) next = "listen";
+            else if (claude.Attention) next = "alert";
+            else if (claude.Busy) next = (now - claude.BusySinceMs) > 20000 ? "intense" : "think";
+            else if (joyUntil > now || happyUntil > now) next = "joy";
+            else if (forceSleep || now - lastActivity > S.SleepAfter * 1000L) next = "sleep";
+            else next = "idle";
+            if (next != mode) { Program.Log("mode " + mode + " -> " + next + " red=" + redness.ToString("0.00") + " px=" + (int)px); mode = next; modeSince = now; }
+
+            // --- colour: warms up fast, stays angry a while, cools down over ~2 s
+            double target = 0;
+            if (mode == "annoyed") target = 0.85;
+            else if (mode == "angry" || mode == "attack" || mode == "grumpy") target = 1;
+            else if (mode == "intense") { int lv = IntenseLevel(now); target = lv == 3 ? 1 : lv == 2 ? 0.75 : lv == 1 ? 0.45 : 0; }
+            if (mode == "annoyed" || mode == "angry" || mode == "attack" || mode == "grumpy") cooling = true;
+            if (target > redness) redness = Math.Min(target, redness + 4.0 * dt);
+            else redness = Math.Max(target, redness - 0.5 * dt);
+            if (redness <= 0.12 && target == 0) cooling = false;
+
+            // hops
+            if (grounded && !dragging && !rolling && now > nextHop)
+            {
+                if (mode == "joy") { Hop(280); nextHop = now + 1000 + rnd.Next(300); }
+                else if (mode == "panic") { Hop(240); nextHop = now + 550; }
+                else if (mode == "alert") { Hop(300); nextHop = now + 2200; }
+                else if (mode == "laugh" && !flipping) { Hop(140); nextHop = now + 450; }
+            }
+
+            UpdateParticles(now, dt);
+            Render(now, cur);
+        }
+
+        // ---------------------------------------------------------- physics: gravity, bounces, spin, roll, squash
+        void Physics(long now, double dt, Rectangle wa, int ground)
+        {
+            // squash springs (a bit of jelly)
+            for (int i = 0; i < 4; i++)
+            {
+                double h = dt / 4;
+                defYv += (-560 * defY - 11 * defYv) * h; defY += defYv * h;
+                defXv += (-560 * defX - 11 * defXv) * h; defX += defXv * h;
+            }
+            if (dragging) return;
+            double leftLimit = wa.Left - FX * scale, rightLimit = wa.Right - Width + FX * scale;
+
+            if (py < ground || vy < 0)
+            {
+                grounded = false;
+                vy += 2600 * dt; px += vx * dt; py += vy * dt;
+                if (thrown) { angle += omega * dt; omega *= Math.Pow(0.8, dt); }
+                if (py < fallTopY) fallTopY = py;
+                // side walls
+                if (px < leftLimit || px > rightLimit)
+                {
+                    px = px < leftLimit ? leftLimit : rightLimit;
+                    wallSide = px <= leftLimit ? -1 : 1;
+                    if (Math.Abs(vx) > 150) { defX = Math.Max(defX, Clamp(Math.Abs(vx) / 2600.0 * 0.55, 0, 0.5)); defXv = 0; }
+                    vx = -vx * 0.5; omega = -omega * 0.6;
+                }
+                // floor
+                if (py >= ground)
+                {
+                    py = ground;
+                    double impact = vy;
+                    if (impact > impactVy) impactVy = impact;
+                    if (impact > 120) { defY = Math.Max(defY, Clamp(impact / 2600.0 * 0.6, 0, 0.5)); defYv = 0; }
+                    if (impact > 520 && !flipping) { vy = -impact * 0.42; vx *= 0.75; }
+                    else
+                    {
+                        vy = 0; grounded = true;
+                        if (flipping) { flipping = false; laughUntil = now + 650; rubTime = 0; }
+                    }
+                    if (thrown && !flipping && Math.Abs(NormAngle(angle)) > 2) StartRoll();
+                    else if (!rolling) { angle = 0; }
+                }
+            }
+            else { py = ground; vy = 0; grounded = true; fallTopY = py; vx *= 0.8; if (Math.Abs(vx) > 5) px += vx * dt; }
+
+            // roll on the floor until upright again
+            if (rolling && grounded)
+            {
+                double diff = rollTarget - angle;
+                double spd = Math.Max(260, Math.Min(900, Math.Abs(omega)));
+                double ease = 0.35 + 0.65 * Math.Min(1, Math.Abs(diff) / 90);
+                double step = Math.Sign(diff) * Math.Min(Math.Abs(diff), spd * ease * dt);
+                angle += step;
+                px += step * Math.PI / 180 * 13 * scale;      // rolling moves her along the floor
+                omega = Math.Sign(diff) * spd * 0.97;
+                if (px < leftLimit) { px = leftLimit; rollTarget = Math.Round(angle / 360) * 360; }
+                if (px > rightLimit) { px = rightLimit; rollTarget = Math.Round(angle / 360) * 360; }
+                if (Math.Abs(rollTarget - angle) < 0.5) { angle = 0; omega = 0; rolling = false; defY = Math.Max(defY, 0.16); defYv = 0; }
+            }
+
+            // settled after a throw: little squash, maybe grumpy
+            if (thrown && grounded && !rolling)
+            {
+                thrown = false; landUntil = now + 240; SaveSettings();
+                double fell = ground - fallTopY;
+                bool rough = fell > wa.Height * 0.5 || impactVy > 1750 || throwSpeed > 1600;
+                if (rough && !startupDrop) grumpyUntil = now + 240 + 1800;
+                startupDrop = false;
+            }
+        }
+        void StartRoll()
+        {
+            angle = NormAngle(angle);                       // keep it in -180..180: at most half a turn to roll
+            if (Math.Abs(omega) > 250 && Math.Abs(angle) > 60) rollTarget = omega > 0 ? (angle > 0 ? 360 : 0) : (angle < 0 ? -360 : 0);
+            else rollTarget = 0;
+            rolling = true;
+            Program.Log("roll start angle=" + (int)angle + " omega=" + (int)omega + " target=" + (int)rollTarget);
+        }
+
+        // ---------------------------------------------------------- tongue (cursor or fly)
+        void StartTongue(Point target, bool forFly, long now)
+        {
+            tonguePhase = 1; tongueT = now; tongueTarget = target; tipPos = MouthScreen(); tongueForFly = forFly;
+            if (tongue == null) tongue = new TongueForm();
+            tongue.Show();
+        }
+        void UpdateTongue(Point cur, long now)
+        {
+            Point mouth = MouthScreen();
+            long t = now - tongueT;
+            bool esc = (Native.GetAsyncKeyState(0x1B) & 0x8000) != 0;
+            if (tonguePhase == 1)            // shoot out
+            {
+                Point target = tongueForFly ? new Point((int)flyX, (int)flyY) : cur;
+                double k = Math.Min(1, t / 150.0);
+                tipPos = Lerp(mouth, target, k); tongueTarget = target;
+                if (k >= 1)
+                {
+                    tongueT = now;
+                    if (tongueForFly) { flyCaught = true; tonguePhase = 4; }
+                    else tonguePhase = 2;
+                }
+            }
+            else if (tonguePhase == 2)       // stuck on the cursor
+            {
+                int wob = (int)(Math.Sin(t / 60.0) * scale);
+                tipPos = new Point(tongueTarget.X, tongueTarget.Y + wob);
+                Cursor.Clip = new Rectangle(tongueTarget.X, tongueTarget.Y, 1, 1);
+                if (t > 2600 || esc) { tonguePhase = 3; tongueT = now; }
+            }
+            else if (tonguePhase == 3)       // pull the cursor a little, then let go
+            {
+                double k = Math.Min(1, t / 380.0);
+                Point p = Lerp(tongueTarget, mouth, k * 0.35);
+                tipPos = p;
+                if (k < 1 && !esc) Cursor.Clip = new Rectangle(p.X, p.Y, 1, 1);
+                else { Cursor.Clip = Rectangle.Empty; tonguePhase = 4; tongueT = now; tongueTarget = p; }
+            }
+            else if (tonguePhase == 4)       // slurp back
+            {
+                double k = Math.Min(1, t / (tongueForFly ? 240.0 : 180.0));
+                tipPos = Lerp(tongueTarget, mouth, k);
+                if (k >= 1)
+                {
+                    tonguePhase = 0; tongue.Hide();
+                    if (tongueForFly) { EndFly(now); gulpUntil = now + 450; happyUntil = now + 450 + 1600; }
+                    else { angryUntil = now + 4500; attackCooldownUntil = now + 12000; }
+                    return;
+                }
+            }
+            tongue.Draw(mouth, tipPos, scale);
+        }
+
+        // ---------------------------------------------------------- the fly
+        void UpdateFly(long now, double dt, Rectangle wa)
+        {
+            if (!flyActive)
+            {
+                if (!S.Flies || now < nextFlyAt || dragging || !grounded) return;
+                flyActive = true; flyCaught = false; flyLeaving = false; flySpawn = now;
+                int side = rnd.Next(2) == 0 ? -1 : 1;
+                flyX = Clamp(px + Width / 2 + side * (350 + rnd.Next(250)), wa.Left + 20, wa.Right - 20);
+                flyY = py + (FY - 40) * scale - rnd.Next(150);
+                flyVX = -side * 80; flyVY = 0;
+                if (flyForm == null) flyForm = new FlyForm();
+                flyForm.Show();
+            }
+            if (!S.Flies && !flyCaught) { EndFly(now); return; }
+            if (flyCaught) { flyX = tipPos.X; flyY = tipPos.Y; }
+            else
+            {
+                double life = (now - flySpawn) / 1000.0;
+                double tx, ty;
+                if (flyLeaving || life > 14) { flyLeaving = true; tx = flyX + (flyVX >= 0 ? 600 : -600); ty = wa.Top - 200; }
+                else
+                {
+                    double cx = px + (FX + 20) * scale, cy = py + (FY + 2) * scale;
+                    tx = cx + Math.Cos(life * 1.3) * 45 * scale; ty = cy - 18 * scale + Math.Sin(life * 2.1) * 12 * scale;
+                }
+                flyVX += ((tx - flyX) * 2.2 - flyVX * 1.6) * dt + (rnd.NextDouble() - 0.5) * 900 * dt;
+                flyVY += ((ty - flyY) * 2.2 - flyVY * 1.6) * dt + (rnd.NextDouble() - 0.5) * 900 * dt;
+                flyX += flyVX * dt; flyY += flyVY * dt;
+                if (flyLeaving && (flyY < wa.Top - 50 || flyX < wa.Left - 80 || flyX > wa.Right + 80)) { EndFly(now); return; }
+                double d = Distance(MouthScreen(), new Point((int)flyX, (int)flyY));
+                if (!flyLeaving && d < 160 * scale) lastActivity = now;
+                bool free = tonguePhase == 0 && !dragging && grounded && !rolling && !flipping && landUntil < now && grumpyUntil < now && angryUntil < now && panicUntil < now;
+                if (!flyLeaving && free && life > 3.5 && d < 110 * scale && (mode == "idle" || mode == "joy" || mode == "think" || mode == "intense" || mode == "love" || mode == "annoyed" || mode == "listen"))
+                    StartTongue(new Point((int)flyX, (int)flyY), true, now);
+            }
+            flyForm.Draw(Spr, (now / 45) % 2 == 0 ? "fly0" : "fly1", (int)flyX, (int)flyY, scale);
+        }
+        void EndFly(long now)
+        {
+            flyActive = false; flyCaught = false; flyLeaving = false;
+            if (flyForm != null) flyForm.Hide();
+            nextFlyAt = now + 90000 + rnd.Next(120000);
+        }
+
+        // ---------------------------------------------------------- Claude Code hooks: connected automatically
+        void AutoConnect()
+        {
+            if (!S.AutoConnect || Environment.GetEnvironmentVariable("PISTACHE_NO_AUTOCONNECT") == "1") return;
+            if (ClaudeHooks.IsConnectedHere()) return;
+            try
+            {
+                ClaudeHooks.Connect();
+                tray.Notify("Pistache est connectée à Claude", "Ouvre une nouvelle session Claude Code : elle réagira quand Claude travaille.");
+            }
+            catch { }
+        }
+
+        // ---------------------------------------------------------- updates
+        void AutoUpdateCheck()
+        {
+            if (!S.AutoUpdate || Program.NowMs() - S.LastUpdateCheck < 24L * 3600 * 1000) return;
+            Updater.CheckAsync(S.Repo, this, delegate (Updater.Result r)
+            {
+                S.LastUpdateCheck = Program.NowMs(); S.Save();
+                if (r.Newer) tray.Notify("Nouvelle version de Pistache (v" + r.Version + ")", "Ouvre les réglages pour l'installer.");
+            });
+        }
+
+        // ---------------------------------------------------------- particles (Zz, hearts, ha, steam, sweat)
+        void AddParticle(string kind, double x, double y, double vxp, double vyp, long life, double grav)
+        {
+            var p = new Particle(); p.Kind = kind; p.X = x; p.Y = y; p.VX = vxp; p.VY = vyp; p.Grav = grav; p.Until = Program.NowMs() + life; parts.Add(p);
+        }
+        void SpawnHeart() { AddParticle("heart", FX + 12 + rnd.Next(14), FY + 6, (rnd.NextDouble() - 0.5) * 4, -7 - rnd.NextDouble() * 3, 1700, 0); }
+        void SpawnHa() { bool left = rnd.Next(2) == 0; AddParticle("ha", left ? FX - 2 : FX + 33, FY + 2 + rnd.Next(6), left ? -3 : 3, -6, 700, 0); }
+        long nextParticle;
+        void UpdateParticles(long now, double dt)
+        {
+            if (mode == "sleep" && now > nextParticle)
+            { AddParticle(rnd.Next(2) == 0 ? "z" : "Z", FX + 30, FY + 4, 3 + rnd.NextDouble() * 2, -5, 2600, 0); nextParticle = now + 1400; }
+            if (mode == "intense" && IntenseLevel(now) >= 2 && now > nextParticle)
+            { bool l = rnd.Next(2) == 0; AddParticle("steam", FX + (l ? 4 : 32), FY + 6, l ? -2 : 2, -8, 900, 0); nextParticle = now + 500; }
+            if ((mode == "think" || mode == "intense") && now > nextDrop)
+            {   // manga sweat drops beading down the side of the head
+                bool l = rnd.Next(2) == 0;
+                AddParticle("drop", l ? FX + 2 : FX + 35, FY + 11 + rnd.Next(3), 0, 4.5, 1700, 0);
+                nextDrop = now + (mode == "intense" ? 1100 : 2600) + rnd.Next(600);
+            }
+            if ((mode == "drag" || mode == "fall") && now > nextDrop)
+            {   // scared: little tears / sweat flying off
+                bool l = rnd.Next(2) == 0;
+                AddParticle("dropf", l ? FX + 1 : FX + 36, FY + 9 + rnd.Next(6), l ? -10 - rnd.Next(8) : 10 + rnd.Next(8), -6, 900, 60);
+                nextDrop = now + 220 + rnd.Next(160);
+            }
+            for (int i = parts.Count - 1; i >= 0; i--)
+            {
+                var p = parts[i]; p.VY += p.Grav * dt; p.X += p.VX * dt; p.Y += p.VY * dt;
+                if (p.Kind == "heart") p.X += Math.Sin(now / 250.0 + i) * 0.08;
+                if (now > p.Until || p.Y < -6 || p.Y > CH) parts.RemoveAt(i);
+            }
+            if (mode != "sleep") parts.RemoveAll(p => p.Kind == "z" || p.Kind == "Z");
+            if (mode != "think" && mode != "intense") parts.RemoveAll(p => p.Kind == "drop" || p.Kind == "steam");
+        }
+        int IntenseLevel(long now)
+        {
+            long e = now - claude.BusySinceMs;
+            if (e > 240000) return 3; if (e > 120000) return 2; if (e > 60000) return 1; return 0;
+        }
+
+        // ---------------------------------------------------------- rendering
+        string LookFrame(string prefix, Point target, int breath)
+        {
+            Point eyes = EyesScreen();
+            double dx = target.X - eyes.X, dy = target.Y - eyes.Y;
+            int lx = 0, ly = 0;
+            if (Math.Sqrt(dx * dx + dy * dy) > 22 * scale)
+            {
+                int oct = (int)Math.Round(Math.Atan2(dy, dx) / (Math.PI / 4));
+                int[] ox = { 1, 1, 0, -1, -1, -1, 0, 1 }, oy = { 0, 1, 1, 1, 0, -1, -1, -1 };
+                int o = ((oct % 8) + 8) % 8; lx = ox[o]; ly = oy[o];
+            }
+            return prefix + "_" + lx + "_" + ly + "_" + breath;
+        }
+
+        void Render(long now, Point cur)
+        {
+            int breath = (now / 900) % 2 == 0 ? 0 : 1;
+            int jitter = (int)((now / 90) % 2);               // scared faces: only eyes and mouth tremble
+            Point lookAt = flyActive && !flyCaught ? new Point((int)flyX, (int)flyY) : cur;
+            string frame;
+            var overlays = new List<KeyValuePair<string, Point>>();
+            switch (mode)
+            {
+                case "drag": frame = (dragSpeed > 900 ? "dscream_" : "drag_") + jitter; break;
+                case "fall": frame = (Math.Sqrt(vx * vx + vy * vy) > 700 ? "scream_" : "fall_") + jitter; break;
+                case "roll": frame = "roll_" + jitter; break;
+                case "land": frame = "land"; break;
+                case "attack": frame = "attack"; break;
+                case "snap": frame = "snap"; break;
+                case "gulp": frame = "gulp"; break;
+                case "grumpy": frame = "grumpy"; break;
+                case "angry": frame = "angry_" + breath; break;
+                case "cool": frame = LookFrame("annoyed", lookAt, breath); break;
+                case "panic": frame = "panic_" + jitter; break;
+                case "laugh": frame = "laugh_" + ((now / 130) % 2); break;
+                case "love": frame = "love"; break;
+                case "annoyed": frame = LookFrame("annoyed", lookAt, breath); break;
+                case "listen":
+                    // looks toward the Claude window, nods a little with each key press
+                    frame = LookFrame("listen", listener.ClaudeCenter, now - listener.LastKeyMs < 110 ? 1 : 0);
+                    if (listener.MicActive && (now / 300) % 2 == 0)
+                    {
+                        overlays.Add(new KeyValuePair<string, Point>("waveL", new Point(FX - 1, FY + 9)));
+                        overlays.Add(new KeyValuePair<string, Point>("waveR", new Point(FX + 39, FY + 9)));
+                    }
+                    break;
+                case "alert":
+                    frame = "alert";
+                    if ((now / 350) % 2 == 0) overlays.Add(new KeyValuePair<string, Point>("bang", new Point(FX + 34, FY - 2)));
+                    break;
+                case "think":
+                    frame = ((now / 2600) % 2 == 0 ? "think_" : "thinkL_") + breath;
+                    for (int i = 0; i < (int)((now / 450) % 4); i++) overlays.Add(new KeyValuePair<string, Point>("dot", new Point(FX + 28 + i * 6, FY - 2 - i * 4)));
+                    break;
+                case "intense":
+                    frame = "intense_" + breath;
+                    for (int i = 0; i < (int)((now / 300) % 4); i++) overlays.Add(new KeyValuePair<string, Point>("dot", new Point(FX + 28 + i * 6, FY - 2 - i * 4)));
+                    break;
+                case "joy": frame = "happy_" + ((now / 300) % 2); break;
+                case "sleep":
+                    if (now > nextPeek) { peekUntil = now + 1400; nextPeek = now + 15000 + rnd.Next(25000); }
+                    if (Distance(cur, EyesScreen()) < 70 * scale && peekUntil < now) peekUntil = now + 1200;
+                    frame = peekUntil > now ? "sleep_peek" : "sleep_" + ((now / 1500) % 2);
+                    break;
+                default:
+                    if (now > nextBlink) { blinkUntil = now + 180; nextBlink = now + 2500 + rnd.Next(4000); }
+                    if (blinkUntil > now) frame = (blinkUntil - now > 60 && blinkUntil - now < 130) ? "blink2_" + breath : "blink1_" + breath;
+                    else frame = LookFrame("idle", lookAt, breath);
+                    break;
+            }
+            if (mode == "sleep" && now - modeSince < 50) nextPeek = now + 8000;
+
+            float rot = flipping ? (float)(flipDir * 360.0 * Math.Min(1.0, (now - flipStart) / 580.0)) : (float)NormAngle(angle);
+            float sqY = (float)Clamp(defY, -0.35, 0.5), sqX = (float)Clamp(defX, -0.35, 0.5);
+
+            // colour level -> which two heat sheets to blend
+            int heats = Spr.Sheets.Length;
+            double hpos = redness * (heats - 1);
+            int h0 = Math.Min(heats - 1, (int)Math.Floor(hpos));
+            float frac = (float)(hpos - h0);
+            if (h0 >= heats - 1) { h0 = heats - 1; frac = 0; }
+            int fracQ = (int)(frac * 20);
+
+            // only redraw when the picture changed; otherwise just move the window
+            var key = new System.Text.StringBuilder(frame).Append('|').Append(scale).Append('|').Append(h0).Append(':').Append(fracQ)
+                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide);
+            foreach (var o in overlays) key.Append(o.Key).Append(o.Value.X).Append(',').Append(o.Value.Y).Append(';');
+            foreach (var p in parts) key.Append(p.Kind).Append((int)p.X).Append(',').Append((int)p.Y).Append(';');
+            string k = key.ToString();
+            int x = (int)px, y = (int)py;
+            if (k == lastKey)
+            {
+                if (x != lastX || y != lastY) { Native.Move(this, x, y); lastX = x; lastY = y; }
+                return;
+            }
+            using (var bmp = new Bitmap(CW * scale, CH * scale, PixelFormat.Format32bppArgb))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.CompositingQuality = CompositingQuality.HighSpeed;
+                float cx = (FX + 20) * scale, cy = (FY + 20) * scale, feetY = (FY + 38) * scale;
+                // (GDI+ prepends: the last transform written is applied first)
+                if (rot != 0 && rolling && grounded) g.TranslateTransform(0, -(float)(Math.Abs(Math.Sin(rot * Math.PI / 90)) * 5 * scale));   // stay on the floor while rolling
+                if (Math.Abs(sqY) > 0.01) { g.TranslateTransform(cx, feetY); g.ScaleTransform(1 + sqY * 0.7f, 1 - sqY); g.TranslateTransform(-cx, -feetY); }
+                if (Math.Abs(sqX) > 0.01) { float ax = (wallSide < 0 ? FX + 2 : FX + 38) * scale; g.TranslateTransform(ax, cy); g.ScaleTransform(1 - sqX, 1 + sqX * 0.5f); g.TranslateTransform(-ax, -cy); }
+                if (rot != 0) { g.TranslateTransform(cx, cy); g.RotateTransform(rot); g.TranslateTransform(-cx, -cy); }
+                var src = Spr.FrameRect(frame);
+                var dst = new Rectangle(FX * scale, FY * scale, Spr.FW * scale, Spr.FH * scale);
+                g.DrawImage(Spr.Sheets[h0], dst, src, GraphicsUnit.Pixel);
+                if (fracQ > 0)
+                {
+                    var cm = new ColorMatrix(); cm.Matrix33 = fracQ / 20f;
+                    using (var ia = new ImageAttributes())
+                    {
+                        ia.SetColorMatrix(cm);
+                        g.DrawImage(Spr.Sheets[h0 + 1], dst, src.X, src.Y, src.Width, src.Height, GraphicsUnit.Pixel, ia);
+                    }
+                }
+                if (S.Seasonal && DateTime.Now.Month == 12)
+                {   // little Santa hat, follows the head (breathing, squash, rotation)
+                    int sh; Spr.Shifts.TryGetValue(frame, out sh);
+                    DrawOverlay(g, "santa", FX + Spr.Hat.X, FY + Spr.Hat.Y + sh);
+                }
+                g.ResetTransform();
+                foreach (var o in overlays) DrawOverlay(g, o.Key, o.Value.X, o.Value.Y);
+                foreach (var p in parts) DrawOverlay(g, p.Kind == "dropf" ? "drop" : p.Kind, (int)p.X, (int)p.Y);
+                Native.Present(this, bmp, x, y);
+            }
+            lastKey = k; lastX = x; lastY = y;
+        }
+        void DrawOverlay(Graphics g, string kind, int x, int y)
+        {
+            Rectangle r;
+            if (!Spr.Overlays.TryGetValue(kind, out r)) return;
+            g.DrawImage(Spr.Over, new Rectangle(x * scale, y * scale, r.Width * scale, r.Height * scale), r, GraphicsUnit.Pixel);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            Cursor.Clip = Rectangle.Empty;
+            SaveSettings();
+            base.OnFormClosing(e);
+        }
+    }
+}
