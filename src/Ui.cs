@@ -195,14 +195,7 @@ namespace Pistache
             BackColor = Theme.Cream; DoubleBuffered = true; KeyPreview = true;
             portrait = Theme.Portrait(f, f.PortraitFrame, 2);
             Add("Ouvrir Claude", delegate { frog.OpenClaude(); }, 0);
-            if (f.IsCompanion)
-            {
-                Add(f.Sleeping ? "Réveiller" : "Faire dodo", delegate { frog.ToggleSleep(); }, 0);
-                Add("Chapeaux", delegate { frog.ShowHats(); }, 0);
-                Add("Renvoyer cette grenouille", delegate { frog.SendAway(); }, 3);
-            }
-            else
-            {
+
                 Add(f.Active ? "Cacher Pistache" : "Afficher Pistache", delegate { frog.SetActive(!frog.Active); }, 0);
                 if (f.Active)
                 {
@@ -211,19 +204,10 @@ namespace Pistache
                     Add("Chapeaux", delegate { frog.ShowHats(); }, 0);
                     Add("Remettre au-dessus de l'heure", delegate { frog.ResetPosition(); }, 0);
                 }
-                var projects = ClaudeState.RecentProjects(4);
-                if (projects.Count > 0)
-                {
-                    Add("Grenouilles par projet", null, 1);
-                    foreach (var p in projects)
-                    {
-                        string key = p.Key;
-                        Add((FrogForm.HasCompanion(key) ? "✓  " : "+  ") + ClaudeState.ProjectName(key), delegate { FrogForm.ToggleCompanion(key); }, 2);
-                    }
-                }
+
                 Add("Réglages", delegate { if (tray != null) tray.ShowSettings(); }, 0);
                 Add("Quitter", delegate { frog.Quit(); }, 3);
-            }
+
             int y = HEAD + PAD;
             foreach (var it in items) { it.Y = y; it.H = it.Kind == 1 ? SECTION : ITEM; y += it.H; }
             Size = new Size(W, y + PAD);

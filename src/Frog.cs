@@ -57,7 +57,7 @@ namespace Pistache
         // behaviour
         string mode = "idle";
         long modeSince, lastTick, lastRefresh;
-        long nextBlink, blinkUntil, nextPeek, peekUntil, landUntil, grumpyUntil, angryUntil, panicUntil, joyUntil, happyUntil, gulpUntil, nextHop, danceUntil;
+        long nextBlink, blinkUntil, nextPeek, peekUntil, landUntil, grumpyUntil, angryUntil, panicUntil, joyUntil, happyUntil, gulpUntil, nextHop, danceUntil, doneUntil;
         long lastActivity, lastStopSeen, lastFailSeen, lastPromptSeen, lastKeySeen, nextLetter, nextNote;
         double agitation, redness;
         bool cooling, forceSleep, eating;
@@ -107,7 +107,7 @@ namespace Pistache
             modeSince = now; lastActivity = now; nextBlink = now + 2000; lastTick = now;
             nextFlyAt = now + 25000 + rnd.Next(20000);
             lastCursor = Cursor.Position;
-            claude.Refresh(Include); lastStopSeen = claude.LastStopMs; lastFailSeen = claude.LastFailMs; lastPromptSeen = claude.LastPromptMs;
+            claude.Refresh(null); lastStopSeen = claude.LastStopMs; lastFailSeen = claude.LastFailMs; lastPromptSeen = claude.LastPromptMs;
             if (!IsCompanion) tray = new Tray(this);
             AllowDrop = true;
             All.Add(this);
@@ -115,14 +115,6 @@ namespace Pistache
             timer.Interval = 10;
             timer.Tick += delegate { Tick(); };
             timer.Start();
-        }
-
-        // which Claude Code sessions this frog reacts to
-        bool Include(string cwd)
-        {
-            if (IsCompanion) return cwd == Project;
-            foreach (var f in All) if (f.IsCompanion && !f.leaving && f.Project == cwd) return false;
-            return true;
         }
 
         protected override CreateParams CreateParams
@@ -188,24 +180,6 @@ namespace Pistache
         }
         public void Redraw() { lastKey = ""; }
 
-        // companions --------------------------------------------------------------
-        public static bool HasCompanion(string project) { foreach (var f in All) if (f.IsCompanion && !f.leaving && f.Project == project) return true; return false; }
-        public static void ToggleCompanion(string project)
-        {
-            foreach (var f in All) if (f.IsCompanion && f.Project == project && !f.leaving) { f.SendAway(); return; }
-            int used = 0; foreach (var f in All) if (f.IsCompanion && !f.leaving) used |= 1 << f.Color;
-            int c = 0; while (c < 3 && (used & (1 << c)) != 0) c++;
-            var frog = new FrogForm(project, c);
-            frog.Show();
-        }
-        public void SendAway()
-        {
-            if (!IsCompanion || leaving) return;
-            leaving = true; platform = IntPtr.Zero; dragging = false; mouseDown = false; rolling = false;
-            Rectangle wa = WorkArea();
-            int dir = (px + Width / 2 < (wa.Left + wa.Right) / 2) ? -1 : 1;
-            vx = dir * 520; vy = -900; grounded = false; thrown = false; happyUntil = Program.NowMs() + 5000;
-        }
         public string Status
         {
             get { return (IsCompanion ? "Grenouille " + CompNames[Math.Max(0, Color)] + " · " + ProjectName : StatusText); }
@@ -399,13 +373,13 @@ namespace Pistache
             if (firstTick) { firstTick = false; if (!IsCompanion) { AutoUpdateCheck(); AutoConnect(); } }
 
             // --- claude events
-            if (now - lastRefresh > 400) { lastRefresh = now; claude.Refresh(Include); }
+            if (now - lastRefresh > 400) { lastRefresh = now; claude.Refresh(null); }
             if (claude.LastStopMs > lastStopSeen)
             {
                 lastStopSeen = claude.LastStopMs;
                 if (now - lastStopSeen < 15000)
                 {
-                    joyUntil = now + 30000; lastActivity = now;
+                    joyUntil = now + 30000; doneUntil = now + 2500; nextHop = 0; lastActivity = now;   // one session finished: a short burst of joy, even if others still run
                     // a long task (over 5 minutes) deserves a victory dance with confetti
                     if (claude.LastStopPromptAt > 0 && lastStopSeen - claude.LastStopPromptAt > 5 * 60 * 1000) danceUntil = now + 4500;
                 }
@@ -488,6 +462,7 @@ namespace Pistache
             else if (cooling && redness > 0.12) next = "cool";
             else if (forceSleep) next = "sleep";                          // "Faire dodo" wins until she is woken up
             else if (listening) next = "listen";
+            else if (doneUntil > now) next = danceUntil > now ? "dance" : "joy";
             else if (claude.Attention) next = "alert";
             else if (claude.Busy) next = (now - claude.BusySinceMs) > 20000 ? "intense" : "think";
             else if (danceUntil > now) next = "dance";
