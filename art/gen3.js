@@ -114,6 +114,16 @@ function mouth(g,type){
   if(type==='wavy2'){ for(let x=CX-5;x<CX+5;x++) g[y+1-((x-(CX-5))%2)][x]='m'; }
   if(type==='o'){ hline(g,CX-1,CX,y,'m'); g[y+1][CX-2]='m'; g[y+1][CX+1]='m'; hline(g,CX-1,CX,y+1,'R'); hline(g,CX-1,CX,y+2,'m'); }
   if(type==='pout'){ hline(g,CX-1,CX+2,y,'m'); g[y-1][CX+3]='m'; }
+  if(type && type.startsWith('gape')){ // mouth opening wider and wider (feeding a file), level 1..4
+    const n=+type[4], w=6+5*n, d=1+3*n, top=y-(n>=3?1:0)-(n>=4?1:0);
+    hline(g,CX-Math.floor(w/2),CX+Math.ceil(w/2)-1,top,'m');
+    for(let i=1;i<=d;i++){ const hw=Math.max(1,Math.round(w/2*Math.sqrt(1-Math.pow(i/(d+1),2)))); const a=CX-hw, b=CX+hw-1;
+      if(!g[top+i]) break;
+      for(let x=a;x<=b;x++) g[top+i][x]= i>d-Math.max(1,Math.floor(n*0.8)) ? 'r' : 'R';
+      g[top+i][a-1]='m'; g[top+i][b+1]='m'; }
+    const hb=Math.max(1,Math.round(w/2*Math.sqrt(1-Math.pow(d/(d+1),2)))); hline(g,CX-hb,CX+hb-1,top+d+1,'m');
+    if(n>=2){ g[top+1][CX-Math.floor(w/2)+1]='W'; g[top+1][CX+Math.ceil(w/2)-2]='W'; }   // two little teeth
+  }
   if(type==='open2'){ // same open mouth, trembling: 1px narrower
     hline(g,L+3,R-3,y,'m');
     for(let i=1;i<=4;i++){ const ins=Math.ceil(i*i*0.3)+2; const a=L+1+ins, b=R-1-ins; hline(g,a,b,y+i,'R'); g[y+i][a]='m'; g[y+i][b]='m'; if(i>=3) for(let x=a+1;x<b;x++) g[y+i][x]='r'; }
@@ -203,7 +213,8 @@ frames.gulp=frame({lid:'happy',mouth:'flat',blush:'K',squash:1});
 frames.grumpy=frame({lid:'angry',look:[0,0],mouth:'frown',blush:'K',anger:1,squash:1});
 frames.land=frame({lid:'closed',mouth:'flat',squash:2});
 frames.love=frame({lid:'happy',mouth:'smile',blush:'K'});
-frames.eat=frame({lid:'sparkle',look:[0,-1],mouth:'open'});
+for(let n=1;n<=4;n++) frames['eat_'+n]=frame({lid:n>=4?'wide':'sparkle',look:[0,-1],mouth:'gape'+n,blush:n>=3?'K':undefined,stretch:n>=3?1:0});
+frames.chomp=frame({lid:'happy',mouth:'flat',blush:'K',squash:2});
 frames.dance_0=shear(frame({lid:'happy',mouth:'grin',blush:'K'}),-1);
 frames.dance_1=shear(frame({lid:'happy',mouth:'grin',blush:'K',squash:1}),1);
 
@@ -248,7 +259,7 @@ fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,1))
 if(process.argv[3]==='preview'){
   const pick=[];
   for(const k of Object.keys(HATS)){ const hg=exGrid(HATS[k].rows.map(r=>r.padEnd(24,'.').slice(0,24)),HATS[k].pal); const base=frames['idle_0_0_0']; const f=Array.from({length:H+6},()=>Array(W).fill('')); hg.forEach((r,y)=>r.forEach((v,x)=>{ if(v&&f[y]) f[y][8+x]=v; })); base.forEach((r,y)=>r.forEach((v,x)=>{ if(v) f[y+6][x]=v; })); frames['__'+k]=f; pick.push('__'+k); }
-  frames.__lis=frames['listenL_-1_-1_0']; frames.__dance=frames.dance_1; frames.__eat=frames.eat; pick.push('__lis','__dance','__eat');
+  pick.length=0; ['eat_1','eat_2','eat_3','eat_4','chomp','gulp'].forEach(n=>{ frames['__'+n]=frames[n]; pick.push('__'+n); });
   const pc=7, pr=Math.ceil(pick.length/pc); const PH=H+8; const pv=Array.from({length:pr*PH},()=>Array(pc*(W+2)).fill(''));
   pick.forEach((n,i)=>frames[n].forEach((r,y)=>r.forEach((v,x)=>{ if(v&&y<PH) pv[Math.floor(i/pc)*PH+y][(i%pc)*(W+2)+x]=v; })));
   fs.writeFileSync(path.join(out,'preview.png'),png(pv,4,'F4F1EA'));

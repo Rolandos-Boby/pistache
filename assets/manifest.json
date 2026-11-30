@@ -115,9 +115,13 @@
   "grumpy": 108,
   "land": 109,
   "love": 110,
-  "eat": 111,
-  "dance_0": 112,
-  "dance_1": 113
+  "eat_1": 111,
+  "eat_2": 112,
+  "eat_3": 113,
+  "eat_4": 114,
+  "chomp": 115,
+  "dance_0": 116,
+  "dance_1": 117
  },
  "shifts": {
   "idle_-1_-1_0": 0,
@@ -231,7 +235,11 @@
   "grumpy": 1,
   "land": 2,
   "love": 0,
-  "eat": 0,
+  "eat_1": 0,
+  "eat_2": 0,
+  "eat_3": -1,
+  "eat_4": -1,
+  "chomp": 2,
   "dance_0": 0,
   "dance_1": 1
  },

@@ -61,6 +61,8 @@ namespace Pistache
         long lastActivity, lastStopSeen, lastFailSeen, lastPromptSeen, lastKeySeen, nextLetter, nextNote;
         double agitation, redness;
         bool cooling, forceSleep, eating;
+        double gape, gapeTarget; long dropAt, swallowUntil, chompUntil; Point dropPt;   // feeding a file
+        bool lbDown, lbDragging; Point lbDownPos;                                            // something is being dragged on screen?
         long attackCooldownUntil;
         Point lastCursor;
         // belly rub / laugh / somersault
@@ -216,7 +218,7 @@ namespace Pistache
                     case "dance": return "Danse de la victoire !";
                     case "love": return "Adore les gratouilles";
                     case "laugh": return "Morte de rire";
-                    case "eat": case "gulp": return "Miam !";
+                    case "eat": case "gulp": case "swallow": case "chomp": return "Miam !";
                     case "annoyed": case "angry": case "grumpy": case "cool": case "attack": return "Un peu fâchée…";
                     case "panic": return "Panique !";
                     case "drag": case "fall": case "roll": return "Au secours !";
@@ -266,10 +268,18 @@ namespace Pistache
         protected override void OnDragEnter(DragEventArgs e)
         {
             base.OnDragEnter(e);
-            if (e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Effect = DragDropEffects.Copy; eating = true; Wake(); }
+            if (e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Effect = DragDropEffects.Copy; eating = true; gapeTarget = 0.2; Wake(); }
             else e.Effect = DragDropEffects.None;
         }
-        protected override void OnDragOver(DragEventArgs e) { base.OnDragOver(e); if (eating) e.Effect = DragDropEffects.Copy; }
+        protected override void OnDragOver(DragEventArgs e)
+        {
+            base.OnDragOver(e);
+            if (!eating) return;
+            e.Effect = DragDropEffects.Copy;
+            // the closer the file gets to her mouth, the wider it opens
+            double d = Distance(Cursor.Position, MouthScreen());
+            gapeTarget = Clamp(1 - (d - 10 * scale) / (40 * scale), 0.15, 1);
+        }
         protected override void OnDragLeave(EventArgs e) { base.OnDragLeave(e); eating = false; }
         protected override void OnDragDrop(DragEventArgs e)
         {
@@ -278,9 +288,10 @@ namespace Pistache
             var files = e.Data.GetData(DataFormats.FileDrop) as string[];
             if (files == null || files.Length == 0) return;
             long now = Program.NowMs();
-            gulpUntil = now + 550; happyUntil = now + 550 + 1800; lastActivity = now;
+            // gulp! the file flies into the mouth, she snaps it shut, cheeks puffed, and swallows
+            dropAt = now; dropPt = Cursor.Position; swallowUntil = now + 170; chompUntil = now + 420; gulpUntil = now + 900; happyUntil = now + 900 + 1800; lastActivity = now;
             S.FilesEaten += files.Length; S.Save();
-            var t = new System.Windows.Forms.Timer(); t.Interval = 500;
+            var t = new System.Windows.Forms.Timer(); t.Interval = 950;
             t.Tick += delegate { t.Stop(); t.Dispose(); AttachToClaude(files); };
             t.Start();
         }
@@ -448,6 +459,8 @@ namespace Pistache
             string next;
             if (dragging) next = "drag";
             else if (eating) next = "eat";
+            else if (swallowUntil > now) next = "swallow";
+            else if (chompUntil > now) next = "chomp";
             else if (rolling) next = "roll";
             else if (!grounded && thrown) next = "fall";
             else if (landUntil > now) next = "land";
@@ -470,7 +483,20 @@ namespace Pistache
             else if (now - lastActivity > S.SleepAfter * 1000L) next = "sleep";
             else next = "idle";
             if (leaving) next = "joy";
-            if (next != mode) { Program.Log(ProjectName + ": " + mode + " -> " + next); mode = next; modeSince = now; }
+            if (next != mode)
+            {
+                Program.Log(ProjectName + ": " + mode + " -> " + next);
+                if (next == "chomp") { defY = 0.38; defYv = 0; }                 // snap! a big squash
+                if (next == "gulp" && mode == "chomp") { defY = -0.22; defYv = 0; }
+                mode = next; modeSince = now;
+            }
+            gape += (gapeTarget - gape) * Math.Min(1, dt * 10);
+            // left button held AND moved: probably dragging something (a file?) -> let it be dropped on her
+            bool lb = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0;
+            if (lb && !lbDown) { lbDown = true; lbDownPos = cur; lbDragging = false; }
+            if (!lb) { lbDown = false; lbDragging = false; }
+            if (lbDown && !lbDragging && Distance(cur, lbDownPos) > 12) lbDragging = true;
+            if (!eating) gapeTarget = 0;
 
             // --- colour: warms up fast, stays angry a while, cools down over ~2 s
             double target = 0;
@@ -845,7 +871,18 @@ namespace Pistache
                 case "drag": frame = (dragSpeed > 900 ? "dscream_" : "drag_") + jitter; break;
                 case "fall": frame = (Math.Sqrt(vx * vx + vy * vy) > 700 ? "scream_" : "fall_") + jitter; break;
                 case "roll": frame = "roll_" + jitter; break;
-                case "eat": frame = "eat"; break;
+                case "eat": frame = "eat_" + (1 + (int)Math.Round(Clamp(gape, 0, 1) * 3)); break;
+                case "swallow":
+                    {
+                        frame = "eat_4";
+                        // the file flies into her mouth and shrinks
+                        double kk = Math.Min(1, (now - dropAt) / 170.0);
+                        double sx = (dropPt.X - px) / scale, sy = (dropPt.Y - py) / scale;
+                        double mx = FX + Spr.Mouth.X - 4, my = FY + Spr.Mouth.Y - 2;
+                        overlays.Add(new KeyValuePair<string, Point>("ic_doc", new Point((int)(sx + (mx - sx) * kk), (int)(sy + (my - sy) * kk))));
+                        break;
+                    }
+                case "chomp": frame = "chomp"; break;
                 case "land": frame = "land"; break;
                 case "attack": frame = "attack"; break;
                 case "snap": frame = "snap"; break;
@@ -907,6 +944,8 @@ namespace Pistache
             float sqY = (float)Clamp(defY, -0.35, 0.5), sqX = (float)Clamp(defX, -0.35, 0.5);
             string hat = Sprites.ResolveHat(S.Hat);
             bool nameTag = IsCompanion && hover && !dragging;
+            // while a mouse button is held (maybe dragging a file), the whole window becomes droppable (alpha 1, invisible)
+            bool halo = eating || (lbDragging && !mouseDown && !dragging);
 
             int heats = Spr.Sheets.Length;
             double hpos = redness * (heats - 1);
@@ -916,7 +955,7 @@ namespace Pistache
             int fracQ = (int)(frac * 20), redQ = (int)(redness * 20);
 
             var key = new System.Text.StringBuilder(frame).Append('|').Append(scale).Append('|').Append(h0).Append(':').Append(fracQ).Append(':').Append(redQ)
-                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag);
+                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag).Append(halo);
             foreach (var o in overlays) key.Append(o.Key).Append(o.Value.X).Append(',').Append(o.Value.Y).Append(';');
             foreach (var p in parts) key.Append(p.Kind).Append((int)p.X).Append(',').Append((int)p.Y).Append(';');
             string k = key.ToString();
@@ -929,6 +968,7 @@ namespace Pistache
             using (var bmp = new Bitmap(CW * scale, CH * scale, PixelFormat.Format32bppArgb))
             using (var g = Graphics.FromImage(bmp))
             {
+                if (halo) g.Clear(System.Drawing.Color.FromArgb(1, 0, 0, 0));
                 g.InterpolationMode = InterpolationMode.NearestNeighbor;
                 g.PixelOffsetMode = PixelOffsetMode.Half;
                 g.CompositingQuality = CompositingQuality.HighSpeed;
