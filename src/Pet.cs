@@ -26,7 +26,7 @@ namespace Pistache
         // look
         public int Skin, Pattern, PatternColor, Eyes, Belly;
         // counters for badges
-        public int Flies, Files, Showers, Balls, Throws, Tasks, Feeds;
+        public int Flies, Files, Showers, Balls, Throws, Tasks, Feeds, Hoops, Bounces;
         public HashSet<string> Badges = new HashSet<string>();
 
         public static readonly string[] StageNames = { "Têtard", "Têtard à pattes", "Grenouillette", "Ado", "Adulte" };
@@ -77,6 +77,8 @@ namespace Pistache
         }
         public void Rubbed(double seconds) { Joy = C(Joy + seconds * 4); }
         public void Played() { Balls++; Joy = C(Joy + 6); Energy = C(Energy - 1.5); if (Balls % 3 == 0) Coins += 1; CheckBadges(); }
+        public void Scored(bool ball) { Hoops++; Joy = C(Joy + (ball ? 6 : 10)); Coins += ball ? 1 : 2; CheckBadges(); }
+        public void Bounced() { Bounces++; Joy = C(Joy + 3); Energy = C(Energy - 1); }
         public void Washed(double amount) { Clean = C(Clean + amount); }
         public void ShowerDone() { Showers++; Joy = C(Joy + 8); CheckBadges(); }
         public void Thrown(bool rough) { Throws++; Clean = C(Clean - (rough ? 6 : 2)); Joy = C(Joy - (rough ? 5 : 1)); CheckBadges(); }
@@ -98,13 +100,14 @@ namespace Pistache
             new[] { "files10", "Mange-papier", "10 fichiers avalés" }, new[] { "shower10", "Propre comme un sou neuf", "10 douches" },
             new[] { "balls20", "Joueuse", "20 balles attrapées" }, new[] { "throws20", "Survivante", "lancée 20 fois" },
             new[] { "tasks50", "Copine de Claude", "50 tâches de Claude" }, new[] { "adult", "Grande grenouille", "devenue adulte" },
+            new[] { "hoops10", "Basketteuse", "10 paniers marqués" },
         };
         public void CheckBadges()
         {
             if (Flies >= 10) Badges.Add("flies10"); if (Flies >= 100) Badges.Add("flies100");
             if (Files >= 10) Badges.Add("files10"); if (Showers >= 10) Badges.Add("shower10");
             if (Balls >= 20) Badges.Add("balls20"); if (Throws >= 20) Badges.Add("throws20");
-            if (Tasks >= 50) Badges.Add("tasks50"); if (Stage >= 4) Badges.Add("adult");
+            if (Tasks >= 50) Badges.Add("tasks50"); if (Stage >= 4) Badges.Add("adult"); if (Hoops >= 10) Badges.Add("hoops10");
         }
 
         // ---------------------------------------------------------- save / load
@@ -117,7 +120,7 @@ namespace Pistache
                 w("name", Name.Replace("\r", "").Replace("\n", "")); w("created", Created ? 1 : 0); w("stage", Stage); w("xp", Xp); w("bornAt", BornAt); w("runMinutes", RunMinutes);
                 w("food", Food); w("joy", Joy); w("energy", Energy); w("clean", Clean); w("sick", Sick ? 1 : 0); w("sickMinutes", SickMinutes); w("lowMinutes", LowMinutes);
                 w("coins", Coins); w("skin", Skin); w("pattern", Pattern); w("patternColor", PatternColor); w("eyes", Eyes); w("belly", Belly);
-                w("flies", Flies); w("files", Files); w("showers", Showers); w("balls", Balls); w("throws", Throws); w("tasks", Tasks); w("feeds", Feeds);
+                w("flies", Flies); w("files", Files); w("showers", Showers); w("balls", Balls); w("throws", Throws); w("tasks", Tasks); w("feeds", Feeds); w("hoops", Hoops); w("bounces", Bounces);
                 foreach (var kv in Items) w("item." + kv.Key, kv.Value);
                 w("badges", string.Join(",", Badges));
                 File.WriteAllText(FilePath, sb.ToString());
@@ -149,7 +152,7 @@ namespace Pistache
                             case "coins": p.Coins = I(); break; case "skin": p.Skin = I(); break; case "pattern": p.Pattern = I(); break;
                             case "patternColor": p.PatternColor = I(); break; case "eyes": p.Eyes = I(); break; case "belly": p.Belly = I(); break;
                             case "flies": p.Flies = I(); break; case "files": p.Files = I(); break; case "showers": p.Showers = I(); break;
-                            case "balls": p.Balls = I(); break; case "throws": p.Throws = I(); break; case "tasks": p.Tasks = I(); break; case "feeds": p.Feeds = I(); break;
+                            case "balls": p.Balls = I(); break; case "throws": p.Throws = I(); break; case "tasks": p.Tasks = I(); break; case "feeds": p.Feeds = I(); break; case "hoops": p.Hoops = I(); break; case "bounces": p.Bounces = I(); break;
                             case "badges": foreach (var b in v.Split(',')) if (b.Length > 0) p.Badges.Add(b); break;
                         }
                     }

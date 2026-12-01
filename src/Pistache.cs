@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.8.0.0")]
-[assembly: AssemblyFileVersion("0.8.0.0")]
-[assembly: AssemblyInformationalVersion("0.8.0")]
+[assembly: AssemblyVersion("0.9.0.0")]
+[assembly: AssemblyFileVersion("0.9.0.0")]
+[assembly: AssemblyInformationalVersion("0.9.0")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.8.0";   // keep in sync with the assembly attributes above
+        public const string Version = "0.9.0";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -312,6 +312,19 @@ namespace Pistache
             var old = Sheets;
             Sheets = def ? original : Looks.Build(Base, p, FW, FH, Cols, ShiftByIndex, original.Length);
             if (old != original && old != Sheets) foreach (var b in old) b.Dispose();
+        }
+        // one overlay sprite scaled up (and mirrored), for the toy windows
+        public Bitmap OverlayBitmap(string key, int scale, bool flip)
+        {
+            Rectangle r = Overlays[key];
+            var b = new Bitmap(r.Width * scale, r.Height * scale, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                g.DrawImage(Over, new Rectangle(0, 0, b.Width, b.Height), r, GraphicsUnit.Pixel);
+            }
+            if (flip) b.RotateFlip(RotateFlipType.RotateNoneFlipX);
+            return b;
         }
         public Rectangle FrameRect(string name)
         {

@@ -235,7 +235,7 @@ names.forEach((n,i)=>{const fx=(i%cols)*W, fy=Math.floor(i/cols)*H; manifest.fra
 const sheet=sheets[0];
 // overlays in an extra strip
 const ovs=[...Object.entries(OVER).map(([k,rows])=>[k,overGrid(rows)]), ...Object.entries(EXTRA_OVER).map(([k,o])=>[k,exGrid(o.rows,o.pal)])];
-let ox=0; const strip=Array.from({length:16},()=>Array(ovs.reduce((s,[,g])=>s+g[0].length+1,0)).fill(''));
+let ox=0; const strip=Array.from({length:Math.max(16,...ovs.map(([,g])=>g.length))},()=>Array(ovs.reduce((s,[,g])=>s+g[0].length+1,0)).fill(''));
 for(const [k,gq] of ovs){ gq.forEach((r,y)=>r.forEach((v,x)=>{ if(v) strip[y][ox+x]=v; })); manifest.overlays[k]=[ox,0,gq[0].length,gq.length]; ox+=gq[0].length+1; }
 // hats strip (drawn behind the frog at frame position manifest.hatAt)
 const hatKeys=Object.keys(HATS); const hatStrip=Array.from({length:22},()=>Array(hatKeys.length*25).fill(''));

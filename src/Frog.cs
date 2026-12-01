@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 namespace Pistache
 {
-    class FrogForm : Form
+    partial class FrogForm : Form
     {
         // sprite canvas (in sprite pixels): frog 40x40, room above for hats / bubbles and around for rotations
         const int CW = 60, CH = 72, FX = 10, FY = 22;
@@ -83,7 +83,7 @@ namespace Pistache
         int preyType; bool preyFacingLeft; double preyGroundY, preyTx, preyTy; long preyHopAt;
         bool showerOn; long showerUntil, showerStart, lastWashHit, nextSplash; double washed;
         ShowerForm showerForm;
-        BallForm ballForm; bool ballOn, ballHeld, ballCaught, ballInMouth, tongueForBall; double bx, by, bvx, bvy; long ballIdleUntil, ballMouthUntil;
+        long cleanUntil, nextSpark;
         // dev tool overrides
         string devMode, devFrame; long devUntil, devFrameUntil;
         List<KeyValuePair<long, string>> devQueue = new List<KeyValuePair<long, string>>();
@@ -231,6 +231,12 @@ namespace Pistache
                 case "gold": PetData.Add("doree", 1); FeedFromMenu(3); break;
                 case "shower": StartShower(); break;
                 case "ball": PlayBall(); break;
+                case "balldrop": if (ballOn) { ballHand = false; ballHeld = false; bx = CenterX + 90 * scale; by = py; bvx = -200; bvy = 0; } break;
+                case "tramp": ToggleTrampoline(); break;
+                case "tugsim": if (!ballOn) PlayBall(); tugSimStart = now; tugSimUntil = now + 9000; tugSimX = CenterX; tugSimY = MouthScreen().Y - 30 * scale; ballCooldownUntil = 0; break;
+                case "hoop": ToggleHoop(); break;
+                case "bounce": if (S.Trampoline) { platform = IntPtr.Zero; px = S.TrampX + 18 * scale - (FX + 20) * scale; py = S.TrampY - 260; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
+                case "clean": cleanUntil = now + 2400; break;
                 case "dirty": PetData.Clean = 20; lastKey = ""; break;
                 case "sick": PetData.Sick = true; break;
                 case "hungry": PetData.Food = 10; break;
@@ -433,7 +439,7 @@ namespace Pistache
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (e.Button == MouseButtons.Right) { new RadialMenu(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale).Open(); return; }
+            if (e.Button == MouseButtons.Right) { RadialMenu.Toggle(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale); return; }
             if (e.Button != MouseButtons.Left || !mouseDown) return;
             mouseDown = false;
             long now = Program.NowMs();
@@ -464,7 +470,7 @@ namespace Pistache
         {
             long now = Program.NowMs();
             double dt = Math.Min(0.05, Math.Max(0.001, (now - lastTick) / 1000.0)); lastTick = now;
-            if (!allowShow) { if (flyForm != null && flyForm.Visible) flyForm.Hide(); TongueHide(); return; }
+            if (!allowShow) { if (flyForm != null && flyForm.Visible) flyForm.Hide(); TongueHide(); HideToys(); return; }
             Point cur = Cursor.Position;
             Rectangle wa = WorkArea();
 
@@ -475,7 +481,7 @@ namespace Pistache
                 string dc = Environment.GetEnvironmentVariable("PISTACHE_DEVCMD");
                 if (!string.IsNullOrEmpty(dc)) foreach (string part in dc.Split(';')) { var kv = part.Split('@'); long at; if (kv.Length == 2 && long.TryParse(kv[1], out at)) devQueue.Add(new KeyValuePair<long, string>(now + at, kv[0])); }
             }
-            for (int qi = devQueue.Count - 1; qi >= 0; qi--) if (now >= devQueue[qi].Key) { string c = devQueue[qi].Value; devQueue.RemoveAt(qi); if (c == "radial") new RadialMenu(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale).Open(); else if (c == "settings") ShowSettings(); else if (c == "workshop") ShowWorkshop(); else if (c == "shop") ShowShop(); else if (c == "carnet") ShowCarnet(); else if (c == "look") ShowCustomize(); else DevTrigger(c); }
+            for (int qi = devQueue.Count - 1; qi >= 0; qi--) if (now >= devQueue[qi].Key) { string c = devQueue[qi].Value; devQueue.RemoveAt(qi); if (c == "radial") RadialMenu.Toggle(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale); else if (c == "settings") ShowSettings(); else if (c == "workshop") ShowWorkshop(); else if (c == "shop") ShowShop(); else if (c == "carnet") ShowCarnet(); else if (c == "look") ShowCustomize(); else DevTrigger(c); }
 
             // --- claude events
             if (now - lastRefresh > 400) { lastRefresh = now; claude.Refresh(null); }
@@ -523,6 +529,7 @@ namespace Pistache
             }
             UpdateShower(now, dt, cur);
             UpdateBall(now, dt);
+            UpdateToys(now, false);
             if (leaving && (px < wa.Left - Width || px > wa.Right || py > wa.Bottom + 50)) { Close(); return; }
 
             // --- cursor: annoyance, belly rubs
@@ -539,7 +546,7 @@ namespace Pistache
                 else
                 {
                     if (now - lastRubMove > 500) rubTime = Math.Max(0, rubTime - dt * 1.5);
-                    if (dist < 42 * scale && moved > 0) agitation += Math.Min(moved, 60);
+                    if (dist < 42 * scale && moved > 0 && !ballOn) agitation += Math.Min(moved, 60);
                 }
             }
             bool loving = rubTime > 0.9 && now - lastRubMove < 600;
@@ -568,6 +575,7 @@ namespace Pistache
             // --- choose what to show
             string next;
             if (dragging) next = hangPhase > 0 ? "hang" : "drag";
+            else if (tugging) next = tugDizzy ? "seasick" : "tug";
             else if (hangPhase >= 1) next = "hang";
             else if (eating) next = "eat";
             else if (swallowUntil > now) next = "swallow";
@@ -585,7 +593,9 @@ namespace Pistache
             else if (seasickUntil > now) next = "seasick";
             else if (laughUntil > now || flipping) next = "laugh";
             else if (showerOn && now - lastWashHit < 400) next = "shower";
+            else if (cleanUntil > now) next = "clean";
             else if (ballInMouth) next = "chomp";
+            else if (spitUntil > now) next = "snap";
             else if (loving) next = "love";
             else if (agitation > ANNOY_AT) next = "annoyed";
             else if (cooling && redness > 0.12) next = "cool";
@@ -819,7 +829,7 @@ namespace Pistache
                 defYv += (-560 * defY - 11 * defYv) * h; defY += defYv * h;
                 defXv += (-560 * defX - 11 * defXv) * h; defX += defXv * h;
             }
-            if (dragging || hangPhase >= 3) return;
+            if (dragging || hangPhase >= 3 || tugging) return;
 
             // sitting on a window: follows it (seasick if shaken a lot), falls if it closes, minimizes or goes full screen
             if (platform != IntPtr.Zero) PlatformUpdate(now);
@@ -841,6 +851,8 @@ namespace Pistache
                 vy += 2600 * dt; px += vx * dt; py += vy * dt;
                 if (thrown) { angle += omega * dt; omega *= Math.Pow(0.8, dt); }
                 if (py < fallTopY) fallTopY = py;
+                HoopCheck(CenterX, prevFeet - FeetOffset + (FY + 20) * scale, py + (FY + 20) * scale, vy, false);
+                if (TrampolineBounce(prevFeet, now)) return;
                 if (!leaving && (px < leftLimit || px > rightLimit))
                 {
                     px = px < leftLimit ? leftLimit : rightLimit;
@@ -864,7 +876,7 @@ namespace Pistache
                 if (leaving) return;
                 if (py >= ground)
                 {
-                    py = ground;
+                    py = ground; bounceCount = 0;
                     double impact = vy;
                     if (impact > impactVy) impactVy = impact;
                     if (impact > 120) { defY = Math.Max(defY, Clamp(impact / 2600.0 * 0.6, 0, 0.5)); defYv = 0; }
@@ -920,6 +932,7 @@ namespace Pistache
         }
         void UpdateTongue(Point cur, long now)
         {
+            if (tonguePhase == 5) return;           // tug of war: drawn by UpdateTug
             Point mouth = MouthScreen();
             long t = now - tongueT;
             bool esc = (Native.GetAsyncKeyState(0x1B) & 0x8000) != 0;
@@ -931,7 +944,7 @@ namespace Pistache
                 if (k >= 1)
                 {
                     tongueT = now;
-                    if (tongueForBall) { ballCaught = true; tonguePhase = 4; }
+                    if (tongueForBall) { if (ballHeld) { StartTug(now); return; } ballCaught = true; tonguePhase = 4; }
                     else if (tongueForFly) { flyCaught = true; tonguePhase = 4; }
                     else tonguePhase = 2;
                 }
@@ -958,7 +971,7 @@ namespace Pistache
                 if (k >= 1)
                 {
                     tonguePhase = 0; TongueHide();
-                    if (tongueForBall) { ballCaught = false; ballInMouth = true; ballMouthUntil = now + 500; if (ballForm != null) ballForm.Hide(); }
+                    if (tongueForBall) { ballCaught = false; ballInMouth = true; ballMouthUntil = now + 750; if (ballForm != null) ballForm.Hide(); }
                     else if (tongueForFly && !tongueForBall) { EndFly(now, true); gulpUntil = now + 450; happyUntil = now + 450 + 1600; S.FliesEaten++; S.Save(); }
                     else { angryUntil = now + 4500; attackCooldownUntil = now + 12000; }
                     return;
@@ -1075,7 +1088,7 @@ namespace Pistache
         void EndShower()
         {
             showerOn = false; if (showerForm != null) showerForm.Hide();
-            if (washed > 10) { if (S.Tamagotchi) PetData.ShowerDone(); happyUntil = Program.NowMs() + 1500; }
+            if (washed > 10) { if (S.Tamagotchi) PetData.ShowerDone(); cleanUntil = Program.NowMs() + 2400; }
         }
         void UpdateShower(long now, double dt, Point cur)
         {
@@ -1083,58 +1096,13 @@ namespace Pistache
             bool press = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0 || (Native.GetAsyncKeyState(0x02) & 0x8000) != 0;
             if (now > showerUntil || (Native.GetAsyncKeyState(0x1B) & 0x8000) != 0 || (press && now - showerStart > 500)) { EndShower(); return; }
             showerForm.Draw(Spr, cur, scale, now);
-            var fr = FrogScreenRect();
-            if (cur.X > fr.Left - 4 * scale && cur.X < fr.Right + 4 * scale && cur.Y < fr.Top + 8 * scale && cur.Y > fr.Top - 90 * scale)
+            var fr = FrogScreenRect(); int wx = cur.X - 6 * scale;      // middle of the water, under the shower head
+            if (wx > fr.Left - 4 * scale && wx < fr.Right + 4 * scale && cur.Y < fr.Top + 4 * scale && cur.Y > fr.Top - 90 * scale)
             {   // the water falls on her
                 lastWashHit = now; washed += dt * 14; showerUntil = Math.Max(showerUntil, now + 5000); lastActivity = now;
                 if (S.Tamagotchi) PetData.Washed(dt * 14);
-                if (now > nextSplash) { nextSplash = now + 70; double sx = (cur.X - px) / scale; AddParticle("wdrop", sx + rnd.Next(7) - 3, FY + 4, (rnd.NextDouble() - 0.5) * 30, -10 - rnd.Next(10), 500, 90); }
+                if (now > nextSplash) { nextSplash = now + 70; double sx = (wx - px) / scale; AddParticle("wdrop", sx + rnd.Next(7) - 3, FY + 4, (rnd.NextDouble() - 0.5) * 30, -10 - rnd.Next(10), 500, 90); }
             }
-        }
-        public void PlayBall()
-        {
-            if (ballOn) { EndBall(); return; }
-            long now = Program.NowMs();
-            ballOn = true; ballHeld = false; ballCaught = false; ballInMouth = false;
-            bx = CenterX + (CenterX > SystemInformation.VirtualScreen.Left + 300 ? -70 : 70) * scale / 3.0; by = py + 10 * scale; bvx = 0; bvy = 0;
-            ballIdleUntil = now + 45000; Wake();
-            if (ballForm == null) ballForm = new BallForm(this);
-            ballForm.Place(bx, by, scale, Spr); ballForm.Show();
-        }
-        void EndBall() { ballOn = false; ballInMouth = false; ballCaught = false; if (ballForm != null) ballForm.Hide(); }
-        public void BallGrab() { ballHeld = true; ballIdleUntil = Program.NowMs() + 45000; }
-        public void BallMove(Point p) { bx = p.X; by = p.Y; bvx = 0; bvy = 0; }
-        public void BallRelease(double vxp, double vyp) { ballHeld = false; bvx = Clamp(vxp, -2200, 2200); bvy = Clamp(vyp, -2200, 2200); }
-        void UpdateBall(long now, double dt)
-        {
-            if (!ballOn) return;
-            if (now > ballIdleUntil) { EndBall(); return; }
-            if (ballInMouth)
-            {   // spits it back out
-                if (now > ballMouthUntil)
-                {
-                    ballInMouth = false; var m = MouthScreen(); bx = m.X; by = m.Y - 4 * scale;
-                    double dir = Cursor.Position.X < CenterX ? -1 : 1; bvx = dir * (300 + rnd.Next(350)); bvy = -(600 + rnd.Next(300));
-                    if (S.Tamagotchi) PetData.Played();
-                    happyUntil = now + 1200; ballIdleUntil = now + 45000; ballForm.Show();
-                }
-                return;
-            }
-            if (ballCaught) { bx = tipPos.X; by = tipPos.Y; ballForm.Place(bx, by, scale, Spr); return; }
-            if (!ballHeld)
-            {
-                double r = 5 * scale;
-                var scr = Screen.FromPoint(new Point((int)bx, (int)Math.Min(by, SystemInformation.VirtualScreen.Bottom - 1)));
-                double floor = scr.WorkingArea.Bottom - r, vs0 = SystemInformation.VirtualScreen.Left + r, vs1 = SystemInformation.VirtualScreen.Right - r;
-                bvy += 2400 * dt; bx += bvx * dt; by += bvy * dt;
-                if (by > floor) { by = floor; bvy = -bvy * 0.62; bvx *= 0.88; if (Math.Abs(bvy) < 90) bvy = 0; }
-                if (bx < vs0) { bx = vs0; bvx = -bvx * 0.7; } if (bx > vs1) { bx = vs1; bvx = -bvx * 0.7; }
-                if (by >= floor) bvx *= Math.Pow(0.4, dt);
-                double d = Distance(MouthScreen(), new Point((int)bx, (int)by)), sp = Math.Sqrt(bvx * bvx + bvy * bvy);
-                bool free = tonguePhase == 0 && !dragging && grounded && hangPhase == 0 && !showerOn && mode != "sleep";
-                if (free && d < 105 * scale && sp < 1200) { StartTongue(new Point((int)bx, (int)by), true, now); tongueForBall = true; }
-            }
-            ballForm.Place(bx, by, scale, Spr);
         }
         public void GiveMedicine()
         {
@@ -1237,6 +1205,16 @@ namespace Pistache
             if (mode != "sleep") parts.RemoveAll(p => p.Kind == "z" || p.Kind == "Z");
             if (mode != "think" && mode != "intense" && mode != "cry") parts.RemoveAll(p => p.Kind == "drop" || p.Kind == "steam");
             if (mode == "shower" && now > nextConfetti) { nextConfetti = now + 600; SpawnHeart(); }
+            if (cleanUntil > now && now > nextSpark)
+            {   // all clean: little sparkles around her
+                nextSpark = now + 120;
+                AddParticle(rnd.Next(3) == 0 ? "spark" : "spark2", FX + 1 + rnd.Next(36), FY + 4 + rnd.Next(30), 0, -3, 420, 0);
+            }
+            if (scoreUntil > now && now > nextConfetti)
+            {   // basket!
+                nextConfetti = now + 50;
+                AddParticle("conf" + (1 + rnd.Next(4)), 2 + rnd.Next(CW - 4), 0, (rnd.NextDouble() - 0.5) * 8, 6 + rnd.Next(6), 1600, 12);
+            }
         }
         int IntenseLevel(long now)
         {
@@ -1342,6 +1320,8 @@ namespace Pistache
                     break;
                 case "music": frame = "dance_" + ((now / 380) % 2); break;
                 case "hang": frame = "attack"; break;
+                case "tug": frame = "attack"; break;
+                case "clean": frame = "clean_" + ((now / 300) % 2); break;
                 case "alert":
                     frame = "alert";
                     if ((now / 350) % 2 == 0) overlays.Add(new KeyValuePair<string, Point>("bang", new Point(FX + 34, FY - 2)));

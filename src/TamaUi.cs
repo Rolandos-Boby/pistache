@@ -129,65 +129,28 @@ namespace Pistache
     // ------------------------------------------------------------------ shower head following the cursor
     class ShowerForm : OverlayForm
     {
+        // round shower head held by its handle (the cursor), lots of separate little drops falling in a cone
         public void Draw(Sprites spr, Point cur, int s, long now)
         {
-            const int W = 30, H = 80;
+            const int W = 30, H = 84, HX = 7, HY = 1;
             using (var bmp = new Bitmap(W * s, H * s, PixelFormat.Format32bppArgb))
             using (var g = Graphics.FromImage(bmp))
             {
                 g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                Rectangle hd = spr.Overlays["douche"], dr = spr.Overlays["wdrop"];
-                for (int i = 0; i < 22; i++)
-                {   // water drops falling from the shower head
-                    int x = 3 + (i * 7) % 9, y = 8 + (int)((now / 1000.0 * 95 + i * 17) % (H - 10));
-                    g.DrawImage(spr.Over, new Rectangle(x * s, y * s, dr.Width * s, dr.Height * s), dr, GraphicsUnit.Pixel);
-                }
-                g.DrawImage(spr.Over, new Rectangle(0, 0, hd.Width * s, hd.Height * s), hd, GraphicsUnit.Pixel);
-                Native.Present(this, bmp, cur.X - 6 * s, cur.Y - 3 * s);
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ the ball (can be grabbed and thrown)
-    class BallForm : Form
-    {
-        FrogForm frog; bool down; Point grab; Queue<KeyValuePair<long, Point>> trail = new Queue<KeyValuePair<long, Point>>();
-        int s = 3; Sprites spr; bool drawn;
-        public BallForm(FrogForm f) { frog = f; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; Cursor = Cursors.Hand; }
-        protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST; return cp; } }
-        protected override bool ShowWithoutActivation { get { return true; } }
-        public void Place(double cx, double cy, int scale, Sprites sp)
-        {
-            spr = sp;
-            if (!drawn || scale != s)
-            {
-                s = scale; drawn = true;
-                Rectangle r = spr.Overlays["ball"];
-                using (var bmp = new Bitmap(r.Width * s, r.Height * s, PixelFormat.Format32bppArgb))
-                using (var g = Graphics.FromImage(bmp))
+                Rectangle hd = spr.Overlays["douche"], d1 = spr.Overlays["wdot"], d2 = spr.Overlays["wdot2"];
+                double t = now / 1000.0;
+                for (int i = 0; i < 34; i++)
                 {
-                    g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                    g.DrawImage(spr.Over, new Rectangle(0, 0, bmp.Width, bmp.Height), r, GraphicsUnit.Pixel);
-                    Native.Present(this, bmp, (int)cx - bmp.Width / 2, (int)cy - bmp.Height / 2);
+                    double ph = (i * 0.618034) % 1.0, k = (t * 1.25 + ph) % 1.0;
+                    int col = (i * 5) % 11 - 5;                       // -5..5 under the holes
+                    double y = HY + 12 + k * (H - 14);
+                    double x = HX + 8 + col * (1 + (y - HY - 12) / 70.0);
+                    var dr = i % 3 == 0 ? d2 : d1;
+                    g.DrawImage(spr.Over, new Rectangle((int)x * s, (int)y * s, dr.Width * s, dr.Height * s), dr, GraphicsUnit.Pixel);
                 }
-                Size = new Size(r.Width * s, r.Height * s);
+                g.DrawImage(spr.Over, new Rectangle(HX * s, HY * s, hd.Width * s, hd.Height * s), hd, GraphicsUnit.Pixel);
+                Native.Present(this, bmp, cur.X - (HX + 14) * s, cur.Y - (HY + 1) * s);
             }
-            else Native.Move(this, (int)cx - Width / 2, (int)cy - Height / 2);
-        }
-        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; down = true; grab = e.Location; trail.Clear(); frog.BallGrab(); }
-        protected override void OnMouseMove(MouseEventArgs e)
-        {
-            if (!down) return;
-            var p = Cursor.Position; var c = new Point(p.X - grab.X + Width / 2, p.Y - grab.Y + Height / 2);
-            long now = Program.NowMs(); trail.Enqueue(new KeyValuePair<long, Point>(now, c)); while (trail.Count > 0 && now - trail.Peek().Key > 80) trail.Dequeue();
-            frog.BallMove(c); Native.Move(this, c.X - Width / 2, c.Y - Height / 2);
-        }
-        protected override void OnMouseUp(MouseEventArgs e)
-        {
-            if (!down) return; down = false;
-            double vx = 0, vy = 0;
-            if (trail.Count >= 2) { var a = trail.ToArray(); var f = a[0]; var l = a[a.Length - 1]; double dt = Math.Max(1, l.Key - f.Key) / 1000.0; vx = (l.Value.X - f.Value.X) / dt; vy = (l.Value.Y - f.Value.Y) / dt; }
-            frog.BallRelease(vx, vy);
         }
     }
 

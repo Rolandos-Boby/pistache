@@ -11,7 +11,14 @@ namespace Pistache
 {
     class RadialMenu : Form
     {
-        class Btn { public string Icon; public Action Do; public PointF Target; public int Count = -1; public bool Off; public bool Sub; }
+        class Btn { public string Icon; public Action Do; public PointF Target; public int Count = -1; public bool Off, Sub, On; }
+        static RadialMenu current;
+        // right click on her: opens the menu, or closes it when it is already open
+        public static void Toggle(FrogForm f, Point head, int scale)
+        {
+            if (current != null && !current.IsDisposed) { current.Close(); current = null; return; }
+            current = new RadialMenu(f, head, scale); current.Open();
+        }
         FrogForm frog;
         List<Btn> btns = new List<Btn>();
         int hover = -1, s, lastHover = -2;
@@ -28,9 +35,9 @@ namespace Pistache
         {
             frog = f; s = Math.Max(2, scale);
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
-            R = 34 * s; r = 9 * s;
+            R = 48 * s; r = 9 * s;
             int pad = 6 * s, panelW = frog.S.Tamagotchi ? 46 * s : 0, panelH = 52 * s;
-            int arcW = (int)(2 * (R + r) + pad * 2), h = (int)Math.Max(R + r * 2 + pad * 2, panelH + pad * 2);
+            int arcW = (int)(2 * (R + r) + pad * 2), h = (int)Math.Max(R + r * 2.4f + pad * 2, panelH + pad * 2);
             var wa = Screen.FromPoint(headScreen).WorkingArea;
             panelLeft = headScreen.X + arcW / 2 + panelW + 10 > wa.Right;
             Size = new Size(arcW + panelW, h);
@@ -69,12 +76,14 @@ namespace Pistache
                     break;
                 case "play":
                     Add("m_back", delegate { Go("root"); });
-                    Add("m_play", delegate { Close(); frog.PlayBall(); });
+                    Add("ball", delegate { Close(); frog.PlayBall(); });
+                    Add("m_tramp", delegate { frog.ToggleTrampoline(); Go("play"); }).On = frog.TrampolineOn;
+                    Add("m_hoop", delegate { frog.ToggleHoop(); Go("play"); }).On = frog.HoopOn;
                     Add("btn_sleep", delegate { Close(); frog.ToggleSleep(); });
                     break;
                 case "care":
                     Add("m_back", delegate { Go("root"); });
-                    Add("m_care", delegate { Close(); frog.StartShower(); });
+                    Add("douche", delegate { Close(); frog.StartShower(); });
                     var med = Add("m_pill", delegate { Close(); frog.GiveMedicine(); }); med.Count = p.Count("medicament"); med.Off = !p.Sick && med.Count <= 0;
                     Add("btn_book", delegate { Close(); frog.ShowCarnet(); });
                     break;
@@ -85,10 +94,13 @@ namespace Pistache
                     break;
             }
             int n = btns.Count;
+            double span = n <= 3 ? Math.PI * 0.55 : Math.PI * 0.82, stepA = n > 1 ? span / (n - 1) : 0;
+            // radius so that two neighbours (even when hovered) keep a little gap
+            float rad = n > 1 ? (float)Math.Min(R, Math.Max(36 * s, (2.3 * r + 3 * s) / (2 * Math.Sin(stepA / 2)))) : 36 * s;
             for (int i = 0; i < n; i++)
             {
-                double a = Math.PI * (n == 1 ? 1.5 : (1.15 + 0.7 * i / (n - 1)));
-                btns[i].Target = new PointF(center.X + (float)(Math.Cos(a) * R), center.Y + (float)(Math.Sin(a) * R * 0.92));
+                double a = n == 1 ? Math.PI * 1.5 : Math.PI * 1.5 - span / 2 + stepA * i;
+                btns[i].Target = new PointF(center.X + (float)(Math.Cos(a) * rad), center.Y + (float)(Math.Sin(a) * rad));
             }
             openAt = Program.NowMs(); hover = -1; dirty = true;
         }
@@ -103,7 +115,7 @@ namespace Pistache
             Step(); Show();
             Native.SetWindowPos(Handle, frog.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);   // just behind the frog
         }
-        protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); timer.Dispose(); base.OnFormClosed(e); }
+        protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); timer.Dispose(); if (current == this) current = null; base.OnFormClosed(e); }
 
         PointF Pos(int i, long now)
         {
@@ -151,14 +163,14 @@ namespace Pistache
                     float k = (float)Math.Max(0, Math.Min(1, (now - openAt) / 200.0 - i * 0.05));
                     float rr = r * (0.45f + 0.55f * k) * (i == hover && !btns[i].Off ? 1.12f : 1f);
                     using (var b = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(b, p.X - rr + s * 0.5f, p.Y - rr + s, rr * 2, rr * 2);
-                    Color fill = btns[i].Off ? Color.FromArgb(235, 232, 220) : (i == hover ? Theme.GreenLight : Theme.Card);
+                    Color fill = btns[i].Off ? Color.FromArgb(235, 232, 220) : (btns[i].On ? Color.FromArgb(206, 236, 176) : (i == hover ? Theme.GreenLight : Color.White));
                     using (var b = new SolidBrush(fill)) g.FillEllipse(b, p.X - rr, p.Y - rr, rr * 2, rr * 2);
-                    using (var pen = new Pen(btns[i].Off ? Color.FromArgb(200, 196, 180) : (i == hover ? Theme.GreenDark : Theme.Green), Math.Max(2f, s * 0.8f))) g.DrawEllipse(pen, p.X - rr, p.Y - rr, rr * 2, rr * 2);
+                    using (var pen = new Pen(btns[i].On ? Theme.Green : Color.FromArgb(120, 150, 150, 140), btns[i].On ? Math.Max(2f, s * 0.7f) : 1.2f)) g.DrawEllipse(pen, p.X - rr, p.Y - rr, rr * 2, rr * 2);
                     Rectangle ir;
                     if (frog.Spr.Overlays.TryGetValue(btns[i].Icon, out ir))
                     {
                         g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                        float zoom = Math.Min(1f, 11f / Math.Max(ir.Width, ir.Height)) * s * k * 1.15f;
+                        float zoom = Math.Min(1.15f, 12f / Math.Max(ir.Width, ir.Height)) * s * k;
                         float iw = ir.Width * zoom, ih = ir.Height * zoom;
                         var ia = new ImageAttributes();
                         if (btns[i].Off) { var cm = new ColorMatrix(); cm.Matrix33 = 0.35f; ia.SetColorMatrix(cm); }

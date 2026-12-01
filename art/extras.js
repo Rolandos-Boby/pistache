@@ -241,4 +241,5 @@ function grid(rows, pal) {
     return pal[c] || (() => { throw new Error('extra palette ' + c); })();
   }));
 }
+Object.assign(EXTRA_OVER, require("./props.js"));
 module.exports = { HATS, EXTRA_OVER, grid };

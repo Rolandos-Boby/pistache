@@ -11,7 +11,12 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Des mouches arrivent toutes seules de temps en temps ; parfois elle réclame plus que ce qui vient tout seul
 - ✅ Envies précises (bulle « sauterelle ? ») → bonus si on lui fait plaisir
 - ✅ Douche (pommeau tenu par la souris) qui enlève les petites taches de saleté ; contente sous la douche
-- ✅ Jouer : balle (attrape avec la langue, recrache, on peut la lancer)
+- ✅ Balle (v0.9.0) : on l'a en main au départ, on la lâche ou on la lance ; elle roule et rebondit ; elle la voit dans un rayon de 2-3 fois sa taille, saute vers elle, la gobe et la recrache loin (avec un délai avant de la reprendre)
+- ✅ Balle tenue trop près : elle s'y accroche avec la langue → pendule au bout de la souris, vertige si on la fait tourner, elle lâche si on secoue trop
+- ✅ Trampoline rond K1 (2 pieds), déplaçable où on veut ; elle rebondit en rigolant puis saute à côté
+- ✅ Panier de basket activable, déplaçable, collé au bord gauche ou droit de l'écran (se retourne) ; panier marqué = confettis + pièces (balle ou grenouille)
+- ✅ Douche : pommeau rond, plein de petites gouttes séparées ; toute propre avec des brillances à la fin
+- ✅ Menu en arc : pastilles espacées sans contour vert, nouvelles icônes (manette = Jouer, canard = Soins), re-clic droit = referme
 - ✅ Malade si très négligée : thermomètre dans la bouche ; médicament dans Soins
 - ✅ Ne meurt jamais : négligée → grognonne et grise
 - ✅ Carnet de santé (nom, âge, stade, jauges, souvenirs, badges)
@@ -19,13 +24,11 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Fenêtre de création au premier lancement : nom, couleur de peau, motif + couleur du motif, yeux, ventre (modifiable ensuite dans Réglages › Apparence)
 - ✅ Fenêtre Réglages refaite : onglets à gauche, contenu qui défile, taille raisonnable
 - ⏳ Croissance en âges : dessiner les planches de chaque âge dans le jeu (A1 têtard → A5 adulte validés ; A1/A2 : queue entière et vert plus foncé) + choix de l'âge de départ à la création
-- ⏳ Trampoline (attente du choix K1/K2/K3)
-- ⏳ Taches de saleté : remplacer les petites croix par des taches rondes (attente du choix L3/L4-L5)
-- ⏳ Pommeau de douche : petit ou grand + mousse (attente du choix L1/L2)
+- ⏳ Taches de saleté : remplacer les petites croix par des taches rondes (L4/L5) — à confirmer
 
 ## À rediscuter / reprendre plus tard
 - 💭 Vitesse de croissance : idée actuelle = rapide (2-3 jours… une semaine jusqu'au grand âge). À régler plus tard.
-- 💭 Derniers âges : propositions J0 (mûre) et J1/J2/J3 (ancienne) dans proposals/propositions2.html
+- ⏳ Derniers âges validés : J0 (mûre) → J1 (longue barbe) → J2 (barbe ronde + moustache) → J3 (canne et mèche), à la suite de A1-A5
 - 💭 Décoration au sol sur la barre des tâches (≤ 1/3 de sa taille, placée sur une grille) — garder en tête, pas maintenant
 - 💭 Humeur du jour (préfère certains jeux certains jours) + autres idées de jeux
 - 💭 Revoir toutes les animations une par une un jour (atelier d'animations prévu pour ça)

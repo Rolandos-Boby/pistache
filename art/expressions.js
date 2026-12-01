@@ -55,6 +55,7 @@ function make(frame, P, mix) {
   for (const b of [0, 1]) out['tired_' + b] = frame({ lid: 'tired', look: [0, 1], mouth: 'flat', squash: b });
   // Tamagotchi: happy under the shower, and sick with a thermometer
   for (const b of [0, 1]) out['shower_' + b] = frame({ lid: 'happy', mouth: b ? 'grin' : 'smile', blush: 'K', squash: b });
+  for (const b of [0, 1]) out['clean_' + b] = frame({ lid: 'sparkle', look: [0, -1], mouth: b ? 'grin' : 'smile', blush: 'K', squash: b });
   for (const b of [0, 1]) { const g = frame({ lid: 'tired', look: [0, 0], mouth: 'o', blush: 'K', sweat: 1, squash: b }); stamp(g, THERMO, 21, P.mouthY - 5 + b); out['sick_' + b] = keepShift(g, g); }
   return out;
 }
