@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.7.0.0")]
-[assembly: AssemblyFileVersion("0.7.0.0")]
-[assembly: AssemblyInformationalVersion("0.7.0")]
+[assembly: AssemblyVersion("0.8.0.0")]
+[assembly: AssemblyFileVersion("0.8.0.0")]
+[assembly: AssemblyInformationalVersion("0.8.0")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.7.0";   // keep in sync with the assembly attributes above
+        public const string Version = "0.8.0";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -74,11 +74,22 @@ namespace Pistache
             try
             {
                 using (var p = new PopupMenu(frog, null)) { p.CreateControl(); using (var b = new Bitmap(p.Width, p.Height)) { p.DrawToBitmap(b, new Rectangle(0, 0, p.Width, p.Height)); b.Save(Path.Combine(dir, "ui_popup.png")); } }
-                using (var s = new SettingsForm(frog, null)) { s.ShowInTaskbar = false; s.StartPosition = FormStartPosition.Manual; s.Location = new Point(-4000, -4000); s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(0, 0, s.Width, s.Height)); b.Save(Path.Combine(dir, "ui_settings.png")); } }
+                for (int ti = 0; ti < 7; ti++) { var sf = new SettingsForm(frog, null); sf.ShowTab(ti); Snap(sf, Path.Combine(dir, "ui_settings" + ti + ".png")); }
                 using (var w = new Workshop(frog)) { w.ShowInTaskbar = false; w.StartPosition = FormStartPosition.Manual; w.Location = new Point(-4000, -4000); w.Show(); Application.DoEvents(); using (var b = new Bitmap(w.Width, w.Height)) { w.DrawToBitmap(b, new Rectangle(0, 0, w.Width, w.Height)); b.Save(Path.Combine(dir, "ui_workshop.png")); } }
                 using (var h = new HatPicker(frog)) { h.ShowInTaskbar = false; h.StartPosition = FormStartPosition.Manual; h.Location = new Point(-4000, -4000); h.Show(); Application.DoEvents(); using (var b = new Bitmap(h.Width, h.Height)) { h.DrawToBitmap(b, new Rectangle(0, 0, h.Width, h.Height)); b.Save(Path.Combine(dir, "ui_hats.png")); } }
             }
             finally { frog.DisposeTray(); }
+            Snap(new CarnetForm(frog), Path.Combine(dir, "ui_carnet.png"));
+            Snap(new ShopForm(frog), Path.Combine(dir, "ui_shop.png"));
+            Snap(new CustomizeForm(frog, true), Path.Combine(dir, "ui_look.png"));
+            var pet = frog.PetData; int s0 = pet.Skin, p0 = pet.Pattern, c0 = pet.PatternColor, e0 = pet.Eyes, b0 = pet.Belly;
+            pet.Skin = 2; pet.Pattern = 4; pet.PatternColor = 3; pet.Eyes = 2; pet.Belly = 1;
+            Snap(new CustomizeForm(frog, false), Path.Combine(dir, "ui_look2.png"));
+            pet.Skin = s0; pet.Pattern = p0; pet.PatternColor = c0; pet.Eyes = e0; pet.Belly = b0;
+        }
+        static void Snap(Form f, string file)
+        {
+            using (f) { f.ShowInTaskbar = false; f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-4000, -4000); f.Show(); Application.DoEvents(); using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(0, 0, f.Width, f.Height)); b.Save(file); } }
         }
 
         // diagnostics: what Pistache can see right now (mic, foreground window, projects)
@@ -256,6 +267,7 @@ namespace Pistache
         public List<string> HatOrder = new List<string>();
         public Point Mouth, HatAt;
         public Dictionary<string, int> Shifts = new Dictionary<string, int>();
+        public Bitmap Base; Bitmap[] original; public int[] ShiftByIndex = new int[0];
 
         public Sprites()
         {
@@ -287,8 +299,19 @@ namespace Pistache
             }
             foreach (var kv in (Dictionary<string, object>)m["shifts"]) Shifts[kv.Key] = Convert.ToInt32(kv.Value);
             var ho = (object[])m["hatAt"]; HatAt = new Point(Convert.ToInt32(ho[0]), Convert.ToInt32(ho[1]));
+            original = Sheets; Base = Sheets[0];
+            ShiftByIndex = new int[Frames.Count + 1];
+            foreach (var kv in Frames) { int sh; if (Shifts.TryGetValue(kv.Key, out sh) && kv.Value < ShiftByIndex.Length) ShiftByIndex[kv.Value] = sh; }
             var mo = (object[])m["mouth"];
             Mouth = new Point(Convert.ToInt32(mo[0]), Convert.ToInt32(mo[1]));
+        }
+        // recolour the frog with the chosen look (skin, pattern, eyes, belly); the default look keeps the original sheets
+        public void ApplyLook(Pet p)
+        {
+            bool def = p == null || (p.Skin == 0 && p.Pattern == 0 && p.Eyes == 0 && p.Belly == 0);
+            var old = Sheets;
+            Sheets = def ? original : Looks.Build(Base, p, FW, FH, Cols, ShiftByIndex, original.Length);
+            if (old != original && old != Sheets) foreach (var b in old) b.Dispose();
         }
         public Rectangle FrameRect(string name)
         {
@@ -585,6 +608,8 @@ namespace Pistache
 
     class TongueForm : OverlayForm
     {
+        // wipe the last picture so the next Show() never flashes an old tongue
+        public void Clear() { using (var b = new Bitmap(1, 1, PixelFormat.Format32bppArgb)) Native.Present(this, b, Left, Top); }
         // drawn at sprite resolution, then scaled up with nearest neighbour -> same pixel look as the frog
         public void Draw(Point mouth, Point tip, int scale)
         {
@@ -622,7 +647,7 @@ namespace Pistache
 
     class FlyForm : OverlayForm
     {
-        public void Draw(Sprites spr, string kind, int cx, int cy, int scale)
+        public void Draw(Sprites spr, string kind, int cx, int cy, int scale, bool flip = false)
         {
             Rectangle r = spr.Overlays[kind];
             using (var bmp = new Bitmap(r.Width * scale, r.Height * scale, PixelFormat.Format32bppArgb))
@@ -631,6 +656,7 @@ namespace Pistache
                 g.InterpolationMode = InterpolationMode.NearestNeighbor;
                 g.PixelOffsetMode = PixelOffsetMode.Half;
                 g.DrawImage(spr.Over, new Rectangle(0, 0, bmp.Width, bmp.Height), r, GraphicsUnit.Pixel);
+                if (flip) bmp.RotateFlip(RotateFlipType.RotateNoneFlipX);
                 Native.Present(this, bmp, cx - bmp.Width / 2, cy - bmp.Height / 2);
             }
         }

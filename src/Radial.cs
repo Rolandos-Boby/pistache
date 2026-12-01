@@ -11,54 +11,104 @@ namespace Pistache
 {
     class RadialMenu : Form
     {
-        class Btn { public string Icon, Label; public Action Do; public PointF Target; }
+        class Btn { public string Icon; public Action Do; public PointF Target; public int Count = -1; public bool Off; public bool Sub; }
         FrogForm frog;
         List<Btn> btns = new List<Btn>();
-        int hover = -1, s;
-        long openAt;
-        PointF center;               // frog head, in window coordinates
+        int hover = -1, s, lastHover = -2;
+        long openAt, born;
+        PointF center;                      // frog head (window coordinates): buttons come out from behind her
         float R, r;
+        Rectangle panel;                    // needs panel (Tamagotchi)
+        bool panelLeft;
         Timer timer;
-        int lastHover = -2;
+        string level = "root";
+        bool dirty = true;
 
         public RadialMenu(FrogForm f, Point headScreen, int scale)
         {
             frog = f; s = Math.Max(2, scale);
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
-            Add("btn_claude", "Ouvrir Claude", delegate { frog.OpenClaude(); });
-            Add("btn_food", f.S.Flies ? "Appeler une mouche" : "Mouches désactivées", delegate { frog.CallFly(); });
-            Add("btn_sleep", f.Sleeping ? "Réveiller" : "Faire dodo", delegate { frog.ToggleSleep(); });
-            Add("btn_hat", "Chapeaux", delegate { frog.ShowHats(); });
-            Add("btn_gear", "Réglages", delegate { frog.ShowSettings(); });
-            R = 34 * s; r = 8.5f * s;
-            int pad = 6 * s, labelH = 12 * s;
-            int w = (int)(2 * (R + r) + pad * 2), h = (int)(R + r * 2 + pad * 2 + labelH);
-            Size = new Size(w, h);
-            center = new PointF(w / 2f, h - r - pad);
-            Location = new Point(headScreen.X - w / 2, headScreen.Y - (int)center.Y);
-            for (int i = 0; i < btns.Count; i++)
-            {
-                double a = Math.PI * (1.12 + 0.76 * i / Math.Max(1, btns.Count - 1));
-                btns[i].Target = new PointF(center.X + (float)(Math.Cos(a) * R), center.Y + (float)(Math.Sin(a) * R * 0.9));
-            }
-            openAt = Program.NowMs();
-            timer = new Timer(); timer.Interval = 15; timer.Tick += delegate { Draw(); }; timer.Start();
+            R = 34 * s; r = 9 * s;
+            int pad = 6 * s, panelW = frog.S.Tamagotchi ? 46 * s : 0, panelH = 52 * s;
+            int arcW = (int)(2 * (R + r) + pad * 2), h = (int)Math.Max(R + r * 2 + pad * 2, panelH + pad * 2);
+            var wa = Screen.FromPoint(headScreen).WorkingArea;
+            panelLeft = headScreen.X + arcW / 2 + panelW + 10 > wa.Right;
+            Size = new Size(arcW + panelW, h);
+            int arcX = panelLeft ? panelW : 0;
+            center = new PointF(arcX + arcW / 2f, h - r - pad);
+            Location = new Point(headScreen.X - (int)center.X, headScreen.Y - (int)center.Y);
+            panel = panelW > 0 ? new Rectangle(panelLeft ? 2 : arcW - 2, h - panelH - pad, panelW - 2, panelH) : Rectangle.Empty;
+            Build("root");
+            born = Program.NowMs();
+            timer = new Timer(); timer.Interval = 15; timer.Tick += delegate { Step(); }; timer.Start();
         }
-        void Add(string icon, string label, Action a) { var b = new Btn(); b.Icon = icon; b.Label = label; b.Do = a; btns.Add(b); }
+
+        Btn Add(string icon, Action a) { var b = new Btn(); b.Icon = icon; b.Do = a; btns.Add(b); return b; }
+        void Go(string lvl) { Build(lvl); }
+        void Build(string lvl)
+        {
+            level = lvl; btns.Clear();
+            var p = frog.PetData; bool tama = frog.S.Tamagotchi;
+            switch (lvl)
+            {
+                case "root":
+                    if (tama) { Add("m_eat", delegate { Go("eat"); }).Sub = true; Add("m_play", delegate { Go("play"); }).Sub = true; Add("m_care", delegate { Go("care"); }).Sub = true; }
+                    else Add("btn_sleep", delegate { frog.ToggleSleep(); Close(); });
+                    Add("m_dress", delegate { Go("dress"); }).Sub = true;
+                    Add("m_gear", delegate { Close(); frog.ShowSettings(); });
+                    break;
+                case "eat":
+                    Add("m_back", delegate { Go("root"); });
+                    string[] icons = { "btn_food", "m_hop", "m_drag", "m_gold" };
+                    for (int i = 0; i < 4; i++)
+                    {
+                        int fi = i; var b = Add(icons[i], delegate { Close(); frog.FeedFromMenu(fi); });
+                        if (i > 0) { b.Count = p.Count(Pet.FoodKeys[i]); b.Off = b.Count <= 0; }
+                    }
+                    Add("btn_shop", delegate { Close(); frog.ShowShop(); });
+                    break;
+                case "play":
+                    Add("m_back", delegate { Go("root"); });
+                    Add("m_play", delegate { Close(); frog.PlayBall(); });
+                    Add("btn_sleep", delegate { Close(); frog.ToggleSleep(); });
+                    break;
+                case "care":
+                    Add("m_back", delegate { Go("root"); });
+                    Add("m_care", delegate { Close(); frog.StartShower(); });
+                    var med = Add("m_pill", delegate { Close(); frog.GiveMedicine(); }); med.Count = p.Count("medicament"); med.Off = !p.Sick && med.Count <= 0;
+                    Add("btn_book", delegate { Close(); frog.ShowCarnet(); });
+                    break;
+                case "dress":
+                    Add("m_back", delegate { Go("root"); });
+                    Add("m_dress", delegate { Close(); frog.ShowHats(); });
+                    Add("m_palette", delegate { Close(); frog.ShowCustomize(); });
+                    break;
+            }
+            int n = btns.Count;
+            for (int i = 0; i < n; i++)
+            {
+                double a = Math.PI * (n == 1 ? 1.5 : (1.15 + 0.7 * i / (n - 1)));
+                btns[i].Target = new PointF(center.X + (float)(Math.Cos(a) * R), center.Y + (float)(Math.Sin(a) * R * 0.92));
+            }
+            openAt = Program.NowMs(); hover = -1; dirty = true;
+        }
 
         protected override CreateParams CreateParams
         {
-            get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_TOPMOST; return cp; }
+            get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_TOPMOST | Native.WS_EX_NOACTIVATE; return cp; }
         }
-        public void Open() { Show(); Activate(); Native.SetForegroundWindow(Handle); Draw(); }
-        protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); Close(); }
-        protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); base.OnKeyDown(e); }
+        protected override bool ShowWithoutActivation { get { return true; } }
+        public void Open()
+        {
+            Step(); Show();
+            Native.SetWindowPos(Handle, frog.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);   // just behind the frog
+        }
         protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); timer.Dispose(); base.OnFormClosed(e); }
 
         PointF Pos(int i, long now)
         {
-            float k = (float)Math.Max(0, Math.Min(1, (now - openAt) / 170.0 - i * 0.05));
-            k = 1 - (1 - k) * (1 - k) * (1 - k);              // ease out
+            float k = (float)Math.Max(0, Math.Min(1, (now - openAt) / 200.0 - i * 0.05));
+            k = 1 - (1 - k) * (1 - k) * (1 - k);
             return new PointF(center.X + (btns[i].Target.X - center.X) * k, center.Y + (btns[i].Target.Y - center.Y) * k);
         }
         int At(Point p)
@@ -67,59 +117,112 @@ namespace Pistache
             for (int i = 0; i < btns.Count; i++) { var q = Pos(i, now); if (Math.Pow(p.X - q.X, 2) + Math.Pow(p.Y - q.Y, 2) <= r * r * 1.2) return i; }
             return -1;
         }
-        protected override void OnMouseMove(MouseEventArgs e) { hover = At(e.Location); Cursor = hover >= 0 ? Cursors.Hand : Cursors.Default; }
-        protected override void OnMouseLeave(EventArgs e) { hover = -1; }
-        protected override void OnMouseClick(MouseEventArgs e)
+        protected override void OnMouseMove(MouseEventArgs e) { int h = At(e.Location); if (h != hover) { hover = h; dirty = true; } Cursor = hover >= 0 && !btns[hover].Off ? Cursors.Hand : Cursors.Default; }
+        protected override void OnMouseLeave(EventArgs e) { hover = -1; dirty = true; }
+        protected override void OnMouseUp(MouseEventArgs e)
         {
             int i = At(e.Location);
-            if (i < 0) { Close(); return; }
-            var a = btns[i].Do; Close(); a();
+            if (i < 0 || btns[i].Off) return;
+            btns[i].Do();
         }
 
-        void Draw()
+        void Step()
         {
             long now = Program.NowMs();
-            bool animating = now - openAt < 400;
-            if (!animating && hover == lastHover) return;
-            lastHover = hover;
+            // close when clicking anywhere else, pressing Escape, or when she is grabbed
+            if (now - born > 250)
+            {
+                bool press = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0 || (Native.GetAsyncKeyState(0x02) & 0x8000) != 0;
+                if (press && !Bounds.Contains(Cursor.Position)) { Close(); return; }
+                if ((Native.GetAsyncKeyState(0x1B) & 0x8000) != 0) { Close(); return; }
+            }
+            if (now - openAt < 450) dirty = true;
+            if (level == "root" && now % 1000 < 20) dirty = true;      // keep the needs panel fresh
+            if (!dirty && hover == lastHover) return;
+            dirty = false; lastHover = hover;
             using (var bmp = new Bitmap(Width, Height, PixelFormat.Format32bppArgb))
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                if (!panel.IsEmpty) DrawPanel(g, now);
                 for (int i = 0; i < btns.Count; i++)
                 {
                     var p = Pos(i, now);
-                    float k = (float)Math.Max(0, Math.Min(1, (now - openAt) / 170.0 - i * 0.05));
-                    float rr = r * (0.55f + 0.45f * k) * (i == hover ? 1.14f : 1f);
-                    using (var b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, p.X - rr + s * 0.6f, p.Y - rr + s, rr * 2, rr * 2);
-                    using (var b = new SolidBrush(i == hover ? Theme.GreenLight : Theme.Card)) g.FillEllipse(b, p.X - rr, p.Y - rr, rr * 2, rr * 2);
-                    using (var pen = new Pen(i == hover ? Theme.GreenDark : Theme.Green, Math.Max(2f, s * 0.8f))) g.DrawEllipse(pen, p.X - rr, p.Y - rr, rr * 2, rr * 2);
+                    float k = (float)Math.Max(0, Math.Min(1, (now - openAt) / 200.0 - i * 0.05));
+                    float rr = r * (0.45f + 0.55f * k) * (i == hover && !btns[i].Off ? 1.12f : 1f);
+                    using (var b = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(b, p.X - rr + s * 0.5f, p.Y - rr + s, rr * 2, rr * 2);
+                    Color fill = btns[i].Off ? Color.FromArgb(235, 232, 220) : (i == hover ? Theme.GreenLight : Theme.Card);
+                    using (var b = new SolidBrush(fill)) g.FillEllipse(b, p.X - rr, p.Y - rr, rr * 2, rr * 2);
+                    using (var pen = new Pen(btns[i].Off ? Color.FromArgb(200, 196, 180) : (i == hover ? Theme.GreenDark : Theme.Green), Math.Max(2f, s * 0.8f))) g.DrawEllipse(pen, p.X - rr, p.Y - rr, rr * 2, rr * 2);
                     Rectangle ir;
                     if (frog.Spr.Overlays.TryGetValue(btns[i].Icon, out ir))
                     {
                         g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                        float iw = ir.Width * s * k, ih = ir.Height * s * k;
-                        g.DrawImage(frog.Spr.Over, new RectangleF(p.X - iw / 2, p.Y - ih / 2, iw, ih), ir, GraphicsUnit.Pixel);
+                        float zoom = Math.Min(1f, 11f / Math.Max(ir.Width, ir.Height)) * s * k * 1.15f;
+                        float iw = ir.Width * zoom, ih = ir.Height * zoom;
+                        var ia = new ImageAttributes();
+                        if (btns[i].Off) { var cm = new ColorMatrix(); cm.Matrix33 = 0.35f; ia.SetColorMatrix(cm); }
+                        g.DrawImage(frog.Spr.Over, Rectangle.Round(new RectangleF(p.X - iw / 2, p.Y - ih / 2, iw, ih)), ir.X, ir.Y, ir.Width, ir.Height, GraphicsUnit.Pixel, ia);
+                        ia.Dispose();
                         g.PixelOffsetMode = PixelOffsetMode.Default;
                     }
-                }
-                if (hover >= 0)
-                {   // name of the hovered button, in a little pill above the arc
-                    using (var f = new Font("Segoe UI", Math.Max(9f, 3.6f * s), FontStyle.Bold, GraphicsUnit.Pixel))
-                    {
-                        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-                        string t = btns[hover].Label;
-                        var sz = g.MeasureString(t, f);
-                        float w = sz.Width + 14, h = sz.Height + 6, x = Math.Max(2, Math.Min(Width - w - 2, Pos(hover, now).X - w / 2)), y = 2;
-                        using (var path = Theme.Round(new RectangleF(x, y, w, h), h / 2))
-                        {
-                            using (var b = new SolidBrush(Theme.GreenDark)) g.FillPath(b, path);
-                        }
-                        using (var b = new SolidBrush(Color.White)) g.DrawString(t, f, b, x + 7, y + 3);
+                    if (btns[i].Count >= 0 && k > 0.9f)
+                    {   // how many of this item she has
+                        float cr = 3.6f * s; float cx = p.X + rr * 0.68f, cy = p.Y + rr * 0.68f;
+                        using (var b = new SolidBrush(btns[i].Count > 0 ? Theme.GreenDark : Color.FromArgb(170, 165, 150))) g.FillEllipse(b, cx - cr, cy - cr, cr * 2, cr * 2);
+                        using (var f = new Font("Segoe UI", Math.Max(7f, 3.2f * s), FontStyle.Bold, GraphicsUnit.Pixel))
+                        using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                        { g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.DrawString(btns[i].Count > 99 ? "99" : btns[i].Count.ToString(), f, Brushes.White, new RectangleF(cx - cr, cy - cr, cr * 2, cr * 2), sf); }
                     }
                 }
                 Native.Present(this, bmp, Left, Top);
             }
+        }
+
+        void DrawPanel(Graphics g, long now)
+        {
+            var p = frog.PetData;
+            float k = (float)Math.Max(0, Math.Min(1, (now - born) / 220.0));
+            var rc = new RectangleF(panel.X + (panelLeft ? (1 - k) * 20 : -(1 - k) * 20), panel.Y, panel.Width, panel.Height);
+            using (var path = Theme.Round(rc, 4 * s))
+            {
+                using (var b = new SolidBrush(Color.FromArgb((int)(240 * k), Theme.Card))) g.FillPath(b, path);
+                using (var pen = new Pen(Color.FromArgb((int)(255 * k), Theme.Green), Math.Max(1.5f, s * 0.6f))) g.DrawPath(pen, path);
+            }
+            if (k < 0.6f) return;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            using (var fb = new Font("Segoe UI", Math.Max(8f, 3.6f * s), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fs = new Font("Segoe UI", Math.Max(7f, 3.0f * s), FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var ink = new SolidBrush(Theme.Ink)) using (var mut = new SolidBrush(Theme.Muted))
+            {
+                float x = rc.X + 3 * s, y = rc.Y + 2.5f * s;
+                g.DrawString(p.Name, fb, ink, x, y);
+                g.DrawString(p.StageName + (p.Sick ? " · malade" : ""), fs, mut, x, y + 4.6f * s);
+                // rows: joy, food, clean, energy, coins
+                var rows = new List<object[]> {
+                    new object[] { "heart", p.Joy, Color.FromArgb(232, 112, 122) }, new object[] { "btn_food", p.Food, Color.FromArgb(142, 209, 90) },
+                    new object[] { "drop", p.Clean, Color.FromArgb(110, 193, 240) }, new object[] { "bolt", p.Energy, Color.FromArgb(246, 213, 92) } };
+                float ry = y + 11 * s;
+                foreach (var row in rows)
+                {
+                    DrawIcon(g, (string)row[0], x, ry, 5.5f * s);
+                    var bar = new RectangleF(x + 7 * s, ry + 1.5f * s, rc.Width - 13 * s, 2.6f * s);
+                    using (var b = new SolidBrush(Color.FromArgb(230, 224, 200))) g.FillRectangle(b, bar);
+                    using (var b = new SolidBrush((Color)row[2])) g.FillRectangle(b, bar.X, bar.Y, bar.Width * (float)((double)row[1] / 100.0), bar.Height);
+                    using (var pen = new Pen(Theme.Ink, 1f)) g.DrawRectangle(pen, bar.X, bar.Y, bar.Width, bar.Height);
+                    ry += 7.2f * s;
+                }
+                DrawIcon(g, "coin", x, ry, 5f * s);
+                g.DrawString(p.Coins + " petites pièces", fs, ink, x + 7 * s, ry - 0.3f * s);
+            }
+        }
+        void DrawIcon(Graphics g, string key, float x, float y, float size)
+        {
+            Rectangle ir; if (!frog.Spr.Overlays.TryGetValue(key, out ir)) return;
+            g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+            float z = size / Math.Max(ir.Width, ir.Height);
+            g.DrawImage(frog.Spr.Over, new RectangleF(x, y, ir.Width * z, ir.Height * z), ir, GraphicsUnit.Pixel);
+            g.PixelOffsetMode = PixelOffsetMode.Default;
         }
     }
 

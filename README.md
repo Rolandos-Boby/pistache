@@ -11,6 +11,8 @@ Une petite grenouille en pixel art qui vit sur la barre des tâches de Windows, 
 
 Et pour jouer avec elle : on peut la prendre, la lancer (elle tourne, rebondit, roule pour se relever… et boude si on la jette trop fort), lui gratter le ventre (cœurs, fou rire, salto), ou l'embêter en tournant la souris autour d'elle jusqu'à ce que sa langue attrape le curseur (Échap pour le libérer). De temps en temps, une mouche passe.
 
+**Mode Tamagotchi** (activé par défaut, désactivable) : au premier lancement on lui donne un nom et une apparence (peau, motif, yeux, ventre). Elle a quatre jauges (bonheur, ventre, propreté, énergie) qui ne baissent que quand Pistache tourne. On la nourrit (mouche, sauterelle, libellule, libellule dorée), on la douche (les petites taches partent), on joue à la balle, on la soigne si elle tombe malade. Elle ne meurt jamais : négligée, elle devient juste grise et grognonne. Les « petites pièces » gagnées (quand Claude finit une tâche, en jouant…) se dépensent dans la boutique ; le carnet de santé garde ses souvenirs et ses badges.
+
 ## Installation
 
 1. Télécharge **PistacheSetup.exe** depuis la [dernière version](../../releases/latest).
@@ -21,9 +23,9 @@ Sans droits administrateur dans le dossier proposé par défaut. Pistache appara
 ## Utilisation
 
 - **Clic** sur Pistache → ouvre Claude (petit saut de joie).
-- **Clic droit** sur Pistache → menu en arc au-dessus d'elle (Claude, mouche, dodo, chapeaux, réglages).
+- **Clic droit** sur Pistache → menu en arc au-dessus d'elle (Manger, Jouer, Soins, Habillage, Réglages) avec ses jauges.
 - **Icône à côté de l'heure** (icônes cachées) : clic gauche pour le menu, clic droit pour activer/désactiver ou ouvrir les réglages.
-- **Réglages** : taille (×1 à ×5), lancement avec Windows, écoute, langue, mouches, délai de sommeil, accessoires de saison, connexion à Claude, mises à jour.
+- **Réglages** (onglets) : Général, Comportement, Apparence, Tamagotchi, Claude, Mises à jour, Atelier.
 
 ## Mises à jour
 
@@ -45,6 +47,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 - `art/gen3.js` : génère toutes les images de Pistache (expressions, couleurs, icône).
 - `src/` : l'appli (C# / WinForms, .NET Framework 4).
-- `installer/` : installation et désinstallation.
+- `setup/` : l'installateur graphique (PistacheSetup.exe).
+- `art/proposals*.js` : planches de propositions visuelles (dossier `proposals/`).
 
 Rien n'est envoyé en ligne : les hooks écrivent seulement de petits fichiers d'état dans `%LOCALAPPDATA%\Pistache`. L'écoute regarde uniquement *quand* une touche est pressée dans la fenêtre de Claude (jamais laquelle) et si Windows signale le micro comme utilisé.

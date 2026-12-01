@@ -24,11 +24,7 @@ $fw = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
 if ($LASTEXITCODE -ne 0) { throw 'compilation failed' }
 Get-Item "$dist\Pistache.exe" | Select-Object Name, Length
 
-# 3. package: exe + installer in dist\
-Copy-Item (Join-Path $root 'installer\*') $dist -Force
-Get-ChildItem $dist | Select-Object Name, Length
-
-# 4. graphical installer with Pistache.exe embedded
+# 3. graphical installer with Pistache.exe embedded
 & $csc /nologo /target:winexe /optimize+ /platform:anycpu `
   "/out:$dist\PistacheSetup.exe" `
   "/win32icon:$assets\pistache.ico" `

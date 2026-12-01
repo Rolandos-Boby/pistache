@@ -1,4 +1,4 @@
-// PistacheSetup.exe : graphical installer (per-user, no admin rights needed for the default folder).
+﻿// PistacheSetup.exe : graphical installer (per-user, no admin rights needed for the default folder).
 // Pistache.exe is embedded as a resource; everything else (hooks, uninstall) is done by Pistache.exe itself.
 using System;
 using System.Diagnostics;
@@ -24,7 +24,19 @@ namespace PistacheSetup
                 using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(0, 0, f.Width, f.Height)); b.Save(args[1]); }
                 return;
             }
+            if (args.Length > 1 && args[0] == "--copy-to") { Environment.Exit(CopyTo(args[1]) ? 0 : 1); return; }   // elevated helper
             Application.Run(new SetupForm());
+        }
+        public static bool CopyTo(string target)
+        {
+            try
+            {
+                Directory.CreateDirectory(target);
+                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Pistache.exe"))
+                using (var f = File.Create(Path.Combine(target, "Pistache.exe"))) s.CopyTo(f);
+                return true;
+            }
+            catch { return false; }
         }
     }
 
@@ -108,9 +120,15 @@ namespace PistacheSetup
                 foreach (var p in Process.GetProcessesByName("Pistache")) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
                 Thread.Sleep(300);
                 status.Text = "Copie des fichiers…"; status.Refresh();
-                Directory.CreateDirectory(target);
-                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Pistache.exe"))
-                using (var f = File.Create(exe)) s.CopyTo(f);
+                if (!Program.CopyTo(target))
+                {   // protected folder (e.g. Program Files): ask Windows for admin rights just for the copy
+                    if (MessageBox.Show(this, "Ce dossier est protégé : Windows va demander l'autorisation administrateur pour y copier Pistache. Continuer ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) throw new OperationCanceledException();
+                    var psi = new ProcessStartInfo(Application.ExecutablePath, "--copy-to \"" + target + "\"") { UseShellExecute = true, Verb = "runas" };
+                    Process p;
+                    try { p = Process.Start(psi); } catch { throw new OperationCanceledException(); }
+                    p.WaitForExit();
+                    if (p.ExitCode != 0 || !File.Exists(exe)) throw new UnauthorizedAccessException();
+                }
 
                 if (desktop.Checked) Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Pistache.lnk"), exe);
                 if (startMenu.Checked) Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Pistache.lnk"), exe);
@@ -133,6 +151,10 @@ namespace PistacheSetup
                 if (launch.Checked) Process.Start(exe);
                 install.Text = "Terminé"; install.Enabled = true;
                 install.Click += delegate { Close(); };
+            }
+            catch (OperationCanceledException)
+            {
+                status.Text = "Installation annulée."; install.Enabled = true; browse.Enabled = true;
             }
             catch (UnauthorizedAccessException)
             {

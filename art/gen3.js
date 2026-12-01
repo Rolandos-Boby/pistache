@@ -2,6 +2,7 @@
 // Usage: node gen3.js <outDir>   -> sheet.png + manifest.json
 const zlib = require('zlib'); const fs = require('fs'); const path = require('path');
 const { HATS, EXTRA_OVER, grid: exGrid } = require('./extras.js');
+const EXPR = require('./expressions.js');
 
 // ---------- PNG encoder ----------
 function crc32(buf){let c,crc=0xffffffff;for(let n=0;n<buf.length;n++){c=(crc^buf[n])&0xff;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;crc=(crc>>>8)^c;}return (crc^0xffffffff)>>>0;}
@@ -218,6 +219,9 @@ frames.chomp=frame({lid:'happy',mouth:'flat',blush:'K',squash:2});
 frames.dance_0=shear(frame({lid:'happy',mouth:'grin',blush:'K'}),-1);
 frames.dance_1=shear(frame({lid:'happy',mouth:'grin',blush:'K',squash:1}),1);
 
+// validated expressions (board G) and Tamagotchi faces
+Object.assign(frames, EXPR.make(frame, P, mix));
+
 // ---------- pack ----------
 const names=Object.keys(frames), cols=10, rows=Math.ceil(names.length/cols);
 // 5 copies of the sheet, from green (0) to fully red (4): the app cross-fades between neighbours
@@ -258,9 +262,8 @@ fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,1))
   fs.writeFileSync(path.join(out,'frog_portrait.png'),png(frames['happy_0'].slice(3,37).map(r=>r.slice(3,37))));
 }
 if(process.argv[3]==='preview'){
-  const pick=[];
+  const pick=['knock_0','cry_0','cry_1','cry_2','clap_0','clap_1','puppy_0','seasick_0','seasick_1','tired_0','shower_1','sick_0'].map(n=>{frames['__'+n]=frames[n]; return '__'+n;}); if(false)
   for(const k of Object.keys(HATS)){ const hg=exGrid(HATS[k].rows.map(r=>r.padEnd(24,'.').slice(0,24)),HATS[k].pal); const base=frames['idle_0_0_0']; const f=Array.from({length:H+6},()=>Array(W).fill('')); hg.forEach((r,y)=>r.forEach((v,x)=>{ if(v&&f[y]) f[y][8+x]=v; })); base.forEach((r,y)=>r.forEach((v,x)=>{ if(v) f[y+6][x]=v; })); frames['__'+k]=f; pick.push('__'+k); }
-  pick.length=0; ['eat_1','eat_2','eat_3','eat_4','chomp','gulp'].forEach(n=>{ frames['__'+n]=frames[n]; pick.push('__'+n); });
   const pc=7, pr=Math.ceil(pick.length/pc); const PH=H+8; const pv=Array.from({length:pr*PH},()=>Array(pc*(W+2)).fill(''));
   pick.forEach((n,i)=>frames[n].forEach((r,y)=>r.forEach((v,x)=>{ if(v&&y<PH) pv[Math.floor(i/pc)*PH+y][(i%pc)*(W+2)+x]=v; })));
   fs.writeFileSync(path.join(out,'preview.png'),png(pv,4,'F4F1EA'));

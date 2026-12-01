@@ -1,0 +1,163 @@
+// Tamagotchi side of Pistache: needs, coins, inventory, growth, look. Saved in %LOCALAPPDATA%\Pistache\pet.ini.
+// Needs only change while Pistache runs (nothing happens while the PC is off).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace Pistache
+{
+    class Pet
+    {
+        // identity / growth
+        public string Name = "Pistache";
+        public bool Created;                 // creation window done
+        public int Stage = 4;                // 0 tetard, 1 tetard a pattes, 2 grenouillette, 3 ado, 4 adulte
+        public double Xp;                    // growth points (runtime + care)
+        public long BornAt = Program.NowMs();
+        public double RunMinutes;
+        // needs, 0..100 (100 = all good)
+        public double Food = 80, Joy = 80, Energy = 80, Clean = 90;
+        public bool Sick; public double SickMinutes, LowMinutes;
+        public int Coins = 20;
+        public Dictionary<string, int> Items = new Dictionary<string, int>();
+        public string Craving; public long CravingUntil, NextCraving;
+        // look
+        public int Skin, Pattern, PatternColor, Eyes, Belly;
+        // counters for badges
+        public int Flies, Files, Showers, Balls, Throws, Tasks, Feeds;
+        public HashSet<string> Badges = new HashSet<string>();
+
+        public static readonly string[] StageNames = { "Têtard", "Têtard à pattes", "Grenouillette", "Ado", "Adulte" };
+        public static readonly double[] StageXp = { 0, 120, 360, 840, 1800 };      // growth points needed (≈ minutes of company)
+        public static readonly string[] FoodKeys = { "mouche", "sauterelle", "libellule", "doree" };
+        public static readonly string[] FoodNames = { "Mouche", "Sauterelle", "Libellule", "Libellule dorée" };
+        public static readonly int[] FoodPrice = { 0, 5, 8, 25 };
+        public const int MedicinePrice = 15;
+
+        static string FilePath { get { return Path.Combine(Program.DataDir, "pet.ini"); } }
+        public int Count(string k) { int v; return Items.TryGetValue(k, out v) ? v : 0; }
+        public void Add(string k, int n) { Items[k] = Math.Max(0, Count(k) + n); }
+        public bool Neglected { get { return Joy < 15 || (Food < 10 && Clean < 25); } }
+        public int Dirt { get { return Clean >= 75 ? 0 : (int)Math.Ceiling((75 - Clean) / 9.0); } }     // 0..9 little mud spots
+        public string StageName { get { return StageNames[Math.Max(0, Math.Min(StageNames.Length - 1, Stage))]; } }
+        public double AgeDays { get { return (Program.NowMs() - BornAt) / 86400000.0; } }
+
+        static double C(double v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
+
+        // called about once per second while Pistache is visible and alive
+        public void Tick(double seconds, bool sleeping, bool claudeBusy)
+        {
+            double m = seconds / 60.0;
+            RunMinutes += m;
+            Food = C(Food - 0.9 * m);
+            Joy = C(Joy - (claudeBusy ? 0.15 : 0.35) * m);
+            Energy = C(Energy + (sleeping ? 2.2 : -0.3) * m);
+            Clean = C(Clean - 0.2 * m);
+            // growth: company time, faster when she is well looked after
+            double care = (Food + Joy + Energy + Clean) / 400.0;
+            Xp += m * (0.5 + care) * (Sick ? 0.3 : 1);
+            while (Stage < StageXp.Length - 1 && Xp >= StageXp[Stage + 1]) Stage++;
+            // illness: very hungry or very dirty for a long time
+            if (Food < 10 || Clean < 10) LowMinutes += m; else LowMinutes = Math.Max(0, LowMinutes - m * 2);
+            if (!Sick && LowMinutes > 30) { Sick = true; SickMinutes = 0; }
+            if (Sick) { SickMinutes += m; Energy = C(Energy - 0.4 * m); if (Food > 50 && Clean > 50 && Joy > 50 && SickMinutes > 10) Sick = false; }
+        }
+
+        public void Feed(int food)       // food index (FoodKeys)
+        {
+            Feeds++;
+            double[] f = { 10, 22, 18, 35 }, j = { 2, 6, 14, 30 };
+            Food = C(Food + f[food]); Joy = C(Joy + j[food]);
+            if (food == 0) Flies++;
+            if (food == 3) Coins += 10;
+            if (Craving == FoodKeys[food] && Program.NowMs() < CravingUntil) { Joy = C(Joy + 20); Coins += 5; Craving = null; }
+            CheckBadges();
+        }
+        public void Rubbed(double seconds) { Joy = C(Joy + seconds * 4); }
+        public void Played() { Balls++; Joy = C(Joy + 6); Energy = C(Energy - 1.5); if (Balls % 3 == 0) Coins += 1; CheckBadges(); }
+        public void Washed(double amount) { Clean = C(Clean + amount); }
+        public void ShowerDone() { Showers++; Joy = C(Joy + 8); CheckBadges(); }
+        public void Thrown(bool rough) { Throws++; Clean = C(Clean - (rough ? 6 : 2)); Joy = C(Joy - (rough ? 5 : 1)); CheckBadges(); }
+        public void ClaudeDone(bool longTask) { Tasks++; Coins += longTask ? 5 : 2; Joy = C(Joy + 3); CheckBadges(); }
+        public void FileEaten() { Files++; Food = C(Food + 3); CheckBadges(); }
+        public bool Heal() { if (Count("medicament") <= 0) return false; Add("medicament", -1); Sick = false; LowMinutes = 0; Energy = C(Energy + 20); return true; }
+        public bool Buy(string key, int price) { if (Coins < price) return false; Coins -= price; Add(key, 1); return true; }
+
+        // a craving now and then (a specific treat), for 10 minutes
+        public void UpdateCraving(long now, Random rnd)
+        {
+            if (NextCraving == 0) NextCraving = now + (20 + rnd.Next(30)) * 60000L;
+            if (Craving != null && now > CravingUntil) Craving = null;
+            if (Craving == null && now > NextCraving) { Craving = rnd.Next(3) == 0 ? "libellule" : "sauterelle"; CravingUntil = now + 10 * 60000L; NextCraving = now + (30 + rnd.Next(40)) * 60000L; }
+        }
+
+        public static readonly string[][] BadgeList = {
+            new[] { "flies10", "Premières mouches", "10 mouches gobées" }, new[] { "flies100", "Gourmande", "100 mouches gobées" },
+            new[] { "files10", "Mange-papier", "10 fichiers avalés" }, new[] { "shower10", "Propre comme un sou neuf", "10 douches" },
+            new[] { "balls20", "Joueuse", "20 balles attrapées" }, new[] { "throws20", "Survivante", "lancée 20 fois" },
+            new[] { "tasks50", "Copine de Claude", "50 tâches de Claude" }, new[] { "adult", "Grande grenouille", "devenue adulte" },
+        };
+        public void CheckBadges()
+        {
+            if (Flies >= 10) Badges.Add("flies10"); if (Flies >= 100) Badges.Add("flies100");
+            if (Files >= 10) Badges.Add("files10"); if (Showers >= 10) Badges.Add("shower10");
+            if (Balls >= 20) Badges.Add("balls20"); if (Throws >= 20) Badges.Add("throws20");
+            if (Tasks >= 50) Badges.Add("tasks50"); if (Stage >= 4) Badges.Add("adult");
+        }
+
+        // ---------------------------------------------------------- save / load
+        public void Save()
+        {
+            try
+            {
+                var ci = CultureInfo.InvariantCulture; var sb = new StringBuilder();
+                Action<string, object> w = delegate (string k, object v) { sb.Append(k).Append('=').Append(Convert.ToString(v, ci)).Append("\r\n"); };
+                w("name", Name.Replace("\r", "").Replace("\n", "")); w("created", Created ? 1 : 0); w("stage", Stage); w("xp", Xp); w("bornAt", BornAt); w("runMinutes", RunMinutes);
+                w("food", Food); w("joy", Joy); w("energy", Energy); w("clean", Clean); w("sick", Sick ? 1 : 0); w("sickMinutes", SickMinutes); w("lowMinutes", LowMinutes);
+                w("coins", Coins); w("skin", Skin); w("pattern", Pattern); w("patternColor", PatternColor); w("eyes", Eyes); w("belly", Belly);
+                w("flies", Flies); w("files", Files); w("showers", Showers); w("balls", Balls); w("throws", Throws); w("tasks", Tasks); w("feeds", Feeds);
+                foreach (var kv in Items) w("item." + kv.Key, kv.Value);
+                w("badges", string.Join(",", Badges));
+                File.WriteAllText(FilePath, sb.ToString());
+            }
+            catch { }
+        }
+        public static Pet Load()
+        {
+            var p = new Pet();
+            try
+            {
+                if (!File.Exists(FilePath)) return p;
+                var ci = CultureInfo.InvariantCulture;
+                foreach (string line in File.ReadAllLines(FilePath))
+                {
+                    int i = line.IndexOf('='); if (i <= 0) continue;
+                    string k = line.Substring(0, i), v = line.Substring(i + 1);
+                    Func<double> D = delegate { return double.Parse(v, ci); };
+                    Func<int> I = delegate { return int.Parse(v, ci); };
+                    try
+                    {
+                        if (k.StartsWith("item.")) { p.Items[k.Substring(5)] = I(); continue; }
+                        switch (k)
+                        {
+                            case "name": p.Name = v; break; case "created": p.Created = v == "1"; break; case "stage": p.Stage = I(); break;
+                            case "xp": p.Xp = D(); break; case "bornAt": p.BornAt = long.Parse(v, ci); break; case "runMinutes": p.RunMinutes = D(); break;
+                            case "food": p.Food = D(); break; case "joy": p.Joy = D(); break; case "energy": p.Energy = D(); break; case "clean": p.Clean = D(); break;
+                            case "sick": p.Sick = v == "1"; break; case "sickMinutes": p.SickMinutes = D(); break; case "lowMinutes": p.LowMinutes = D(); break;
+                            case "coins": p.Coins = I(); break; case "skin": p.Skin = I(); break; case "pattern": p.Pattern = I(); break;
+                            case "patternColor": p.PatternColor = I(); break; case "eyes": p.Eyes = I(); break; case "belly": p.Belly = I(); break;
+                            case "flies": p.Flies = I(); break; case "files": p.Files = I(); break; case "showers": p.Showers = I(); break;
+                            case "balls": p.Balls = I(); break; case "throws": p.Throws = I(); break; case "tasks": p.Tasks = I(); break; case "feeds": p.Feeds = I(); break;
+                            case "badges": foreach (var b in v.Split(',')) if (b.Length > 0) p.Badges.Add(b); break;
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return p;
+        }
+    }
+}

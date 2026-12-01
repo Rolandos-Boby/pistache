@@ -154,6 +154,10 @@ namespace Pistache
             if (workshop == null || workshop.IsDisposed) workshop = new Workshop(frog);
             workshop.Show(); workshop.Activate();
         }
+        ShopForm shop; CarnetForm carnet; CustomizeForm look;
+        public void ShowShop() { if (shop == null || shop.IsDisposed) shop = new ShopForm(frog); shop.Show(); shop.Activate(); }
+        public void ShowCarnet() { if (carnet == null || carnet.IsDisposed) carnet = new CarnetForm(frog); carnet.Show(); carnet.Activate(); }
+        public void ShowCustomize(bool first = false) { if (look == null || look.IsDisposed) look = new CustomizeForm(frog, first); look.Show(); look.Activate(); }
         public void ShowHats()
         {
             if (hats == null || hats.IsDisposed) hats = new HatPicker(frog);
@@ -338,7 +342,11 @@ namespace Pistache
         Label hookStatus, updateStatus, sleepValue, hatValue;
         CuteButton hookBtn, updateBtn, installBtn;
         string updateUrl;
-        int y;
+        int y; Panel page, side; int tab;
+        const int W = 700, H = 500, HEAD = 70, SIDE = 178, CARD_W = 470;
+        static readonly string[][] Tabs = {
+            new[] { "Général", "m_gear" }, new[] { "Comportement", "btn_play" }, new[] { "Apparence", "m_dress" },
+            new[] { "Tamagotchi", "heart" }, new[] { "Claude", "btn_claude" }, new[] { "Mises à jour", "ic_web" }, new[] { "Atelier", "btn_dev" } };
 
         public SettingsForm(FrogForm f, Tray t)
         {
@@ -348,73 +356,154 @@ namespace Pistache
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = true;
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Theme.Cream; Font = Theme.Font(9.5f, false); ForeColor = Theme.Ink;
-            ClientSize = new Size(460, 700);
             AutoScaleMode = AutoScaleMode.None;
+            ClientSize = new Size(W, H);
 
-            var head = new Panel { Location = new Point(0, 0), Size = new Size(460, 84), BackColor = Theme.Green };
+            var head = new Panel { Location = new Point(0, 0), Size = new Size(W, HEAD), BackColor = Theme.Green };
             var portrait = Theme.Portrait(f.Spr, "happy_0", 2, Sprites.ResolveHat(f.S.Hat), null);
             head.Paint += delegate (object s, PaintEventArgs e)
             {
                 var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) { g.FillEllipse(b, 330, -40, 160, 110); g.FillEllipse(b, 250, 50, 60, 40); }
+                using (var b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) { g.FillEllipse(b, W - 140, -40, 170, 110); g.FillEllipse(b, W - 230, 40, 60, 40); }
                 g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                g.DrawImage(portrait, 16, 84 - portrait.Height);
+                g.DrawImage(portrait, 18, HEAD - portrait.Height);
                 g.PixelOffsetMode = PixelOffsetMode.Default;
-                using (var ft = Theme.Font(17f, true)) TextRenderer.DrawText(g, "Réglages", ft, new Point(100, 16), Color.White);
-                using (var ft = Theme.Font(9f, false)) TextRenderer.DrawText(g, "Pistache v" + Program.Version + " · ta grenouille de bureau", ft, new Point(103, 50), Theme.GreenLight);
+                using (var ft = Theme.Font(16f, true)) TextRenderer.DrawText(g, "Réglages", ft, new Point(100, 10), Color.White);
+                using (var ft = Theme.Font(9f, false)) TextRenderer.DrawText(g, "Pistache v" + Program.Version + " · ta grenouille de bureau", ft, new Point(103, 42), Theme.GreenLight);
             };
             Controls.Add(head);
-            y = 98;
 
-            var c1 = Card("Général", 4);
+            side = new Panel { Location = new Point(0, HEAD), Size = new Size(SIDE, H - HEAD), BackColor = Color.FromArgb(244, 238, 214) };
+            side.Paint += delegate (object s, PaintEventArgs e)
+            {
+                var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
+                for (int i = 0; i < Tabs.Length; i++)
+                {
+                    var r = new Rectangle(10, 12 + i * 44, SIDE - 20, 38);
+                    if (i == tab) using (var p = Theme.Round(r, 12)) using (var b = new SolidBrush(Theme.Card)) { g.FillPath(b, p); using (var pen = new Pen(Theme.Line)) g.DrawPath(pen, p); }
+                    Cute.Icon(g, frog.Spr, Tabs[i][1], new Rectangle(r.X + 10, r.Y + 9, 20, 20));
+                    TextRenderer.DrawText(g, Tabs[i][0], Theme.Font(9.5f, i == tab), new Point(r.X + 40, r.Y + 9), i == tab ? Theme.GreenDark : Theme.Ink);
+                }
+            };
+            side.MouseClick += delegate (object s, MouseEventArgs e) { int i = (e.Y - 12) / 44; if (e.Y >= 12 && i >= 0 && i < Tabs.Length && i != tab) ShowTab(i); };
+            side.MouseMove += delegate (object s, MouseEventArgs e) { int i = (e.Y - 12) / 44; side.Cursor = e.Y >= 12 && i >= 0 && i < Tabs.Length ? Cursors.Hand : Cursors.Default; };
+            var close = new CuteButton("Fermer", true) { Location = new Point(14, H - HEAD - 46), Width = SIDE - 28 };
+            close.Click += delegate { Close(); };
+            side.Controls.Add(close);
+            Controls.Add(side);
+
+            page = new Panel { Location = new Point(SIDE, HEAD), Size = new Size(W - SIDE, H - HEAD), AutoScroll = true, BackColor = Theme.Cream };
+            Controls.Add(page);
+            Activated += delegate { if (hatValue != null && !hatValue.IsDisposed) ShowHat(); };
+            ShowTab(0);
+        }
+        public void ShowTab(int i)
+        {
+            tab = i; side.Invalidate();
+            page.SuspendLayout();
+            page.AutoScrollPosition = new Point(0, 0);
+            while (page.Controls.Count > 0) { var c = page.Controls[0]; page.Controls.RemoveAt(0); c.Dispose(); }
+            hookStatus = updateStatus = sleepValue = hatValue = null;
+            y = 14;
+            switch (i)
+            {
+                case 0: PageGeneral(); break;
+                case 1: PageBehaviour(); break;
+                case 2: PageLook(); break;
+                case 3: PageTama(); break;
+                case 4: PageClaude(); break;
+                case 5: PageUpdates(); break;
+                case 6: PageTools(); break;
+            }
+            page.Controls.Add(new Panel { Location = new Point(0, y), Size = new Size(1, 4) });     // bottom margin when scrolling
+            page.ResumeLayout();
+        }
+
+        void PageGeneral()
+        {
+            var c1 = Card("Démarrage", 2);
             AddToggle(c1, 0, "Lancer avec Windows", "Pistache arrive toute seule au démarrage", Startup.IsEnabled(), delegate (bool v) { Startup.Set(v); });
             AddToggle(c1, 1, "Icône sur le bureau", "Pour la relancer facilement", Shortcuts.Exists(Shortcuts.DesktopPath), delegate (bool v) { if (v) Shortcuts.Create(Shortcuts.DesktopPath); else Shortcuts.Remove(Shortcuts.DesktopPath); });
-            AddSize(c1, 2);
-            AddToggle(c1, 3, "Pistache est visible", "Désactive-la sans quitter l'appli", frog.Active, delegate (bool v) { frog.SetActive(v); });
-
-            var c2 = Card("Comportement", 7);
-            AddToggle(c2, 0, "M'écouter quand je parle à Claude", "Réagit quand tu tapes ou dictes dans Claude", frog.S.Listen, delegate (bool v) { frog.S.Listen = v; frog.S.Save(); });
-            AddToggle(c2, 1, "Attraper la souris avec sa langue", "Quand on l'embête trop", frog.S.Tongue, delegate (bool v) { frog.S.Tongue = v; frog.S.Save(); });
-            AddToggle(c2, 2, "Mouches", "Une mouche passe de temps en temps", frog.S.Flies, delegate (bool v) { frog.S.Flies = v; frog.S.Save(); });
-            AddSleep(c2, 3);
-            AddHat(c2, 4);
-            AddToggle(c2, 5, "Danser sur la musique", "Quand ton ordinateur joue du son", frog.S.Dance, delegate (bool v) { frog.S.Dance = v; frog.S.Save(); });
-            AddToggle(c2, 6, "Se cacher en plein écran", "Pendant un jeu ou une vidéo en plein écran", frog.S.HideFullscreen, delegate (bool v) { frog.S.HideFullscreen = v; frog.S.Save(); });
-
-            var c3 = Card("Claude", 1);
-            hookStatus = new Label { AutoSize = false, Location = new Point(16, 40), Size = new Size(270, 44), ForeColor = Theme.Muted, BackColor = Color.Transparent };
+            var c2 = Card("Sur ton écran", 3);
+            AddToggle(c2, 0, "Pistache est visible", "Cache-la sans quitter l'appli (tout disparaît)", frog.Active, delegate (bool v) { frog.SetActive(v); });
+            AddSize(c2, 1);
+            AddRowText(c2, 2, "Sa place", "Elle revient au-dessus de l'heure", 220);
+            var reset = new CuteButton("Replacer", false) { Location = new Point(c2.Width - 136, 36 + 2 * 54 + 9), Width = 120, Height = 30 };
+            reset.Click += delegate { frog.ResetPosition(); };
+            c2.Controls.Add(reset); reset.BringToFront();
+        }
+        void PageBehaviour()
+        {
+            var c1 = Card("Avec toi", 3);
+            AddToggle(c1, 0, "M'écouter quand je parle à Claude", "Réagit quand tu tapes ou dictes dans Claude", frog.S.Listen, delegate (bool v) { frog.S.Listen = v; frog.S.Save(); });
+            AddToggle(c1, 1, "Attraper la souris avec sa langue", "Quand on l'embête trop", frog.S.Tongue, delegate (bool v) { frog.S.Tongue = v; frog.S.Save(); });
+            AddSleep(c1, 2);
+            var c2 = Card("Petits plaisirs", 3);
+            AddToggle(c2, 0, "Mouches", "Une mouche passe de temps en temps", frog.S.Flies, delegate (bool v) { frog.S.Flies = v; frog.S.Save(); });
+            AddToggle(c2, 1, "Danser sur la musique", "Quand ton ordinateur joue du son", frog.S.Dance, delegate (bool v) { frog.S.Dance = v; frog.S.Save(); });
+            AddToggle(c2, 2, "Se cacher en plein écran", "Pendant un jeu ou une vidéo en plein écran", frog.S.HideFullscreen, delegate (bool v) { frog.S.HideFullscreen = v; frog.S.Save(); });
+        }
+        void PageLook()
+        {
+            var c1 = Card("Son apparence", 2);
+            AddRowText(c1, 0, "Couleurs et motif", "Peau, motif, yeux, ventre", 220);
+            var look = new CuteButton("Personnaliser…", true) { Location = new Point(c1.Width - 136, 36 + 9), Width = 120, Height = 30 };
+            look.Click += delegate { if (tray != null) tray.ShowCustomize(); };
+            c1.Controls.Add(look); look.BringToFront();
+            AddHat(c1, 1);
+        }
+        void PageTama()
+        {
+            var p = frog.PetData;
+            var c1 = Card("Mode Tamagotchi", 1);
+            AddToggle(c1, 0, "S'occuper d'elle", "Faim, propreté, jeux, petites pièces… elle ne meurt jamais", frog.S.Tamagotchi, delegate (bool v) { frog.S.Tamagotchi = v; frog.S.Save(); frog.Redraw(); ShowTab(3); });
+            if (!frog.S.Tamagotchi) return;
+            var c2 = Card(p.Name + " · " + p.StageName, 2);
+            AddRowText(c2, 0, "Carnet de santé", "Jauges, souvenirs et badges", 220);
+            var carnet = new CuteButton("Ouvrir", true) { Location = new Point(c2.Width - 136, 36 + 9), Width = 120, Height = 30 };
+            carnet.Click += delegate { if (tray != null) tray.ShowCarnet(); };
+            AddRowText(c2, 1, "Boutique", "Tu as " + p.Coins + " petites pièces", 220);
+            var shop = new CuteButton("Ouvrir", true) { Location = new Point(c2.Width - 136, 36 + 54 + 9), Width = 120, Height = 30 };
+            shop.Click += delegate { if (tray != null) tray.ShowShop(); };
+            c2.Controls.Add(carnet); c2.Controls.Add(shop); carnet.BringToFront(); shop.BringToFront();
+            var c3 = Card("Comment gagner des pièces", 1);
+            c3.Controls.Add(new Label { Text = "Quand Claude termine une tâche, quand elle attrape une balle, avec la libellule dorée et en lui offrant ses envies.", AutoSize = false, Location = new Point(16, 40), Size = new Size(c3.Width - 32, 44), ForeColor = Theme.Muted, BackColor = Color.Transparent });
+        }
+        void PageClaude()
+        {
+            var c3 = Card("Claude Code", 1);
+            hookStatus = new Label { AutoSize = false, Location = new Point(16, 40), Size = new Size(300, 44), ForeColor = Theme.Muted, BackColor = Color.Transparent };
             hookBtn = new CuteButton("", true) { Location = new Point(c3.Width - 136, 42), Width = 120 };
             hookBtn.Click += delegate { ToggleHooks(); };
             c3.Controls.Add(hookStatus); c3.Controls.Add(hookBtn);
             RefreshHooks();
-
+            var c4 = Card("Ce qu'elle fait", 1);
+            c4.Controls.Add(new Label { Text = "Elle réfléchit quand Claude travaille, fait la fête quand il a fini, toque à la vitre quand il t'attend, et pleure ou applaudit selon les tests.", AutoSize = false, Location = new Point(16, 40), Size = new Size(c4.Width - 32, 44), ForeColor = Theme.Muted, BackColor = Color.Transparent });
+        }
+        void PageUpdates()
+        {
             var c4 = Card("Mises à jour", 2);
-            updateStatus = new Label { AutoSize = false, Location = new Point(16, 40), Size = new Size(270, 40), ForeColor = Theme.Muted, BackColor = Color.Transparent, Text = "Version actuelle : v" + Program.Version };
+            updateStatus = new Label { AutoSize = false, Location = new Point(16, 40), Size = new Size(300, 40), ForeColor = Theme.Muted, BackColor = Color.Transparent, Text = "Version actuelle : v" + Program.Version };
             updateBtn = new CuteButton("Vérifier", true) { Location = new Point(c4.Width - 136, 42), Width = 120 };
             updateBtn.Click += delegate { CheckUpdates(); };
             installBtn = new CuteButton("Installer", true) { Location = new Point(c4.Width - 136, 42), Width = 120, Visible = false };
             installBtn.Click += delegate { installBtn.Enabled = false; updateStatus.Text = "Téléchargement…"; Updater.DownloadAndRestart(updateUrl, this, delegate (string m) { updateStatus.Text = m; }); };
             c4.Controls.Add(updateStatus); c4.Controls.Add(updateBtn); c4.Controls.Add(installBtn);
             AddToggle(c4, 1, "Vérifier au démarrage", "Une fois par jour, sur GitHub (" + frog.S.Repo + ")", frog.S.AutoUpdate, delegate (bool v) { frog.S.AutoUpdate = v; frog.S.Save(); });
-
+        }
+        void PageTools()
+        {
             var c5 = Card("Outils de développement", 1);
-            c5.Controls.Add(new Label { Text = "Teste toutes les animations et images de Pistache.", AutoSize = false, Location = new Point(16, 44), Size = new Size(260, 36), ForeColor = Theme.Muted, BackColor = Color.Transparent });
+            c5.Controls.Add(new Label { Text = "Teste toutes les animations et images de Pistache.", AutoSize = false, Location = new Point(16, 44), Size = new Size(280, 36), ForeColor = Theme.Muted, BackColor = Color.Transparent });
             var ws = new CuteButton("Atelier", true) { Location = new Point(c5.Width - 136, 42), Width = 120 };
             ws.Click += delegate { if (tray != null) tray.ShowWorkshop(); };
             c5.Controls.Add(ws); ws.BringToFront();
-
-            var reset = new CuteButton("Remettre au-dessus de l'heure", false) { Location = new Point(18, y + 4), Width = 230 };
-            reset.Click += delegate { frog.ResetPosition(); };
-            var close = new CuteButton("Fermer", true) { Location = new Point(460 - 18 - 110, y + 4), Width = 110 };
-            close.Click += delegate { Close(); };
-            Controls.Add(reset); Controls.Add(close);
-            ClientSize = new Size(460, y + 52);
         }
 
         Panel Card(string title, int rows)
         {
             int h = 36 + rows * 54 + 6;
-            var p = new Panel { Location = new Point(14, y), Size = new Size(432, h), BackColor = Theme.Cream };
+            var p = new Panel { Location = new Point(16, y), Size = new Size(CARD_W, h), BackColor = Theme.Cream };
             p.Paint += delegate (object s, PaintEventArgs e)
             {
                 var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -426,8 +515,8 @@ namespace Pistache
                 using (var b = new SolidBrush(Theme.Green)) g.FillEllipse(b, 16, 15, 9, 9);
                 using (var f = Theme.Font(10.5f, true)) TextRenderer.DrawText(g, title, f, new Point(30, 9), Theme.GreenDark);
             };
-            Controls.Add(p);
-            y += h + 10;
+            page.Controls.Add(p);
+            y += h + 12;
             return p;
         }
         void AddRowText(Panel card, int row, string title, string sub, int width = 320)
@@ -478,18 +567,17 @@ namespace Pistache
         {
             AddRowText(card, row, "Chapeau", "", 200);
             hatValue = new Label { AutoSize = false, Location = new Point(16, 36 + row * 54 + 25), Size = new Size(220, 20), Font = Theme.Font(8.5f, false), ForeColor = Theme.Muted, BackColor = Color.Transparent };
-            Action show = delegate
-            {
-                string h = frog.S.Hat, n;
-                hatValue.Text = h == "auto" ? "Selon la saison" : h == "none" ? "Aucun" : (frog.Spr.HatNames.TryGetValue(h, out n) ? n : h);
-            };
-            show();
+            ShowHat();
             var b = new CuteButton("Choisir…", true) { Location = new Point(card.Width - 136, 36 + row * 54 + 9), Width = 120, Height = 30 };
             b.Click += delegate { if (tray != null) tray.ShowHats(); };
-            Activated += delegate { show(); };
             card.Controls.Add(hatValue); card.Controls.Add(b); hatValue.BringToFront(); b.BringToFront();
         }
 
+        void ShowHat()
+        {
+            string h = frog.S.Hat, n;
+            hatValue.Text = h == "auto" ? "Selon la saison" : h == "none" ? "Aucun" : (frog.Spr.HatNames.TryGetValue(h, out n) ? n : h);
+        }
         void RefreshHooks()
         {
             bool on = ClaudeHooks.IsConnected();

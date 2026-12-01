@@ -19,7 +19,7 @@ namespace Pistache
     {
         public int Scale = 3;
         public int X;
-        public bool Enabled = true, Listen = true, Tongue = true, Flies = true, AutoUpdate = true, AutoConnect = true, Seasonal = true, Dance = true, HideFullscreen = true;
+        public bool Enabled = true, Listen = true, Tongue = true, Flies = true, AutoUpdate = true, AutoConnect = true, Seasonal = true, Dance = true, HideFullscreen = true, Tamagotchi = true;
         public int SleepAfter = 30, FliesEaten, FilesEaten;
         public string Hat = "auto";
         public string Repo = "Rolandos-Boby/pistache";
@@ -50,6 +50,7 @@ namespace Pistache
                         case "seasonal": s.Seasonal = v == "1"; break;
                         case "hat": s.Hat = v; break;
                         case "dance": s.Dance = v == "1"; break;
+                        case "tamagotchi": s.Tamagotchi = v == "1"; break;
                         case "hideFullscreen": s.HideFullscreen = v == "1"; break;
                         case "fliesEaten": s.FliesEaten = int.Parse(v); break;
                         case "filesEaten": s.FilesEaten = int.Parse(v); break;
@@ -78,6 +79,7 @@ namespace Pistache
                 sb.Append("seasonal=").Append(Seasonal ? 1 : 0).Append("\r\n");
                 sb.Append("hat=").Append(Hat).Append("\r\n");
                 sb.Append("dance=").Append(Dance ? 1 : 0).Append("\r\n");
+                sb.Append("tamagotchi=").Append(Tamagotchi ? 1 : 0).Append("\r\n");
                 sb.Append("hideFullscreen=").Append(HideFullscreen ? 1 : 0).Append("\r\n");
                 sb.Append("fliesEaten=").Append(FliesEaten).Append("\r\n");
                 sb.Append("filesEaten=").Append(FilesEaten).Append("\r\n");
