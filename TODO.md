@@ -59,6 +59,12 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Pouf : elle s'enfonce dedans et s'endort ; à partir de l'heure du coucher (mode Tamagotchi) elle sort de l'écran, revient avec son pouf et son bonnet de nuit, et dort dedans (le pouf repart le matin)
 - ✅ Bulles de savon (elle les éclate avec la langue) et frisbee (gauche-droite, rebondit sur les bords, elle le recrache d'un côté puis de l'autre)
 
+## Fait en 0.12.2
+- ✅ Boutique : cabine d'essayage pour Habits et Style (petite grenouille à côté, on essaie sans acheter, total, Annuler / Acheter-Valider)
+- ✅ Jouer : balles et trampolines regroupés (« Choisir »), couleurs de trampoline
+- ✅ Déco : l'objet acheté suit la souris, un clic le pose en bas de l'écran (clic droit / Échap : annuler) ; « Arranger » : les objets s'allument et se déplacent, un clic ailleurs termine
+- ✅ Atelier : « Coucher sur le pouf » fonctionne toujours (même quand Claude travaille)
+
 ## Fait en 0.12.1
 - ✅ Visiteurs rares (1 à 2 par jour) : escargot, coccinelle, papillon, grillon ; elle les regarde passer ; un clic = un petit cadeau
 - ✅ Réactions par insecte : sauterelle (mâche en sautillant), libellule (pirouette), libellule dorée (yeux en étoiles + brillances)

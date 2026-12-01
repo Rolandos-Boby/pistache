@@ -30,7 +30,7 @@ namespace Pistache
         public int Skin, Pattern, PatternColor, Eyes, Belly;
         public string Glasses = "", ShowerHead = "", Scarf = "", Bow = "", BallSkin = "";   // things bought in the shop and worn
         public int BallSize = 1;             // 0 small, 1 normal, 2 big
-        public string Outfit = "", Mask = "", Decos = "";   // outfit (tux, overalls, lei), mask, decorations placed (kind@x;…)
+        public string Outfit = "", Mask = "", Decos = "", TrampColor = "";   // outfit (tux, overalls, lei), mask, decorations placed (kind@x;…)
         // counters for badges
         public int Flies, Files, Showers, Balls, Throws, Tasks, Feeds, Hoops, Bounces;
         public HashSet<string> Badges = new HashSet<string>();
@@ -139,7 +139,7 @@ namespace Pistache
                 Action<string, object> w = delegate (string k, object v) { sb.Append(k).Append('=').Append(Convert.ToString(v, ci)).Append("\r\n"); };
                 w("name", Name.Replace("\r", "").Replace("\n", "")); w("created", Created ? 1 : 0); w("ageSet", AgeSet ? 1 : 0); w("personality", Personality); w("stage", Stage); w("xp", Xp); w("bornAt", BornAt); w("runMinutes", RunMinutes);
                 w("food", Food); w("joy", Joy); w("energy", Energy); w("clean", Clean); w("sick", Sick ? 1 : 0); w("sickMinutes", SickMinutes); w("lowMinutes", LowMinutes);
-                w("savedAt", Program.NowMs()); w("coins", Coins); w("skin", Skin); w("pattern", Pattern); w("patternColor", PatternColor); w("eyes", Eyes); w("belly", Belly); w("glasses", Glasses ?? ""); w("showerHead", ShowerHead ?? ""); w("scarf", Scarf ?? ""); w("bow", Bow ?? ""); w("ballSkin", BallSkin ?? ""); w("ballSize", BallSize); w("outfit", Outfit ?? ""); w("mask", Mask ?? ""); w("decos", Decos ?? "");
+                w("savedAt", Program.NowMs()); w("coins", Coins); w("skin", Skin); w("pattern", Pattern); w("patternColor", PatternColor); w("eyes", Eyes); w("belly", Belly); w("glasses", Glasses ?? ""); w("showerHead", ShowerHead ?? ""); w("scarf", Scarf ?? ""); w("bow", Bow ?? ""); w("ballSkin", BallSkin ?? ""); w("ballSize", BallSize); w("outfit", Outfit ?? ""); w("mask", Mask ?? ""); w("decos", Decos ?? ""); w("trampColor", TrampColor ?? "");
                 w("flies", Flies); w("files", Files); w("showers", Showers); w("balls", Balls); w("throws", Throws); w("tasks", Tasks); w("feeds", Feeds); w("hoops", Hoops); w("bounces", Bounces);
                 foreach (var kv in Items) w("item." + kv.Key, kv.Value);
                 w("badges", string.Join(",", Badges));
@@ -170,7 +170,7 @@ namespace Pistache
                             case "food": p.Food = D(); break; case "joy": p.Joy = D(); break; case "energy": p.Energy = D(); break; case "clean": p.Clean = D(); break;
                             case "sick": p.Sick = v == "1"; break; case "sickMinutes": p.SickMinutes = D(); break; case "lowMinutes": p.LowMinutes = D(); break;
                             case "coins": p.Coins = I(); break; case "savedAt": p.SavedAt = long.Parse(v, ci); break; case "skin": p.Skin = I(); break; case "pattern": p.Pattern = I(); break;
-                            case "patternColor": p.PatternColor = I(); break; case "eyes": p.Eyes = I(); break; case "belly": p.Belly = I(); break; case "glasses": p.Glasses = v; break; case "showerHead": p.ShowerHead = v; break; case "scarf": p.Scarf = v; break; case "bow": p.Bow = v; break; case "ballSkin": p.BallSkin = v; break; case "ballSize": p.BallSize = I(); break; case "outfit": p.Outfit = v; break; case "mask": p.Mask = v; break; case "decos": p.Decos = v; break;
+                            case "patternColor": p.PatternColor = I(); break; case "eyes": p.Eyes = I(); break; case "belly": p.Belly = I(); break; case "glasses": p.Glasses = v; break; case "showerHead": p.ShowerHead = v; break; case "scarf": p.Scarf = v; break; case "bow": p.Bow = v; break; case "ballSkin": p.BallSkin = v; break; case "ballSize": p.BallSize = I(); break; case "outfit": p.Outfit = v; break; case "mask": p.Mask = v; break; case "decos": p.Decos = v; break; case "trampColor": p.TrampColor = v; break;
                             case "flies": p.Flies = I(); break; case "files": p.Files = I(); break; case "showers": p.Showers = I(); break;
                             case "balls": p.Balls = I(); break; case "throws": p.Throws = I(); break; case "tasks": p.Tasks = I(); break; case "feeds": p.Feeds = I(); break; case "hoops": p.Hoops = I(); break; case "bounces": p.Bounces = I(); break;
                             case "badges": foreach (var b in v.Split(',')) if (b.Length > 0) p.Badges.Add(b); break;

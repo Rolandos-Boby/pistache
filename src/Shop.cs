@@ -12,7 +12,7 @@ namespace Pistache
 {
     class ShopItem
     {
-        public string Id, Name, Icon, Slot, Value; public int Cat, Price; public bool Consumable, Soon;
+        public string Id, Name, Icon, Slot, Value, Group; public int Cat, Price; public bool Consumable, Soon;
         public ShopItem(int cat, string id, string name, string icon, int price) { Cat = cat; Id = id; Name = name; Icon = icon; Price = price; }
     }
 
@@ -35,11 +35,15 @@ namespace Pistache
             it = new ShopItem(1, "toy_tramp", "TRAMPOLINE", "m_tramp", 0); it.Slot = "toy"; it.Value = "tramp"; l.Add(it);
             it = new ShopItem(1, "toy_hoop", "PANIER", "m_hoop", 0); it.Slot = "toy"; it.Value = "hoop"; l.Add(it);
             string[][] balls = { new[] { "", "CLASSIQUE", "0" }, new[] { "beach", "PLAGE", "10" }, new[] { "tennis", "TENNIS", "8" }, new[] { "basket", "BASKET", "10" }, new[] { "foot", "FOOT", "10" }, new[] { "star", "ÉTOILE", "15" }, new[] { "frog", "GRENOUILLE", "18" } };
-            foreach (var b in balls) { it = new ShopItem(1, "ballskin_" + (b[0] == "" ? "classic" : b[0]), b[1], b[0] == "" ? "ball" : "ball_" + b[0], int.Parse(b[2])); it.Slot = "ballskin"; it.Value = b[0]; l.Add(it); }
+            it = new ShopItem(1, "grp_balls", "BALLES", "ball_beach", 0); it.Slot = "group"; it.Value = "balls"; l.Add(it);
+            it = new ShopItem(1, "grp_tramp", "TRAMPOLINES", "m_tramp", 0); it.Slot = "group"; it.Value = "tramp"; l.Add(it);
+            foreach (var b in balls) { it = new ShopItem(1, "ballskin_" + (b[0] == "" ? "classic" : b[0]), b[1], b[0] == "" ? "ball" : "ball_" + b[0], int.Parse(b[2])); it.Slot = "ballskin"; it.Value = b[0]; it.Group = "balls"; l.Add(it); }
+            string[][] tramps = { new[] { "", "BLEU", "0" }, new[] { "red", "ROUGE", "10" }, new[] { "green", "VERT", "10" }, new[] { "yellow", "JAUNE", "10" }, new[] { "pink", "ROSE", "10" }, new[] { "violet", "VIOLET", "10" } };
+            foreach (var t in tramps) { it = new ShopItem(1, "tramp_" + (t[0] == "" ? "blue" : t[0]), "TRAMPO " + t[1], "sw:" + FrogForm.TrampColor(t[0]), int.Parse(t[2])); it.Slot = "trampcolor"; it.Value = t[0]; it.Group = "tramp"; l.Add(it); }
             it = new ShopItem(1, "wand", "BULLES", "wand", 20); it.Slot = "tool"; it.Value = "wand"; l.Add(it);
             it = new ShopItem(1, "frisbee", "FRISBEE", "frisbee0", 25); it.Slot = "tool"; it.Value = "frisbee"; l.Add(it);
             string[] sizes = { "PETITE", "NORMALE", "GROSSE" };
-            for (int i = 0; i < 3; i++) { it = new ShopItem(1, "ballsize_" + i, sizes[i], "size:" + i, i == 1 ? 0 : 10); it.Slot = "ballsize"; it.Value = i.ToString(); l.Add(it); }
+            for (int i = 0; i < 3; i++) { it = new ShopItem(1, "ballsize_" + i, sizes[i], "size:" + i, i == 1 ? 0 : 10); it.Slot = "ballsize"; it.Value = i.ToString(); it.Group = "balls"; l.Add(it); }
             // shelf 2: care
             it = new ShopItem(2, "medicament", "MÉDICAMENT", "m_pill", Pet.MedicinePrice); it.Consumable = true; l.Add(it);
             it = new ShopItem(2, "shower_classic", "POMMEAU", "douche", 0); it.Slot = "shower"; it.Value = ""; l.Add(it);
@@ -99,6 +103,7 @@ namespace Pistache
         FrogForm frog; List<ShopItem> items; int tab, page;
         long flashAt, shakeAt; string flashId, shakeId; Timer anim;
         Rectangle[] tabRects = new Rectangle[6]; List<KeyValuePair<Rectangle, ShopItem>> cards = new List<KeyValuePair<Rectangle, ShopItem>>();
+        string openGroup;
         Rectangle prevRect, nextRect, closeRect = new Rectangle(W - 17, 6, 12, 12);
         [DllImport("user32.dll")] static extern bool ReleaseCapture();
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, int wp, int lp);
@@ -170,7 +175,7 @@ namespace Pistache
             anim = new Timer { Interval = 40 }; anim.Tick += delegate { if (Program.NowMs() - Math.Max(flashAt, shakeAt) < 500) Invalidate(); };
             anim.Start();
         }
-        public void ShowTab(int category) { tab = Math.Max(0, Math.Min(5, category)); page = 0; Invalidate(); }
+        public void ShowTab(int category) { tab = Math.Max(0, Math.Min(5, category)); page = 0; openGroup = null; ResetDraft(); Invalidate(); }
         protected override void OnFormClosed(FormClosedEventArgs e) { anim.Stop(); base.OnFormClosed(e); }
 
         // ------------------------------------------------------------ state of an item
@@ -195,6 +200,8 @@ namespace Pistache
                 case "tool": return false;
                 case "deco": case "decoedit": return false;
                 case "outfit": return (p.Outfit ?? "") == it.Value;
+                case "trampcolor": return (p.TrampColor ?? "") == it.Value;
+                case "group": case "back": return false;
                 case "mask": return (p.Mask ?? "") == it.Value;
             }
             return false;
@@ -203,6 +210,8 @@ namespace Pistache
         {
             var p = frog.PetData; long now = Program.NowMs();
             if (it.Soon) { shakeId = it.Id; shakeAt = now; return; }
+            if (it.Slot == "group") { openGroup = it.Value; page = 0; return; }
+            if (it.Slot == "back") { openGroup = null; page = 0; return; }
             if (it.Consumable)
             {
                 if (p.Buy(it.Id, it.Price)) { flashId = it.Id; flashAt = now; p.Save(); } else { shakeId = it.Id; shakeAt = now; }
@@ -244,6 +253,7 @@ namespace Pistache
                 case "belly": p.Belly = int.Parse(it.Value); break;
                 case "outfit": p.Outfit = it.Value; break;
                 case "mask": p.Mask = it.Value; break;
+                case "trampcolor": p.TrampColor = it.Value; frog.Redraw(); frog.RedrawToys(); break;
             }
             p.Save(); flashId = it.Id; flashAt = now;
             if (it.Slot == "skin" || it.Slot == "pattern" || it.Slot == "patcolor" || it.Slot == "eyes" || it.Slot == "belly") frog.RefreshLook();
@@ -251,6 +261,134 @@ namespace Pistache
             foreach (var fr in FrogForm.All) fr.Redraw();
         }
 
+        // ------------------------------------------------------------ fitting room (clothes and style): try first, then buy
+        static readonly string[] FitHabits = { "hat", "glasses", "scarf", "bow", "outfit", "mask" };
+        static readonly string[] FitHabitIcons = { "hat:straw", "gl:round", "scarf_red", "bow_pink", "fit:tux", "fit:mask" };
+        static readonly string[] FitStyle = { "skin", "pattern", "patcolor", "eyes", "belly" };
+        static readonly string[] FitStyleNames = { "PEAU", "MOTIF", "COULEUR", "YEUX", "VENTRE" };
+        int fitSub, fitPage; Dictionary<string, string> draft = new Dictionary<string, string>();
+        Rectangle[] subRects = new Rectangle[6]; Rectangle validRect, cancelRect, fPrevRect, fNextRect; List<KeyValuePair<Rectangle, ShopItem>> cells = new List<KeyValuePair<Rectangle, ShopItem>>();
+        Bitmap preview; string previewKey;
+        string Current(string slot)
+        {
+            var p = frog.PetData;
+            switch (slot)
+            {
+                case "hat": return frog.S.Hat; case "glasses": return p.Glasses ?? ""; case "scarf": return p.Scarf ?? ""; case "bow": return p.Bow ?? "";
+                case "outfit": return p.Outfit ?? ""; case "mask": return p.Mask ?? "";
+                case "skin": return p.Skin.ToString(); case "pattern": return p.Pattern.ToString(); case "patcolor": return p.PatternColor.ToString(); case "eyes": return p.Eyes.ToString(); case "belly": return p.Belly.ToString();
+            }
+            return "";
+        }
+        void ResetDraft() { draft.Clear(); foreach (var s in FitHabits) draft[s] = Current(s); foreach (var s in FitStyle) draft[s] = Current(s); previewKey = null; }
+        ShopItem ItemFor(string slot, string value) { return items.Find(i => i.Slot == slot && i.Value == value); }
+        int DraftTotal() { int t = 0; foreach (var kv in draft) { var it = ItemFor(kv.Key, kv.Value); if (it != null && !Owned(it)) t += it.Price; } return t; }
+        bool DraftChanged() { foreach (var kv in draft) if (kv.Value != Current(kv.Key)) return true; return false; }
+        void Validate()
+        {
+            var p = frog.PetData; long now = Program.NowMs(); int total = DraftTotal();
+            if (p.Coins < total) { shakeId = "total"; shakeAt = now; return; }
+            p.Coins -= total;
+            foreach (var kv in draft) { var it = ItemFor(kv.Key, kv.Value); if (it != null && !Owned(it)) p.Add("own:" + it.Id, 1); }
+            frog.S.Hat = draft["hat"]; frog.S.Save();
+            p.Glasses = draft["glasses"]; p.Scarf = draft["scarf"]; p.Bow = draft["bow"]; p.Outfit = draft["outfit"]; p.Mask = draft["mask"];
+            p.Skin = int.Parse(draft["skin"]); p.Pattern = int.Parse(draft["pattern"]); p.PatternColor = int.Parse(draft["patcolor"]); p.Eyes = int.Parse(draft["eyes"]); p.Belly = int.Parse(draft["belly"]);
+            p.Save(); frog.RefreshLook(); frog.Celebrate(); flashId = "total"; flashAt = now;
+            foreach (var fr in FrogForm.All) fr.Redraw();
+        }
+        void PaintFitting(Pet p, long now)
+        {
+            if (draft.Count == 0) ResetDraft();
+            bool style = tab == 4;
+            // the little frog trying things on
+            Box(6, 50, 84, 94, 0xFFFDF4, 0xC9BC8E, 3);
+            var look = new Pet { Skin = int.Parse(draft["skin"]), Pattern = int.Parse(draft["pattern"]), PatternColor = int.Parse(draft["patcolor"]), Eyes = int.Parse(draft["eyes"]), Belly = int.Parse(draft["belly"]) };
+            string key = string.Join(",", new List<string>(draft.Values).ToArray());
+            if (key != previewKey) { if (preview != null) preview.Dispose(); preview = frog.TryOn(look, draft["hat"], draft["glasses"], draft["scarf"], draft["bow"], draft["outfit"], draft["mask"]); previewKey = key; }
+            for (int y = 0; y < 45; y++) for (int x = 0; x < 40; x++) { var c = preview.GetPixel(x, y); if (c.A > 128) for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) Set(8 + x * 2 + a, 52 + y * 2 + b, c.ToArgb()); }
+            // total and the two buttons
+            int total = DraftTotal(); bool red = shakeId == "total" && now - shakeAt < 600;
+            string tt = total.ToString();
+            PText("TOTAL", 8, 147, 0x34332C, 0); PIcon("coin", 46, 150, 6, 6, false); PText(tt, 51, 147, red ? 0xD8343F : 0x34332C, 0);
+            bool changed = DraftChanged();
+            cancelRect = new Rectangle(4, 156, 44, 12); validRect = new Rectangle(49, 156, 44, 12);
+            Box(cancelRect.X, cancelRect.Y, cancelRect.Width, cancelRect.Height, 0xE9E0BE, 0xC9BC8E, 2); PText("ANNULER", cancelRect.X + 1, cancelRect.Y + 3, 0x8A7E5A, 0);
+            bool flash = flashId == "total" && now - flashAt < 400;
+            Box(validRect.X, validRect.Y, validRect.Width, validRect.Height, changed ? (flash ? 0x4E9A3C : 0x7BC043) : 0xB9B39C, changed ? 0x4E9A3C : 0xA8A08A, 2);
+            PText(total > 0 ? "ACHETER" : "VALIDER", validRect.X + (total > 0 ? 0 : 0) + 1, validRect.Y + 3, 0xFFFFFF, 0);
+            // sub-shelves
+            string[] slots = style ? FitStyle : FitHabits;
+            for (int i = 0; i < 6; i++) subRects[i] = Rectangle.Empty;
+            int sw = style ? 27 : 22;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                int x = 94 + i * sw; bool sel = i == fitSub; subRects[i] = new Rectangle(x, 50, sw - 1, 14);
+                Box(x, 50, sw - 1, 14, sel ? 0xFFFDF4 : 0xE9E0BE, sel ? 0x7BC043 : 0xC9BC8E, 2);
+                if (style) { string n = FitStyleNames[i].Substring(0, Math.Min(4, FitStyleNames[i].Length)); PText(n, x + (sw - 1 - TextW(n)) / 2, 54, sel ? 0x2F6B3A : 0x8A7E5A, 0); }
+                else MiniIcon(FitHabitIcons[i], x + (sw - 1) / 2, 57, sw - 4, 11);
+            }
+            if (style) PText(FitStyleNames[Math.Min(fitSub, 4)], 94, 67, 0x2F6B3A, 0);
+            // cells: 3 x 3
+            string slot = slots[Math.Min(fitSub, slots.Length - 1)];
+            var list = items.FindAll(i => i.Slot == slot && i.Cat == tab);
+            int perPage = style ? 6 : 9, pages = Math.Max(1, (list.Count + perPage - 1) / perPage); fitPage = Math.Min(fitPage, pages - 1);
+            cells.Clear();
+            int top = style ? 76 : 66;
+            for (int k = 0; k < perPage && fitPage * perPage + k < list.Count; k++)
+            {
+                var it = list[fitPage * perPage + k];
+                int cx = 94 + (k % 3) * 46, cy = top + (k / 3) * 28;
+                bool on = draft[slot] == it.Value, owned = Owned(it);
+                cells.Add(new KeyValuePair<Rectangle, ShopItem>(new Rectangle(cx, cy, 44, 27), it));
+                Box(cx, cy, 44, 27, on ? 0xEAF6DA : 0xFFFDF4, on ? 0x7BC043 : 0xC9BC8E, 3);
+                MiniIcon(it.Icon, cx + 22, cy + 10, 40, 16);
+                if (owned) { string ow = it.Price == 0 ? "OFFERT" : "À TOI"; PText(ow, cx + (44 - TextW(ow)) / 2, cy + 19, 0x4E9A3C, 0); }
+                else { string pr = it.Price.ToString(); int w = 8 + TextW(pr); PIcon("coin", cx + 22 - w / 2 + 2, cy + 22, 6, 6, false); PText(pr, cx + 22 - w / 2 + 7, cy + 19, 0x34332C, 0); }
+            }
+            fPrevRect = Rectangle.Empty; fNextRect = Rectangle.Empty;
+            if (pages > 1)
+            {
+                string pg = (fitPage + 1) + "/" + pages; PText(pg, 162 - TextW(pg) / 2, 157, 0x8A7E5A, 0);
+                if (fitPage > 0) { fPrevRect = new Rectangle(130, 154, 14, 11); Box(130, 154, 14, 11, 0x7BC043, 0x4E9A3C, 2); PText("<", 134, 156, 0xFFFFFF, 0); }
+                if (fitPage < pages - 1) { fNextRect = new Rectangle(180, 154, 14, 11); Box(180, 154, 14, 11, 0x7BC043, 0x4E9A3C, 2); PText(">", 184, 156, 0xFFFFFF, 0); }
+            }
+        }
+        // an icon squeezed into a small cell
+        void MiniIcon(string key, int cx, int cy, int maxW, int maxH)
+        {
+            if (key.StartsWith("sw:") || key.StartsWith("pat:")) { PIcon(key, cx, cy, maxW, maxH, false); return; }
+            if (key.StartsWith("fit:"))
+            {
+                string k = key.Substring(4);
+                using (var b = frog.OutfitPreview(k == "mask" ? "" : k, k == "mask" ? "hero" : ""))
+                {   // half size, the interesting part
+                    int y0 = k == "mask" ? 6 : 14;
+                    for (int y = 0; y < maxH && y * 2 + y0 < 40; y++) for (int x = 0; x < Math.Min(maxW, 20); x++) { var c = b.GetPixel(x * 2, y0 + y * 2); if (c.A > 128) Set(cx - 10 + x, cy - maxH / 2 + y, c.ToArgb()); }
+                }
+                return;
+            }
+            Rectangle r = Rectangle.Empty; Bitmap sheet = frog.Spr.Over;
+            if (key.StartsWith("hat:")) { if (!frog.Spr.Hats.TryGetValue(key.Substring(4), out r)) return; sheet = frog.Spr.HatSheet; }
+            else if (key.StartsWith("gl:")) { PIcon(key, cx, cy, maxW, maxH, false); return; }
+            else if (!frog.Spr.Overlays.TryGetValue(key, out r)) return;
+            int step = r.Width > maxW || r.Height > maxH ? 2 : 1;
+            for (int y = 0; y < r.Height; y += step) for (int x = 0; x < r.Width; x += step)
+            {
+                var c = sheet.GetPixel(r.X + x, r.Y + y); if (c.A < 128) continue;
+                Set(cx - r.Width / step / 2 + x / step, cy - r.Height / step / 2 + y / step, c.ToArgb());
+            }
+        }
+        bool ClickFitting(Point pt)
+        {
+            string[] slots = tab == 4 ? FitStyle : FitHabits;
+            for (int i = 0; i < slots.Length; i++) if (subRects[i].Contains(pt)) { fitSub = i; fitPage = 0; return true; }
+            if (fPrevRect.Contains(pt) && fitPage > 0) { fitPage--; return true; }
+            if (fNextRect.Contains(pt)) { fitPage++; return true; }
+            if (cancelRect.Contains(pt)) { ResetDraft(); return true; }
+            if (validRect.Contains(pt)) { if (DraftChanged()) Validate(); return true; }
+            foreach (var c in cells) if (c.Key.Contains(pt)) { draft[c.Value.Slot] = c.Value.Value; return true; }
+            return false;
+        }
         // ------------------------------------------------------------ mouse
         protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); base.OnKeyDown(e); }
         protected override void OnMouseDown(MouseEventArgs e)
@@ -262,7 +400,8 @@ namespace Pistache
         {
             var pt = new Point(e.X / S, e.Y / S);
             if (closeRect.Contains(pt)) { Close(); return; }
-            for (int i = 0; i < 6; i++) if (tabRects[i].Contains(pt)) { tab = i; page = 0; Invalidate(); return; }
+            for (int i = 0; i < 6; i++) if (tabRects[i].Contains(pt)) { tab = i; page = 0; openGroup = null; fitSub = 0; fitPage = 0; Invalidate(); return; }
+            if ((tab == 3 || tab == 4) && ClickFitting(pt)) { Invalidate(); return; }
             if (prevRect.Contains(pt) && page > 0) { page--; Invalidate(); return; }
             if (nextRect.Contains(pt)) { page++; Invalidate(); return; }
             foreach (var c in cards) if (c.Key.Contains(pt)) { Pick(c.Value); Invalidate(); return; }
@@ -380,8 +519,14 @@ namespace Pistache
                 PIcon(Catalog.CatIcons[i], x + 18, 31, 20, 10, false);
                 PText(Catalog.Cats[i], x + (37 - TextW(Catalog.Cats[i])) / 2, 38, sel ? 0x2F6B3A : 0x8A7E5A, 0);
             }
-            // cards (6 per page)
-            var list = items.FindAll(i => i.Cat == tab);
+            if (tab == 3 || tab == 4) PaintFitting(p, now); else PaintCards(p, now);
+            Blit(e);
+        }
+        void PaintCards(Pet p, long now)
+        {
+            // cards (6 per page); a group (balls, trampolines) opens its own list
+            var list = openGroup == null ? items.FindAll(i => i.Cat == tab && i.Group == null) : items.FindAll(i => i.Group == openGroup);
+            if (openGroup != null) { var back = new ShopItem(tab, "back", "RETOUR", "m_back", 0); back.Slot = "back"; list.Insert(0, back); }
             int pages = Math.Max(1, (list.Count + 5) / 6); page = Math.Min(page, pages - 1);
             cards.Clear();
             for (int k = 0; k < 6 && page * 6 + k < list.Count; k++)
@@ -396,6 +541,8 @@ namespace Pistache
                 string name = it.Name.Length > 11 ? it.Name.Substring(0, 11) : it.Name;
                 PText(name, cx + (72 - TextW(name)) / 2, cy + 26, it.Soon ? 0xA8A08A : 0x34332C, 0);
                 if (it.Soon) { Box(cx + 14, cy + 35, 44, 9, 0xE9E0BE, 0xE9E0BE, 2); PText("BIENTÔT", cx + 15, cy + 36, 0x8A7E5A, 0); }
+                else if (it.Slot == "group") { Box(cx + 14, cy + 35, 44, 9, 0x6EC1F0, 0x6EC1F0, 2); PText("CHOISIR", cx + 15, cy + 36, 0xFFFFFF, 0); }
+                else if (it.Slot == "back") { }
                 else if (worn) { Box(cx + 17, cy + 35, 38, 9, 0x7BC043, 0x7BC043, 2); PText("PORTÉ", cx + 21, cy + 36, 0xFFFFFF, 0); }
                 else if (it.Slot == "decoedit") { Box(cx + 10, cy + 35, 52, 9, 0x6EC1F0, 0x6EC1F0, 2); PText("ARRANGER", cx + 13, cy + 36, 0xFFFFFF, 0); }
                 else if (it.Slot == "deco" && p.Count("own:" + it.Id) > frog.DecoPlaced(it.Value)) { Box(cx + 14, cy + 35, 44, 9, 0x6EC1F0, 0x6EC1F0, 2); PText("PLACER", cx + 18, cy + 36, 0xFFFFFF, 0); }
@@ -420,6 +567,9 @@ namespace Pistache
                 if (page > 0) { prevRect = new Rectangle(W / 2 - 40, 154, 14, 11); Box(prevRect.X, prevRect.Y, 14, 11, 0x7BC043, 0x4E9A3C, 2); PText("<", prevRect.X + 4, prevRect.Y + 2, 0xFFFFFF, 0); }
                 if (page < pages - 1) { nextRect = new Rectangle(W / 2 + 26, 154, 14, 11); Box(nextRect.X, nextRect.Y, 14, 11, 0x7BC043, 0x4E9A3C, 2); PText(">", nextRect.X + 4, nextRect.Y + 2, 0xFFFFFF, 0); }
             }
+        }
+        void Blit(PaintEventArgs e)
+        {
             using (var bmp = new Bitmap(W, H, PixelFormat.Format32bppArgb))
             {
                 var bd = bmp.LockBits(new Rectangle(0, 0, W, H), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);

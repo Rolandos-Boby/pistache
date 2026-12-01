@@ -68,8 +68,8 @@ namespace Pistache
         }
 
         // ---------------------------------------------------------- decorations: little tufts, mushrooms, pebbles, poufs
-        class DecoPiece { public string Kind; public int X; public DecoForm Back, Front; public bool Auto; }
-        List<DecoPiece> decos; bool decoEditing; PropForm decoDone; long nextDecoZ;
+        class DecoPiece { public string Kind; public int X; public DecoForm Back, Front; public bool Auto, Carry; }
+        List<DecoPiece> decos; bool decoEditing; long nextDecoZ;
         public bool DecoEditing { get { return decoEditing; } }
         public static readonly string[] DecoKinds = { "grass", "flowers", "mushred", "mushyellow", "pebbles", "pouf_blue", "pouf_pink", "pouf_violet", "pouf_yellow", "pouf_green", "pouf_red" };
         static bool IsPouf(string k) { return k.StartsWith("pouf_"); }
@@ -85,57 +85,54 @@ namespace Pistache
         }
         void SaveDecos()
         {
-            var parts = new List<string>(); foreach (var d in decos) if (!d.Auto) parts.Add(d.Kind + "@" + d.X);
+            var parts = new List<string>(); foreach (var d in decos) if (!d.Auto && !d.Carry) parts.Add(d.Kind + "@" + d.X);
             PetData.Decos = string.Join(";", parts.ToArray()); PetData.Save();
         }
         public int DecoPlaced(string kind) { LoadDecos(); int n = 0; foreach (var d in decos) if (d.Kind == kind && !d.Auto) n++; return n; }
         // put a new piece near her and start the decoration mode
+        // a new piece sticks to the mouse: a click puts it down at the bottom of the screen (right click / Échap: put it back)
+        DecoPiece carried; bool prevLeft, prevRight; long arrangeUntil;
         public void PlaceDeco(string kind)
         {
             LoadDecos();
-            var wa = WorkArea(); int w = DecoWidth(kind) * scale;
-            int x = (int)Clamp(CenterX + (CenterX > wa.Left + wa.Width / 2 ? -60 : 60) * scale - w / 2, wa.Left, wa.Right - w);
-            decos.Add(new DecoPiece { Kind = kind, X = x }); SaveDecos();
-            StartDecoEditing();
+            if (carried != null) { RemoveDeco(carried); carried = null; }
+            var c = Cursor.Position;
+            carried = new DecoPiece { Kind = kind, X = c.X - DecoWidth(kind) * scale / 2, Carry = true }; decos.Add(carried);
+            prevLeft = true; prevRight = true;
+            UpdateDecos(Program.NowMs(), true);
         }
-        int DecoWidth(string kind) { Rectangle r; return Spr.Overlays.TryGetValue("deco_" + kind, out r) || Spr.Overlays.TryGetValue(kind, out r) ? r.Width : 20; }
+        int DecoWidth(string kind) { Rectangle r; return Spr.Overlays.TryGetValue(DecoSprite(kind, false), out r) ? r.Width : 20; }
         string DecoSprite(string kind, bool front) { return IsPouf(kind) ? (front ? "poufF_" : "pouf_") + kind.Substring(5) : "deco_" + kind; }
+        // arrange mode: the pieces light up and can be dragged along the bottom; a click elsewhere (or Échap) ends it
         public void StartDecoEditing()
         {
-            LoadDecos(); decoEditing = true;
-            foreach (var d in decos) if (d.Back != null) d.Back.SetEditing(true);
-            if (decoDone == null)
-            {
-                decoDone = new PropForm(Spr);
-                decoDone.Cursor = Cursors.Hand;
-                decoDone.Dropped += delegate (Point p) { StopDecoEditing(); };
-            }
-            using (var b = DoneButton()) { var wa = WorkArea(); decoDone.SetImage(b, wa.Left + (wa.Width - b.Width) / 2, wa.Bottom - b.Height - 90 * scale / 3); }
-            decoDone.Show();
+            LoadDecos(); decoEditing = true; arrangeUntil = Program.NowMs() + 30000; prevLeft = true; prevRight = true;
             UpdateDecos(Program.NowMs(), true);
         }
         public void StopDecoEditing()
         {
-            decoEditing = false; if (decoDone != null) decoDone.Hide();
-            foreach (var d in decos) if (d.Back != null) d.Back.SetEditing(false);
-            SaveDecos();
+            decoEditing = false; SaveDecos(); UpdateDecos(Program.NowMs(), true);
         }
-        // "Terminer" in the pixel style of the shop
-        Bitmap DoneButton()
-        {
-            var b = new Bitmap(360, 64, PixelFormat.Format32bppArgb);
-            using (var g = Graphics.FromImage(b))
-            {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var path = Theme.Round(new RectangleF(1, 1, 357, 61), 14)) { using (var br = new SolidBrush(Theme.Green)) g.FillPath(br, path); using (var pen = new Pen(Theme.GreenDark, 3)) g.DrawPath(pen, path); }
-                TextRenderer.DrawText(g, "Mode déco : glisse les objets, clic droit pour ranger.  ✓ Terminer", Theme.Font(9.5f, true), new Rectangle(0, 0, 360, 64), System.Drawing.Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
-            }
-            return b;
-        }
+        bool OverDeco(Point c) { foreach (var d in decos) if (d.Back != null && d.Back.Visible && d.Back.Bounds.Contains(c)) return true; return false; }
         void UpdateDecos(long now, bool force)
         {
             LoadDecos();
             bool visible = allowShow && !hiddenFull;
+            var cur = Cursor.Position;
+            bool left = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0, right = (Native.GetAsyncKeyState(0x02) & 0x8000) != 0, esc = (Native.GetAsyncKeyState(0x1B) & 0x8000) != 0;
+            if (carried != null)
+            {
+                carried.X = cur.X - carried.Back.Width / 2;
+                if ((right && !prevRight) || esc) { RemoveDeco(carried); carried = null; }
+                else if (left && !prevLeft) { carried.Carry = false; carried = null; SaveDecos(); force = true; }
+                else if (carried.Back != null) { Native.Move(carried.Back, carried.X, cur.Y - carried.Back.Height / 2); if (carried.Front != null) Native.Move(carried.Front, carried.X, cur.Y - carried.Front.Height / 2); }
+            }
+            else if (decoEditing)
+            {
+                if (esc || now > arrangeUntil || ((left && !prevLeft || right && !prevRight) && !OverDeco(cur))) StopDecoEditing();
+                else if (left || right) arrangeUntil = now + 30000;
+            }
+            prevLeft = left; prevRight = right;
             for (int i = decos.Count - 1; i >= 0; i--)
             {
                 var d = decos[i];
@@ -143,19 +140,22 @@ namespace Pistache
                 {
                     var piece = d;
                     d.Back = new DecoForm(Spr);
-                    d.Back.Dragged += delegate (int x) { piece.X = x; if (piece.Front != null) MoveDeco(piece); };
+                    d.Back.Dragged += delegate (int x) { piece.X = x; if (piece.Front != null) MoveDeco(piece); arrangeUntil = Program.NowMs() + 30000; };
                     d.Back.Dropped += delegate { SaveDecos(); };
                     d.Back.Removed += delegate { RemoveDeco(piece); };
                     if (IsPouf(d.Kind)) d.Front = new DecoForm(Spr);
                     force = true;
                 }
                 if (!visible) { d.Back.Hide(); if (d.Front != null) d.Front.Hide(); continue; }
-                if (force || !d.Back.Visible || d.Back.Scale != scale)
+                bool lit = decoEditing || d.Carry;
+                if (force || !d.Back.Visible || d.Back.Scale != scale || d.Back.Lit != lit)
                 {
                     var scr = Screen.FromPoint(new Point(d.X + 10, Math.Max(0, (int)py))).WorkingArea;
-                    using (var b = Spr.OverlayBitmap(DecoSprite(d.Kind, false), scale, false)) { d.Back.Scale = scale; d.Back.Place(b, d.X, scr.Bottom - b.Height); }
-                    if (d.Front != null) using (var b = Spr.OverlayBitmap(DecoSprite(d.Kind, true), scale, false)) { d.Front.Scale = scale; d.Front.Place(b, d.X, scr.Bottom - b.Height); }
-                    d.Back.SetEditing(decoEditing); if (d.Front != null) d.Front.SetEditing(false);
+                    int y0 = d.Carry ? cur.Y : 0;
+                    using (var b0 = Spr.OverlayBitmap(DecoSprite(d.Kind, false), scale, false)) using (var b = lit ? Glow(b0, scale) : (Bitmap)b0.Clone())
+                    { d.Back.Scale = scale; d.Back.Lit = lit; d.Back.Place(b, d.X, d.Carry ? y0 - b.Height / 2 : scr.Bottom - b.Height + (lit ? scale : 0)); }
+                    if (d.Front != null) using (var b = Spr.OverlayBitmap(DecoSprite(d.Kind, true), scale, false)) { d.Front.Scale = scale; d.Front.Place(b, d.X + (lit ? scale : 0), d.Carry ? y0 - b.Height / 2 : scr.Bottom - b.Height); }
+                    d.Back.SetEditing(lit); d.Back.Carried = d.Carry; if (d.Front != null) d.Front.SetEditing(false);
                     if (!d.Back.Visible) d.Back.Show(); if (d.Front != null && !d.Front.Visible) d.Front.Show();
                 }
             }
@@ -165,10 +165,69 @@ namespace Pistache
                 foreach (var d in decos)
                 {
                     if (d.Back == null || !d.Back.Visible) continue;
-                    if (IsPouf(d.Kind)) { Native.SetWindowPos(d.Back.Handle, Handle, 0, 0, 0, 0, F); if (d.Front != null) Native.SetWindowPos(d.Front.Handle, new IntPtr(-1), 0, 0, 0, 0, F); }
+                    if (IsPouf(d.Kind) && !d.Carry) { Native.SetWindowPos(d.Back.Handle, Handle, 0, 0, 0, 0, F); if (d.Front != null) Native.SetWindowPos(d.Front.Handle, new IntPtr(-1), 0, 0, 0, 0, F); }
                     else Native.SetWindowPos(d.Back.Handle, new IntPtr(-1), 0, 0, 0, 0, F);
                 }
             }
+        }
+        // a soft light outline while the pieces can be moved
+        static Bitmap Glow(Bitmap src, int s)
+        {
+            var b = new Bitmap(src.Width + 2 * s, src.Height + 2 * s, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b))
+            {
+                var cm = new ColorMatrix(new float[][] { new float[] { 0, 0, 0, 0, 0 }, new float[] { 0, 0, 0, 0, 0 }, new float[] { 0, 0, 0, 0, 0 }, new float[] { 0, 0, 0, 0.85f, 0 }, new float[] { 1, 0.95f, 0.6f, 0, 1 } });
+                using (var ia = new ImageAttributes())
+                {
+                    ia.SetColorMatrix(cm);
+                    foreach (var o in new[] { new Point(0, s), new Point(2 * s, s), new Point(s, 0), new Point(s, 2 * s) })
+                        g.DrawImage(src, new Rectangle(o.X, o.Y, src.Width, src.Height), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel, ia);
+                }
+                g.DrawImage(src, s, s);
+            }
+            return b;
+        }
+        // ---------------------------------------------------------- a little frog for the shop's fitting room (nothing is applied to her)
+        Bitmap tryLookSheet; string tryLookKey;
+        public Bitmap TryOn(Pet look, string hat, string glasses, string scarf, string bow, string outfit, string mask)
+        {
+            string lk = Spr.Stage + "|" + look.Skin + "," + look.Pattern + "," + look.PatternColor + "," + look.Eyes + "," + look.Belly;
+            if (lk != tryLookKey)
+            {
+                if (tryLookSheet != null) tryLookSheet.Dispose();
+                tryLookSheet = Looks.Build(Spr.StageBase(Spr.Stage), look, Spr.FW, Spr.FH, Spr.Cols, Spr.ShiftByIndex, 1, Spr.Stage)[0];
+                tryLookKey = lk;
+            }
+            const string fr = "idle_0_0_0"; const int TOP = 7;
+            var b = new Bitmap(40, 47, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                var dst = new Rectangle(0, TOP, 40, 40);
+                g.DrawImage(tryLookSheet, dst, Spr.FrameRect(fr), GraphicsUnit.Pixel);
+                if (!string.IsNullOrEmpty(outfit) || !string.IsNullOrEmpty(mask)) g.DrawImage(OutfitLayer(fr, outfit ?? "", mask ?? ""), dst, new Rectangle(0, 0, 40, 40), GraphicsUnit.Pixel);
+                int st = Math.Min(Spr.Stage, Spr.StageEyeX.Length - 1);
+                double ex = Spr.StageEyeX[st], ey = Spr.StageEyeY[st] + TOP, r = Spr.StageEyeR[st];
+                if (!string.IsNullOrEmpty(glasses))
+                {
+                    var frameC = glasses == "red" ? System.Drawing.Color.FromArgb(216, 52, 63) : System.Drawing.Color.FromArgb(14, 13, 21);
+                    var lensC = glasses == "sun" ? System.Drawing.Color.FromArgb(42, 42, 51) : System.Drawing.Color.White;
+                    foreach (double cx in new[] { 20 - ex, 20 + ex })
+                        for (int y = (int)(ey - r - 3); y <= (int)(ey + r + 3); y++) for (int x = (int)(cx - r - 3); x <= (int)(cx + r + 3); x++)
+                        {
+                            if (x < 0 || y < 0 || x >= 40 || y >= 47) continue;
+                            double d = Math.Sqrt((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - ey) * (y + 0.5 - ey));
+                            if (d >= r + 0.7 && d < r + 1.9) b.SetPixel(x, y, frameC); else if (d < r + 0.7 && (glasses == "sun" ? y <= ey + 2 : ((x + y) % 5 == 0 && y < ey - 1))) b.SetPixel(x, y, lensC);
+                        }
+                    for (int x = (int)(20 - ex + r + 1.5); x <= (int)(20 + ex - r - 2); x++) b.SetPixel(x, (int)(ey - 2), frameC);
+                }
+                Rectangle rr;
+                if (!string.IsNullOrEmpty(scarf) && Spr.Stage >= 2 && Spr.Overlays.TryGetValue("scarf_" + scarf, out rr)) g.DrawImage(Spr.Over, new Rectangle(3, TOP + Spr.Mouth.Y - 1, rr.Width, rr.Height), rr, GraphicsUnit.Pixel);
+                if (!string.IsNullOrEmpty(bow) && Spr.Overlays.TryGetValue("bow_" + bow, out rr)) g.DrawImage(Spr.Over, new Rectangle((int)(20 - ex - 6), TOP + (int)(Spr.StageEyeY[st] - r - 4), rr.Width, rr.Height), rr, GraphicsUnit.Pixel);
+                string hk = Sprites.ResolveHat(hat);
+                if (hk != null && Spr.Hats.TryGetValue(hk, out rr)) g.DrawImage(Spr.HatSheet, new Rectangle(Spr.HatAt.X, TOP + Spr.HatAt.Y - rr.Height, rr.Width, rr.Height), rr, GraphicsUnit.Pixel);
+            }
+            return b;
         }
         void MoveDeco(DecoPiece d)
         {
@@ -176,7 +235,7 @@ namespace Pistache
             Native.Move(d.Back, d.X, scr.Bottom - d.Back.Height); if (d.Front != null) Native.Move(d.Front, d.X, scr.Bottom - d.Front.Height);
         }
         void RemoveDeco(DecoPiece d) { if (d.Back != null) d.Back.Close(); if (d.Front != null) d.Front.Close(); decos.Remove(d); SaveDecos(); }
-        void HideDecos() { if (decos == null) return; foreach (var d in decos) { if (d.Back != null) d.Back.Hide(); if (d.Front != null) d.Front.Hide(); } if (decoDone != null) decoDone.Hide(); }
+        void HideDecos() { if (decos == null) return; foreach (var d in decos) { if (d.Back != null) d.Back.Hide(); if (d.Front != null) d.Front.Hide(); } }
 
         // ---------------------------------------------------------- the pouf: she sinks into it and falls asleep
         DecoPiece PoufAt(double x)
@@ -186,18 +245,19 @@ namespace Pistache
             return null;
         }
         bool OnPouf { get { return platform == IntPtr.Zero && grounded && !dragging && PoufAt(CenterX) != null; } }
-        int PoufSink() { return platform == IntPtr.Zero && !dragging && PoufAt(CenterX) != null ? 9 * scale : 0; }
+        int PoufSink() { return platform == IntPtr.Zero && !dragging && PoufAt(CenterX) != null ? 2 * scale : 0; }   // the rim of the pouf hides her lower body
 
         // bed time (Tamagotchi): she leaves the screen, comes back with her pouf and her night cap, then sleeps in it
         int nightPhase; long nightT, nextNightHop; DecoPiece nightPouf; int nightDoneDay = -1; double nightPoufX;
         bool IsNight { get { if (!S.Tamagotchi) return false; var t = DateTime.Now; int h = t.Hour < 7 ? t.Hour + 24 : t.Hour; return h >= S.BedHour; } }
-        bool NightCap { get { return IsNight && (nightPhase >= 2 || OnPouf) || (devUntil > Program.NowMs() && devMode == "nightcap"); } }
-        string OwnedPouf() { foreach (var k in DecoKinds) if (IsPouf(k) && PetData.Count("own:deco_" + k) > 0) return k; return null; }
-        public void DevBedtime() { nightDoneDay = -1; nightPhase = 0; nightForce = true; lastActivity = Program.NowMs() - 10000; }
+        bool NightCap { get { return (IsNight || nightForce) && (nightPhase >= 2 || OnPouf) || (devUntil > Program.NowMs() && devMode == "nightcap"); } }
+        string OwnedPouf() { foreach (var k in DecoKinds) if (IsPouf(k) && PetData.Count("own:deco_" + k) > 0) return k; return nightForce ? "pouf_blue" : null; }
+        public void DevBedtime() { nightDoneDay = -1; nightPhase = 0; nightForce = true; forceSleep = false; if (nightPouf != null) { RemoveDeco(nightPouf); nightPouf = null; } lastActivity = Program.NowMs() - 10000; }
         bool nightForce;
         void UpdateNight(long now)
         {
             LoadDecos();
+            if (nightForce && nightPhase == 5 && now - nightT > 120000) nightForce = false;
             bool night = IsNight || nightForce;
             if (!night)
             {   // morning: the pouf she brought goes away
@@ -208,10 +268,10 @@ namespace Pistache
             bool busyPlaying = ballOn || showerOn || jetOn || bubblesOn || frisOn || dragging || hangPhase > 0 || tonguePhase > 0;
             if (nightPhase == 0)
             {
-                if (busyPlaying || OnPouf || !grounded || now - lastActivity < 4000 || claude.Busy) return;
+                if (busyPlaying || OnPouf || !grounded || (!nightForce && (now - lastActivity < 4000 || claude.Busy))) return;
                 DecoPiece target = null; foreach (var d in decos) if (IsPouf(d.Kind) && d.Back != null && d.Back.Visible) { target = d; break; }
-                if (target != null) { nightPouf = nightPouf ?? (target.Auto ? target : null); nightPoufX = target.X; nightPhase = 3; return; }   // hops to her pouf
-                string own = OwnedPouf(); if (own == null || nightDoneDay == DateTime.Now.DayOfYear) { nightForce = false; return; }
+                if (target != null && !nightForce) { nightPouf = nightPouf ?? (target.Auto ? target : null); nightPoufX = target.X; nightPhase = 3; return; }   // hops to her pouf
+                string own = OwnedPouf(); if (own == null || (nightDoneDay == DateTime.Now.DayOfYear && !nightForce)) { nightForce = false; return; }
                 nightPhase = 1; nightT = now;                                   // goes to fetch it, out of the screen
                 return;
             }
@@ -241,11 +301,11 @@ namespace Pistache
             if (nightPhase == 3)
             {   // hop into the pouf
                 double target = nightPoufX + 23 * scale;
-                if (Math.Abs(CenterX - target) < 5 * scale) { nightPhase = 5; vx = 0; nightForce = false; return; }
+                if (Math.Abs(CenterX - target) < 5 * scale) { nightPhase = 5; vx = 0; nightT = now; forceSleep = true; return; }
                 if (grounded && now > nextNightHop) { double dir = Math.Sign(target - CenterX); vx = dir * Clamp(Math.Abs(target - CenterX) * 1.8, 120, 360); Hop(Math.Abs(target - CenterX) < 30 * scale ? 380 : 300); nextNightHop = now + 600; }
                 return;
             }
-            if (nightPhase == 5 && !OnPouf && grounded && now - lastActivity > 6000) nightPhase = 0;   // taken out of it: she goes back later
+            if (nightPhase == 5 && nightT < now - 200 && !OnPouf && grounded && now - lastActivity > 6000) nightPhase = 0;   // taken out of it: she goes back later
         }
 
         // ---------------------------------------------------------- soap bubbles: you blow them with the wand, she pops them
@@ -377,7 +437,7 @@ namespace Pistache
     class DecoForm : Form
     {
         public event Action<int> Dragged; public event Action Dropped, Removed;
-        public int Scale; bool editing, down; Point grab; Cursor open, grabC;
+        public int Scale; public bool Lit, Carried; bool editing, down; Point grab; Cursor open, grabC;
         public DecoForm(Sprites spr) { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; open = spr.OpenHand; grabC = spr.GrabHand; Cursor = open; }
         protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST | Native.WS_EX_TRANSPARENT; return cp; } }
         protected override bool ShowWithoutActivation { get { return true; } }
@@ -391,7 +451,7 @@ namespace Pistache
         }
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            if (!editing) return;
+            if (!editing || Carried) return;
             if (e.Button == MouseButtons.Right) { if (Removed != null) Removed(); return; }
             down = true; grab = e.Location; Cursor = grabC;
         }

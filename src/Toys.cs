@@ -255,6 +255,18 @@ namespace Pistache
             }
             S.Save(); UpdateToys(Program.NowMs(), true);
         }
+        // trampoline colours (bought in the shop): blue (classic), red, green, yellow, pink, violet
+        static readonly Dictionary<string, int[]> TrampPal = new Dictionary<string, int[]> {
+            { "red", new[] { 0xF29A9A, 0xD8343F, 0x5A1E22, 0x7A2A2E } }, { "green", new[] { 0xA9DB7E, 0x5FAE3A, 0x23402A, 0x3E6B3A } }, { "yellow", new[] { 0xF6DE8A, 0xE0B23A, 0x4A3A1A, 0x6E5A2A } },
+            { "pink", new[] { 0xF7B6CF, 0xE07FA6, 0x4A2236, 0x6E3A52 } }, { "violet", new[] { 0xC8B0EC, 0x8E6FD0, 0x2E2442, 0x4A3A6E } } };
+        public static int TrampColor(string k) { int[] p; return TrampPal.TryGetValue(k ?? "", out p) ? p[1] : 0x5E7FA6; }
+        static void RecolorTramp(Bitmap b, string k)
+        {
+            int[] p; if (!TrampPal.TryGetValue(k ?? "", out p)) return;
+            int[] from = { 0x8DB0D6, 0x5E7FA6, 0x2E3442, 0x4A5A70 };
+            for (int y = 0; y < b.Height; y++) for (int x = 0; x < b.Width; x++) { var c = b.GetPixel(x, y); if (c.A == 0) continue; int i = Array.IndexOf(from, c.ToArgb() & 0xFFFFFF); if (i >= 0) b.SetPixel(x, y, System.Drawing.Color.FromArgb(255, (p[i] >> 16) & 255, (p[i] >> 8) & 255, p[i] & 255)); }
+        }
+        public void RedrawToys() { UpdateToys(Program.NowMs(), true); }
         bool TrampolineHit(double x, double prevBottom, double bottom, double vyNow)
         {
             if (!S.Trampoline || trampForm == null || !trampForm.Visible || vyNow <= 0) return false;
@@ -411,7 +423,7 @@ namespace Pistache
                 if (force || !trampForm.Visible || pressed != trampPressed || trampScale != scale)
                 {
                     trampPressed = pressed; trampScale = scale;
-                    using (var b = Spr.OverlayBitmap(pressed ? "tramp_press" : "tramp", scale, false)) trampForm.SetImage(b, S.TrampX, S.TrampY);
+                    using (var b = Spr.OverlayBitmap(pressed ? "tramp_press" : "tramp", scale, false)) { RecolorTramp(b, PetData.TrampColor); trampForm.SetImage(b, S.TrampX, S.TrampY); }
                     if (!trampForm.Visible) trampForm.Show();
                 }
             }
