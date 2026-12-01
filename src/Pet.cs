@@ -13,7 +13,9 @@ namespace Pistache
         // identity / growth
         public string Name = "Pistache";
         public bool Created;                 // creation window done
-        public int Stage = 4;                // 0 tetard, 1 tetard a pattes, 2 grenouillette, 3 ado, 4 adulte
+        public int Stage = 4;                // 0 têtard … 4 adulte, 5 mûre … 8 grande ancienne
+        public bool AgeSet;                  // birth date placed on the lifespan scale
+        public int Personality;              // 0 équilibrée, 1 joueuse, 2 câline, 3 gourmande, 4 dormeuse
         public double Xp;                    // growth points (runtime + care)
         public long BornAt = Program.NowMs();
         public double RunMinutes;
@@ -30,14 +32,26 @@ namespace Pistache
         public int Flies, Files, Showers, Balls, Throws, Tasks, Feeds, Hoops, Bounces;
         public HashSet<string> Badges = new HashSet<string>();
 
-        public static readonly string[] StageNames = { "Têtard", "Têtard à pattes", "Grenouillette", "Ado", "Adulte" };
-        public static readonly double[] StageXp = { 0, 120, 360, 840, 1800 };      // growth points needed (≈ minutes of company)
+        public static readonly string[] StageNames = { "Têtard", "Têtard à pattes", "Grenouillette", "Ado", "Adulte", "Mûre", "Ancienne", "Vieille sage", "Grande ancienne" };
+        // where each age starts, as a share of the chosen lifespan (the last age then lasts forever)
+        public static readonly double[] StageStart = { 0, 0.04, 0.10, 0.18, 0.30, 0.55, 0.70, 0.85, 1.0 };
+        public static readonly string[] PersonalityNames = { "Équilibrée", "Joueuse", "Câline", "Gourmande", "Dormeuse" };
+        public static readonly string[] PersonalityTips = { "Un peu de tout", "Veut souvent jouer", "Adore les câlins", "Toujours faim", "Aime faire la sieste" };
+        public static int StageAt(double ageDays, int lifespanDays)
+        {
+            double f = ageDays / Math.Max(1, lifespanDays); int s = 0;
+            for (int i = 0; i < StageStart.Length; i++) if (f >= StageStart[i]) s = i;
+            return s;
+        }
+        public void PlaceAge(int stage, int lifespanDays) { BornAt = Program.NowMs() - (long)(Math.Max(1, lifespanDays) * 86400000.0 * StageStart[Math.Max(0, Math.Min(8, stage))]) - 60000; AgeSet = true; Stage = StageAt(AgeDays, lifespanDays); }
+        // changing the lifespan keeps how far along she is
+        public void ChangeLifespan(int oldDays, int newDays) { double f = AgeDays / Math.Max(1, oldDays); BornAt = Program.NowMs() - (long)(f * Math.Max(1, newDays) * 86400000.0); Stage = StageAt(AgeDays, newDays); }
         public static readonly string[] FoodKeys = { "mouche", "sauterelle", "libellule", "doree" };
         public static readonly string[] FoodNames = { "Mouche", "Sauterelle", "Libellule", "Libellule dorée" };
         public static readonly int[] FoodPrice = { 0, 5, 8, 25 };
         public const int MedicinePrice = 15;
 
-        static string FilePath { get { return Path.Combine(Program.DataDir, "pet.ini"); } }
+        public static string FilePath { get { return Path.Combine(Program.DataDir, "pet.ini"); } }
         public int Count(string k) { int v; return Items.TryGetValue(k, out v) ? v : 0; }
         public void Add(string k, int n) { Items[k] = Math.Max(0, Count(k) + n); }
         public bool Neglected { get { return Joy < 15 || (Food < 10 && Clean < 25); } }
@@ -48,18 +62,18 @@ namespace Pistache
         static double C(double v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
 
         // called about once per second while Pistache is visible and alive
-        public void Tick(double seconds, bool sleeping, bool claudeBusy)
+        public void Tick(double seconds, bool sleeping, bool claudeBusy, int lifespanDays)
         {
             double m = seconds / 60.0;
             RunMinutes += m;
-            Food = C(Food - 0.9 * m);
-            Joy = C(Joy - (claudeBusy ? 0.15 : 0.35) * m);
-            Energy = C(Energy + (sleeping ? 2.5 : -0.15) * m);
+            Food = C(Food - (Personality == 3 ? 1.3 : 0.9) * m);
+            Joy = C(Joy - (claudeBusy ? 0.15 : 0.35) * (Personality == 1 || Personality == 2 ? 1.3 : 1) * m);
+            Energy = C(Energy + (sleeping ? 2.5 : -0.15 * (Personality == 4 ? 1.6 : 1)) * m);
             Clean = C(Clean - 0.2 * m);
             // growth: company time, faster when she is well looked after
             double care = (Food + Joy + Energy + Clean) / 400.0;
             Xp += m * (0.5 + care) * (Sick ? 0.3 : 1);
-            while (Stage < StageXp.Length - 1 && Xp >= StageXp[Stage + 1]) Stage++;
+            if (AgeSet) Stage = StageAt(AgeDays, lifespanDays);
             // illness: very hungry or very dirty for a long time
             if (Food < 10 || Clean < 10) LowMinutes += m; else LowMinutes = Math.Max(0, LowMinutes - m * 2);
             if (!Sick && LowMinutes > 30) { Sick = true; SickMinutes = 0; }
@@ -73,11 +87,12 @@ namespace Pistache
             Food = C(Food + f[food]); Joy = C(Joy + j[food]);
             if (food == 0) Flies++;
             if (food == 3) Coins += 10;
+            if (Personality == 3) Joy = C(Joy + 5);
             if (Craving == FoodKeys[food] && Program.NowMs() < CravingUntil) { Joy = C(Joy + 20); Coins += 5; Craving = null; }
             CheckBadges();
         }
-        public void Rubbed(double seconds) { Joy = C(Joy + seconds * 4); }
-        public void Played() { Balls++; Joy = C(Joy + 6); Energy = C(Energy - 1.5); if (Balls % 3 == 0) Coins += 1; CheckBadges(); }
+        public void Rubbed(double seconds) { Joy = C(Joy + seconds * (Personality == 2 ? 8 : 4)); if (Craving == "calin") { Joy = C(Joy + 15); Coins += 3; Craving = null; } }
+        public void Played() { if (Craving == "jeu") { Joy = C(Joy + 15); Coins += 3; Craving = null; } if (Personality == 1) { Joy = C(Joy + 5); if (Balls % 2 == 0) Coins += 1; } Balls++; Joy = C(Joy + 6); Energy = C(Energy - 1.5); if (Balls % 3 == 0) Coins += 1; CheckBadges(); }
         public void Scored(bool ball) { Hoops++; Joy = C(Joy + (ball ? 6 : 10)); Coins += ball ? 1 : 2; CheckBadges(); }
         public void Bounced() { Bounces++; Joy = C(Joy + 3); Energy = C(Energy - 1); }
         public void Washed(double amount) { Clean = C(Clean + amount); }
@@ -93,7 +108,7 @@ namespace Pistache
         {
             if (NextCraving == 0) NextCraving = now + (20 + rnd.Next(30)) * 60000L;
             if (Craving != null && now > CravingUntil) Craving = null;
-            if (Craving == null && now > NextCraving) { Craving = rnd.Next(3) == 0 ? "libellule" : "sauterelle"; CravingUntil = now + 10 * 60000L; NextCraving = now + (30 + rnd.Next(40)) * 60000L; }
+            if (Craving == null && now > NextCraving) { Craving = rnd.Next(3) == 0 ? "libellule" : "sauterelle"; if (Personality == 1 && rnd.Next(2) == 0) Craving = "jeu"; if (Personality == 2 && rnd.Next(2) == 0) Craving = "calin"; CravingUntil = now + 10 * 60000L; NextCraving = now + (30 + rnd.Next(40)) * 60000L; }
         }
 
         public static readonly string[][] BadgeList = {
@@ -118,7 +133,7 @@ namespace Pistache
             {
                 var ci = CultureInfo.InvariantCulture; var sb = new StringBuilder();
                 Action<string, object> w = delegate (string k, object v) { sb.Append(k).Append('=').Append(Convert.ToString(v, ci)).Append("\r\n"); };
-                w("name", Name.Replace("\r", "").Replace("\n", "")); w("created", Created ? 1 : 0); w("stage", Stage); w("xp", Xp); w("bornAt", BornAt); w("runMinutes", RunMinutes);
+                w("name", Name.Replace("\r", "").Replace("\n", "")); w("created", Created ? 1 : 0); w("ageSet", AgeSet ? 1 : 0); w("personality", Personality); w("stage", Stage); w("xp", Xp); w("bornAt", BornAt); w("runMinutes", RunMinutes);
                 w("food", Food); w("joy", Joy); w("energy", Energy); w("clean", Clean); w("sick", Sick ? 1 : 0); w("sickMinutes", SickMinutes); w("lowMinutes", LowMinutes);
                 w("savedAt", Program.NowMs()); w("coins", Coins); w("skin", Skin); w("pattern", Pattern); w("patternColor", PatternColor); w("eyes", Eyes); w("belly", Belly);
                 w("flies", Flies); w("files", Files); w("showers", Showers); w("balls", Balls); w("throws", Throws); w("tasks", Tasks); w("feeds", Feeds); w("hoops", Hoops); w("bounces", Bounces);
@@ -146,7 +161,7 @@ namespace Pistache
                         if (k.StartsWith("item.")) { p.Items[k.Substring(5)] = I(); continue; }
                         switch (k)
                         {
-                            case "name": p.Name = v; break; case "created": p.Created = v == "1"; break; case "stage": p.Stage = I(); break;
+                            case "name": p.Name = v; break; case "created": p.Created = v == "1"; break; case "ageSet": p.AgeSet = v == "1"; break; case "personality": p.Personality = I(); break; case "stage": p.Stage = I(); break;
                             case "xp": p.Xp = D(); break; case "bornAt": p.BornAt = long.Parse(v, ci); break; case "runMinutes": p.RunMinutes = D(); break;
                             case "food": p.Food = D(); break; case "joy": p.Joy = D(); break; case "energy": p.Energy = D(); break; case "clean": p.Clean = D(); break;
                             case "sick": p.Sick = v == "1"; break; case "sickMinutes": p.SickMinutes = D(); break; case "lowMinutes": p.LowMinutes = D(); break;

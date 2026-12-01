@@ -1,5 +1,6 @@
 // Tray icon, cute pop-up menu, hat picker and settings window.
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -343,9 +344,9 @@ namespace Pistache
         CuteButton hookBtn, updateBtn, installBtn;
         string updateUrl;
         int y; Panel page, side; int tab;
-        const int W = 700, H = 500, HEAD = 70, SIDE = 178, CARD_W = 470;
+        const int W = 700, H = 540, HEAD = 70, SIDE = 178, CARD_W = 470;
         static readonly string[][] Tabs = {
-            new[] { "Général", "m_gear" }, new[] { "Comportement", "btn_play" }, new[] { "Apparence", "m_dress" },
+            new[] { "Général", "m_gear" }, new[] { "Comportement", "btn_play" }, new[] { "Bien-être", "ic_water" }, new[] { "Apparence", "m_dress" },
             new[] { "Tamagotchi", "heart" }, new[] { "Claude", "btn_claude" }, new[] { "Mises à jour", "ic_web" }, new[] { "Atelier", "btn_dev" } };
 
         public SettingsForm(FrogForm f, Tray t)
@@ -409,11 +410,12 @@ namespace Pistache
             {
                 case 0: PageGeneral(); break;
                 case 1: PageBehaviour(); break;
-                case 2: PageLook(); break;
-                case 3: PageTama(); break;
-                case 4: PageClaude(); break;
-                case 5: PageUpdates(); break;
-                case 6: PageTools(); break;
+                case 2: PageWellbeing(); break;
+                case 3: PageLook(); break;
+                case 4: PageTama(); break;
+                case 5: PageClaude(); break;
+                case 6: PageUpdates(); break;
+                case 7: PageTools(); break;
             }
             page.Controls.Add(new Panel { Location = new Point(0, y), Size = new Size(1, 4) });     // bottom margin when scrolling
             page.ResumeLayout();
@@ -456,7 +458,7 @@ namespace Pistache
         {
             var p = frog.PetData;
             var c1 = Card("Mode Tamagotchi", 1);
-            AddToggle(c1, 0, "S'occuper d'elle", "Faim, propreté, jeux, petites pièces… elle ne meurt jamais", frog.S.Tamagotchi, delegate (bool v) { frog.S.Tamagotchi = v; frog.S.Save(); frog.Redraw(); ShowTab(3); });
+            AddToggle(c1, 0, "S'occuper d'elle", "Faim, propreté, jeux, petites pièces… elle ne meurt jamais", frog.S.Tamagotchi, delegate (bool v) { frog.S.Tamagotchi = v; frog.S.Save(); frog.Redraw(); ShowTab(4); });
             if (!frog.S.Tamagotchi) return;
             var c2 = Card(p.Name + " · " + p.StageName, 2);
             AddRowText(c2, 0, "Carnet de santé", "Jauges, souvenirs et badges", 220);
@@ -466,8 +468,77 @@ namespace Pistache
             var shop = new CuteButton("Ouvrir", true) { Location = new Point(c2.Width - 136, 36 + 54 + 9), Width = 120, Height = 30 };
             shop.Click += delegate { if (tray != null) tray.ShowShop(); };
             c2.Controls.Add(carnet); c2.Controls.Add(shop); carnet.BringToFront(); shop.BringToFront();
+            var c4 = Card("Sa vie", 2);
+            int[] spans = { 1, 7, 21, 30, 365 };
+            AddStepper(c4, 0, "Durée de vie", "Temps pour aller du têtard au grand âge", spans, delegate { return frog.S.Lifespan; },
+                delegate (int v) { frog.PetData.ChangeLifespan(frog.S.Lifespan, v); frog.S.Lifespan = v; frog.S.Save(); frog.PetData.Save(); },
+                delegate (int v) { return v == 1 ? "1 jour" : v == 7 ? "1 semaine" : v == 21 ? "3 semaines" : v == 30 ? "1 mois" : v == 365 ? "1 an" : v + " jours"; });
+            AddRowText(c4, 1, "Personnalité : " + Pet.PersonalityNames[Math.Max(0, Math.Min(4, p.Personality))], Pet.PersonalityTips[Math.Max(0, Math.Min(4, p.Personality))], 240);
+            var pers = new CuteButton("Changer…", false) { Location = new Point(c4.Width - 136, 36 + 54 + 9), Width = 120, Height = 30 };
+            pers.Click += delegate { if (tray != null) tray.ShowCustomize(); };
+            c4.Controls.Add(pers); pers.BringToFront();
+            var c5 = Card("Sauvegarde", 1);
+            AddRowText(c5, 0, "Emporter sa grenouille", "Pour la retrouver sur un autre ordinateur", 200);
+            var exp = new CuteButton("Exporter", true) { Location = new Point(c5.Width - 236, 36 + 9), Width = 104, Height = 30 };
+            var imp = new CuteButton("Importer", false) { Location = new Point(c5.Width - 124, 36 + 9), Width = 104, Height = 30 };
+            exp.Click += delegate { ExportPet(); }; imp.Click += delegate { ImportPet(); };
+            c5.Controls.Add(exp); c5.Controls.Add(imp); exp.BringToFront(); imp.BringToFront();
             var c3 = Card("Comment gagner des pièces", 1);
             c3.Controls.Add(new Label { Text = "Quand Claude termine une tâche, quand elle attrape une balle, avec la libellule dorée et en lui offrant ses envies.", AutoSize = false, Location = new Point(16, 40), Size = new Size(c3.Width - 32, 44), ForeColor = Theme.Muted, BackColor = Color.Transparent });
+        }
+        void PageWellbeing()
+        {
+            var c1 = Card("Boire de l'eau", 2);
+            AddToggle(c1, 0, "Me rappeler de boire", "Elle montre un verre d'eau jusqu'à ce que tu cliques sur elle", frog.S.WaterOn, delegate (bool v) { frog.S.WaterOn = v; frog.S.Save(); });
+            int[] every = { 30, 45, 60, 90, 120 };
+            AddStepper(c1, 1, "Tous les", "Temps passé devant l'ordinateur", every, delegate { return frog.S.WaterEvery; }, delegate (int v) { frog.S.WaterEvery = v; frog.S.Save(); },
+                delegate (int v) { return v < 60 ? v + " min" : (v / 60) + " h" + (v % 60 > 0 ? " " + (v % 60) : ""); });
+            var c2 = Card("Aller dormir", 2);
+            AddToggle(c2, 0, "Me dire d'aller me coucher", "Toc toc avec un lit, un peu fâchée, puis chaque heure en plus", frog.S.BedOn, delegate (bool v) { frog.S.BedOn = v; frog.S.Save(); });
+            int[] hours = { 20, 21, 22, 23, 24, 25, 26 };
+            AddStepper(c2, 1, "À partir de", "L'heure où elle commence à te le dire", hours, delegate { return frog.S.BedHour; }, delegate (int v) { frog.S.BedHour = v; frog.S.Save(); },
+                delegate (int v) { return (v % 24) + " h"; });
+        }
+        // a value chosen with − / + among a few steps
+        void AddStepper(Panel card, int row, string title, string sub, int[] steps, Func<int> get, Action<int> set, Func<int, string> fmt)
+        {
+            AddRowText(card, row, title, sub, 230);
+            var val = new Label { AutoSize = false, Location = new Point(card.Width - 64 - 96, 36 + row * 54 + 14), Size = new Size(90, 20), TextAlign = ContentAlignment.MiddleRight, Font = Theme.Font(10f, true), ForeColor = Theme.GreenDark, BackColor = Color.Transparent };
+            var minus = new CuteButton("−", false) { Location = new Point(card.Width - 64, 36 + row * 54 + 10), Width = 22, Height = 26 };
+            var plus = new CuteButton("+", false) { Location = new Point(card.Width - 38, 36 + row * 54 + 10), Width = 22, Height = 26 };
+            Action show = delegate { val.Text = fmt(get()); };
+            Func<int> idx = delegate { int i = Array.IndexOf(steps, get()); if (i >= 0) return i; i = 0; while (i < steps.Length - 1 && steps[i] < get()) i++; return i; };
+            minus.Click += delegate { set(steps[Math.Max(0, idx() - 1)]); show(); };
+            plus.Click += delegate { set(steps[Math.Min(steps.Length - 1, idx() + 1)]); show(); };
+            show();
+            card.Controls.Add(val); card.Controls.Add(minus); card.Controls.Add(plus);
+            val.BringToFront(); minus.BringToFront(); plus.BringToFront();
+        }
+        void ExportPet()
+        {
+            try
+            {
+                frog.PetData.Save();
+                using (var d = new SaveFileDialog { Filter = "Grenouille Pistache (*.pistache)|*.pistache", FileName = frog.PetData.Name + ".pistache", Title = "Exporter ma grenouille" })
+                    if (d.ShowDialog(this) == DialogResult.OK) { File.Copy(Pet.FilePath, d.FileName, true); MessageBox.Show(this, frog.PetData.Name + " est bien sauvegardée.", "Pistache"); }
+            }
+            catch (Exception e) { MessageBox.Show(this, "Impossible d'exporter : " + e.Message, "Pistache"); }
+        }
+        void ImportPet()
+        {
+            try
+            {
+                using (var d = new OpenFileDialog { Filter = "Grenouille Pistache (*.pistache)|*.pistache|Tous les fichiers|*.*", Title = "Importer une grenouille" })
+                {
+                    if (d.ShowDialog(this) != DialogResult.OK) return;
+                    string txt = File.ReadAllText(d.FileName);
+                    if (!txt.Contains("name=") || !txt.Contains("food=")) { MessageBox.Show(this, "Ce fichier n'est pas une grenouille Pistache.", "Pistache"); return; }
+                    if (MessageBox.Show(this, "Remplacer " + frog.PetData.Name + " par la grenouille de ce fichier ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                    File.Copy(d.FileName, Pet.FilePath, true);
+                    frog.ReloadPet(); ShowTab(4);
+                }
+            }
+            catch (Exception e) { MessageBox.Show(this, "Impossible d'importer : " + e.Message, "Pistache"); }
         }
         void PageClaude()
         {

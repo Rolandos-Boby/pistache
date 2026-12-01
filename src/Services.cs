@@ -26,6 +26,7 @@ namespace Pistache
         public long LastUpdateCheck;
         public bool Trampoline, Hoop, HoopRight = true;
         public int TrampX, TrampY, HoopX, HoopY, TrampSize, HoopSize;
+        public bool WaterOn = true, BedOn = true; public int WaterEvery = 45, BedHour = 23, Lifespan = 7;   // minutes, hour (24 = midnight…), days
 
         static string FilePath { get { return Path.Combine(Program.DataDir, "settings.ini"); } }
 
@@ -67,6 +68,11 @@ namespace Pistache
                         case "hoopX": s.HoopX = int.Parse(v); break;
                         case "hoopY": s.HoopY = int.Parse(v); break;
                         case "trampSize": s.TrampSize = int.Parse(v); break;
+                        case "waterOn": s.WaterOn = v == "1"; break;
+                        case "bedOn": s.BedOn = v == "1"; break;
+                        case "waterEvery": s.WaterEvery = Math.Max(15, Math.Min(180, int.Parse(v))); break;
+                        case "bedHour": s.BedHour = Math.Max(18, Math.Min(26, int.Parse(v))); break;
+                        case "lifespan": s.Lifespan = Math.Max(1, Math.Min(365, int.Parse(v))); break;
                         case "hoopSize": s.HoopSize = int.Parse(v); break;
                     }
                 }
@@ -99,6 +105,7 @@ namespace Pistache
                 sb.Append("lastUpdateCheck=").Append(LastUpdateCheck).Append("\r\n");
                 sb.Append("trampoline=").Append(Trampoline ? 1 : 0).Append("\r\n").Append("trampX=").Append(TrampX).Append("\r\n").Append("trampY=").Append(TrampY).Append("\r\n");
                 sb.Append("hoop=").Append(Hoop ? 1 : 0).Append("\r\n").Append("hoopRight=").Append(HoopRight ? 1 : 0).Append("\r\n").Append("hoopX=").Append(HoopX).Append("\r\n").Append("hoopY=").Append(HoopY).Append("\r\n");
+                sb.Append("waterOn=").Append(WaterOn ? 1 : 0).Append("\r\n").Append("bedOn=").Append(BedOn ? 1 : 0).Append("\r\n").Append("waterEvery=").Append(WaterEvery).Append("\r\n").Append("bedHour=").Append(BedHour).Append("\r\n").Append("lifespan=").Append(Lifespan).Append("\r\n");
                 sb.Append("trampSize=").Append(TrampSize).Append("\r\n").Append("hoopSize=").Append(HoopSize).Append("\r\n");
                 File.WriteAllText(FilePath, sb.ToString());
             }

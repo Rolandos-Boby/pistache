@@ -281,15 +281,15 @@ namespace Pistache
     // ------------------------------------------------------------------ look (also the creation window on first launch)
     class CustomizeForm : Form
     {
-        FrogForm frog; Pet draft; PictureBox preview; TextBox name; bool first;
+        FrogForm frog; Pet draft; PictureBox preview; TextBox name; bool first; int startAge = 2;
         public CustomizeForm(FrogForm f, bool firstTime)
         {
             frog = f; first = firstTime;
             var p = f.PetData;
-            draft = new Pet { Name = p.Name, Skin = p.Skin, Pattern = p.Pattern, PatternColor = p.PatternColor, Eyes = p.Eyes, Belly = p.Belly };
+            draft = new Pet { Name = p.Name, Skin = p.Skin, Pattern = p.Pattern, PatternColor = p.PatternColor, Eyes = p.Eyes, Belly = p.Belly, Personality = p.Personality };
             Text = first ? "Bienvenue ! Crée ta grenouille" : "Apparence de " + p.Name; Icon = f.AppIcon;
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Theme.Cream; Font = Theme.Font(9.5f, false); AutoScaleMode = AutoScaleMode.None; ClientSize = new Size(720, 480);
+            BackColor = Theme.Cream; Font = Theme.Font(9.5f, false); AutoScaleMode = AutoScaleMode.None; ClientSize = new Size(720, first ? 640 : 570);
             preview = new PictureBox { Location = new Point(20, 20), Size = new Size(220, 220), BackColor = Theme.Card, BorderStyle = BorderStyle.FixedSingle };
             Controls.Add(preview);
             Controls.Add(new Label { Text = first ? "Bienvenue !\nDonne-lui un nom et choisis son apparence. Tu pourras tout changer plus tard." : "Change son apparence quand tu veux.", Location = new Point(20, 250), Size = new Size(220, 90), ForeColor = Theme.Muted });
@@ -302,10 +302,12 @@ namespace Pistache
             y = Swatches("Couleur du motif", x, y, Looks.PatternColors.Length, delegate (int i) { int c = i == 0 ? Looks.Skin(draft.Skin)[1] : Looks.PatternColors[i]; return Color.FromArgb((c >> 16) & 255, (c >> 8) & 255, c & 255); }, delegate { return draft.PatternColor; }, delegate (int i) { draft.PatternColor = i; }, Looks.PatternColorNames);
             y = Swatches("Couleur des yeux", x, y, Looks.EyeColors.Length, delegate (int i) { int c = Looks.EyeColors[i][0]; return Color.FromArgb((c >> 16) & 255, (c >> 8) & 255, c & 255); }, delegate { return draft.Eyes; }, delegate (int i) { draft.Eyes = i; }, Looks.EyeNames);
             y = Swatches("Couleur du ventre", x, y, Looks.BellyColors.Length, delegate (int i) { int c = Looks.BellyColors[i][0]; return Color.FromArgb((c >> 16) & 255, (c >> 8) & 255, c & 255); }, delegate { return draft.Belly; }, delegate (int i) { draft.Belly = i; }, Looks.BellyNames);
-            var ok = new CuteButton(first ? "C'est parti !" : "Enregistrer", true) { Location = new Point(720 - 150, 480 - 50), Width = 130 };
+            y = Choices("Personnalité", x, y, Pet.PersonalityNames, delegate { return draft.Personality; }, delegate (int i) { draft.Personality = i; });
+            if (first) y = Choices("Âge de départ", x, y, new[] { "Têtard", "Grenouillette", "Adulte" }, delegate { return startAge; }, delegate (int i) { startAge = i; });
+            var ok = new CuteButton(first ? "C'est parti !" : "Enregistrer", true) { Location = new Point(720 - 150, ClientSize.Height - 50), Width = 130 };
             ok.Click += delegate { Save(); };
             Controls.Add(ok);
-            if (!first) { var cancel = new CuteButton("Annuler", false) { Location = new Point(720 - 270, 480 - 50), Width = 110 }; cancel.Click += delegate { Close(); }; Controls.Add(cancel); }
+            if (!first) { var cancel = new CuteButton("Annuler", false) { Location = new Point(720 - 270, ClientSize.Height - 50), Width = 110 }; cancel.Click += delegate { Close(); }; Controls.Add(cancel); }
             UpdatePreview();
         }
         delegate Color ColorOf(int i); delegate int Getter(); delegate void Setter(int i);
@@ -336,9 +338,10 @@ namespace Pistache
             for (int i = 0; i < names.Length; i++)
             {
                 int k = i;
-                var b = new CuteButton(names[i], get() == i) { Location = new Point(cx, y + 24), Width = TextRenderer.MeasureText(names[i], Theme.Font(9.5f, true)).Width + 26, Height = 30 };
+                var b = new CuteButton(names[i], get() == i) { Location = new Point(cx, y + 24), Width = TextRenderer.MeasureText(names[i], Theme.Font(9.5f, true)).Width + 18, Height = 30 };
+                if (cx + b.Width > ClientSize.Width - 10 && cx > x) { cx = x; y += 36; b.Location = new Point(cx, y + 24); }
                 b.Click += delegate { set(k); foreach (Control c in Controls) { var cb = c as CuteButton; if (cb != null && Array.IndexOf(names, cb.Text) >= 0) { cb.Primary = cb.Text == names[k]; cb.Invalidate(); } } UpdatePreview(); };
-                Controls.Add(b); cx += b.Width + 6;
+                Controls.Add(b); cx += b.Width + 5;
             }
             return y + 66;
         }
@@ -357,7 +360,8 @@ namespace Pistache
         {
             var p = frog.PetData;
             p.Name = string.IsNullOrWhiteSpace(name.Text) ? "Pistache" : name.Text.Trim();
-            p.Skin = draft.Skin; p.Pattern = draft.Pattern; p.PatternColor = draft.PatternColor; p.Eyes = draft.Eyes; p.Belly = draft.Belly;
+            p.Skin = draft.Skin; p.Pattern = draft.Pattern; p.PatternColor = draft.PatternColor; p.Eyes = draft.Eyes; p.Belly = draft.Belly; p.Personality = draft.Personality;
+            if (first) p.PlaceAge(new[] { 0, 2, 4 }[startAge], frog.S.Lifespan);
             p.Created = true; p.Save();
             frog.Spr.ApplyLook(p);
             foreach (var f in FrogForm.All) f.Redraw();

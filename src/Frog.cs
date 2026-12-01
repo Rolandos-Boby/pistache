@@ -84,6 +84,8 @@ namespace Pistache
         bool showerOn; long showerUntil, showerStart, lastWashHit, nextSplash; double washed;
         ShowerForm showerForm;
         long cleanUntil, nextSpark, heartsUntil, nextHeart2; bool preyByUser;
+        // well-being: drink some water, go to bed
+        bool waterAsk; long nextWater, bedUntil, bedNextAt; int bedLevel;
         // dev tool overrides
         string devMode, devFrame; long devUntil, devFrameUntil;
         List<KeyValuePair<long, string>> devQueue = new List<KeyValuePair<long, string>>();
@@ -106,7 +108,7 @@ namespace Pistache
             if (SharedSettings == null) SharedSettings = Settings.Load();
             Spr = SharedSprites; S = SharedSettings;
             Cursor = Spr.OpenHand;                     // open hand on her: you can take her or pet her
-            if (SharedPet == null) { SharedPet = Pet.Load(); SharedSprites.ApplyLook(SharedPet); }
+            if (SharedPet == null) { SharedPet = Pet.Load(); SharedSprites.ApplyLook(SharedPet); if (!SharedPet.AgeSet && SharedPet.Created) { SharedPet.PlaceAge(4, SharedSettings.Lifespan); SharedPet.Save(); } }
             try { AppIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             scale = S.Scale;
             allowShow = IsCompanion || S.Enabled;
@@ -239,6 +241,9 @@ namespace Pistache
                 case "hoop": ToggleHoop(); break;
                 case "bounce": if (S.Trampoline) { platform = IntPtr.Zero; px = TrampCenterX - (FX + 20) * scale; py = S.TrampY - 260; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
                 case "clean": cleanUntil = now + 2400; break;
+                case "water": waterAsk = true; break;
+                case "bed": bedLevel = 0; bedUntil = now + 6500; break;
+                case "bed2": bedLevel = 1; bedUntil = now + 6500; break;
                 case "dunk": if (S.Hoop) { platform = IntPtr.Zero; px = HX(36) - (FX + 20) * scale; py = HY(31.5) - (FY + 22) * scale - 60 * scale; trampFun = false; angle = 0; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
                 case "bonk": if (S.Hoop) { platform = IntPtr.Zero; px = HX(61.5) - (FX + 20) * scale + 4 * scale; py = HY(31.5) - (FY + 22) * scale - 60 * scale; trampFun = false; angle = 0; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
                 case "dirty": PetData.Clean = 20; lastKey = ""; break;
@@ -342,6 +347,12 @@ namespace Pistache
         {
             try
             {
+                long w = claude.Attention && claude.AttentionWin != 0 ? claude.AttentionWin : claude.LastWin;
+                if (w != 0)
+                {
+                    var h = new IntPtr(w);
+                    if (Native.IsWindow(h)) { if (Native.IsIconic(h)) Native.ShowWindow(h, 9); Native.SetForegroundWindow(h); return; }
+                }
                 foreach (var p in Process.GetProcessesByName("claude"))
                 {
                     if (p.MainWindowHandle != IntPtr.Zero)
@@ -451,6 +462,7 @@ namespace Pistache
             if (!dragging)
             {
                 Wake();
+                if (now - downAt < 600 && (waterAsk || bedUntil > now)) { if (waterAsk) { waterAsk = false; nextWater = now + S.WaterEvery * 60000L; heartsUntil = now + 2000; } bedUntil = 0; happyUntil = now + 1500; Hop(200); return; }
                 if (now - downAt < 600) { OpenClaude(); joyUntil = 0; danceUntil = 0; happyUntil = now + 1200; Hop(170); }
                 return;
             }
@@ -530,12 +542,13 @@ namespace Pistache
             if (S.Tamagotchi)
             {   // needs evolve only while she is here
                 petAcc += dt;
-                if (petAcc >= 1) { PetData.Tick(petAcc, mode == "sleep", claude.Busy); PetData.UpdateCraving(now, rnd); petAcc = 0; }
+                if (petAcc >= 1) { PetData.Tick(petAcc, mode == "sleep", claude.Busy, S.Lifespan); PetData.UpdateCraving(now, rnd); petAcc = 0; }
                 if (now > nextPetSave) { PetData.Save(); nextPetSave = now + 30000; }
             }
             UpdateShower(now, dt, cur);
             UpdateBall(now, dt);
             UpdateToys(now, false);
+            if (!IsCompanion) UpdateWellbeing(now);
             if (leaving && (px < wa.Left - Width || px > wa.Right || py > wa.Bottom + 50)) { Close(); return; }
 
             // --- cursor: annoyance, belly rubs
@@ -610,6 +623,8 @@ namespace Pistache
             else if (listening) next = "listen";
             else if (doneUntil > now) next = danceUntil > now ? "dance" : "joy";
             else if (claude.Attention) next = "knock";
+            else if (bedUntil > now) next = "bedtime";
+            else if (waterAsk) next = "water";
             else if (claude.Busy) next = (now - claude.BusySinceMs) > 20000 ? "intense" : "think";
             else if (danceUntil > now) next = "dance";
             else if (joyUntil > now || happyUntil > now) next = "joy";
@@ -618,7 +633,7 @@ namespace Pistache
             else if (S.Tamagotchi && PetData.Craving != null && (now / 1000) % 15 < 4) next = "crave";
             else if (music) next = "music";
             else if (batteryLow) next = "battery";
-            else if (now - lastActivity > (S.Tamagotchi && PetData.Energy < 15 ? 8000L : S.SleepAfter * 1000L)) next = "sleep";
+            else if (now - lastActivity > (S.Tamagotchi && PetData.Energy < 15 ? 8000L : (long)(S.SleepAfter * 1000L * (S.Tamagotchi && PetData.Personality == 4 ? 0.6 : 1)))) next = "sleep";
             else if (S.Tamagotchi && PetData.Neglected) next = "neglected";
             else next = "idle";
             if (leaving) next = "joy";
@@ -643,6 +658,7 @@ namespace Pistache
             // --- colour: warms up fast, stays angry a while, cools down over ~2 s
             double target = 0;
             if ((devUntil > now && devMode == "intense") || mode == "hang") target = 1; else if (mode == "annoyed") target = 0.85;
+            else if (mode == "bedtime") target = bedLevel > 0 ? 0.75 : 0.35;
             else if (mode == "angry" || mode == "attack" || mode == "grumpy") target = 1;
             else if (mode == "intense") { int lv = IntenseLevel(now); target = lv == 3 ? 1 : lv == 2 ? 0.75 : lv == 1 ? 0.45 : 0; }
             if (mode == "annoyed" || mode == "angry" || mode == "attack" || mode == "grumpy") cooling = true;
@@ -656,6 +672,7 @@ namespace Pistache
                 else if (mode == "dance") { Hop(200); nextHop = now + 500; }
                 else if (mode == "panic") { Hop(240); nextHop = now + 550; }
                 else if (mode == "alert") { Hop(300); nextHop = now + 2200; }
+                else if (mode == "water") { Hop(220); nextHop = now + 2600; }
                 else if (mode == "laugh" && !flipping) { Hop(140); nextHop = now + 450; }
                 else if (mode == "clap") { Hop(170); nextHop = now + 650; }
             }
@@ -1122,7 +1139,38 @@ namespace Pistache
         }
         public void ShowShop() { var m = Main; if (m != null && m.tray != null) m.tray.ShowShop(); }
         public void ShowCarnet() { var m = Main; if (m != null && m.tray != null) m.tray.ShowCarnet(); }
+        public void ReloadPet() { SharedPet = Pet.Load(); Spr.ApplyLook(SharedPet); foreach (var f in All) f.Redraw(); }
         public void ShowCustomize() { var m = Main; if (m != null && m.tray != null) m.tray.ShowCustomize(); }
+        void AddBubble(List<KeyValuePair<string, Point>> overlays, string icon)
+        {
+            overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 30, FY + 1)));
+            overlays.Add(new KeyValuePair<string, Point>("trail1", new Point(FX + 32, FY - 4)));
+            overlays.Add(new KeyValuePair<string, Point>("bubble", new Point(FX + 35, FY - 14)));
+            Rectangle ir;
+            if (icon != null && Spr.Overlays.TryGetValue(icon, out ir)) overlays.Add(new KeyValuePair<string, Point>(icon, new Point(FX + 35 + (15 - ir.Width) / 2, FY - 14 + (11 - ir.Height) / 2)));
+        }
+        // drink some water every N minutes of work; go to bed: a short reminder each hour after bed time
+        void UpdateWellbeing(long now)
+        {
+            long idle = Native.IdleMs();
+            if (!S.WaterOn) { waterAsk = false; nextWater = 0; }
+            else
+            {
+                if (nextWater == 0 || idle > 10 * 60000) nextWater = now + S.WaterEvery * 60000L;     // away from the PC: count again from the return
+                if (!waterAsk && now > nextWater && idle < 60000) { waterAsk = true; lastActivity = now; forceSleep = false; }
+            }
+            if (S.BedOn)
+            {
+                var t = DateTime.Now; int h = t.Hour < 6 ? t.Hour + 24 : t.Hour;
+                bool late = h >= S.BedHour;
+                if (!late) bedNextAt = 0;
+                else if (now > bedNextAt && idle < 120000)
+                {
+                    bedLevel = h - S.BedHour; bedUntil = now + 6500; bedNextAt = now + 60 * 60000L; lastActivity = now; forceSleep = false;
+                }
+            }
+            else bedUntil = 0;
+        }
         void FixStartupPath()
         {
             try
@@ -1352,10 +1400,26 @@ namespace Pistache
                             overlays.Add(new KeyValuePair<string, Point>(icon, new Point(FX + 35 + (15 - ir.Width) / 2, FY - 14 + (11 - ir.Height) / 2)));
                         }
                         else
-                            for (int i = 0; i < (int)((now / (mode == "intense" ? 300 : 450)) % 4); i++) overlays.Add(new KeyValuePair<string, Point>("dot", new Point(FX + 28 + i * 6, FY - 2 - i * 4)));
+                        {   // no known tool: the big bubble anyway, with little dots bouncing (she is thinking)
+                            AddBubble(overlays, null);
+                            int ph = (int)((now / (mode == "intense" ? 200 : 300)) % 4);
+                            for (int i = 0; i < 3; i++) overlays.Add(new KeyValuePair<string, Point>("tdot", new Point(FX + 35 + 3 + i * 4, FY - 14 + 5 - (ph == i ? 1 : 0))));
+                        }
                         break;
                     }
                 case "joy": frame = "happy_" + ((now / 300) % 2); break;
+                case "water":
+                    frame = (now / 700) % 2 == 0 ? "alert" : "happy_0";
+                    AddBubble(overlays, "ic_water");
+                    break;
+                case "bedtime":
+                    {   // a bit cross, knocks on the glass: bed time!
+                        long ph = (now - modeSince) % 900;
+                        frame = "knock_" + (ph < 260 ? 1 : 0);
+                        knockZoom = ph < 120 ? 0.1f * ph / 120f : (ph < 260 ? 0.1f : 0f);
+                        AddBubble(overlays, "ic_bed");
+                        break;
+                    }
                 case "shower": frame = "shower_" + ((now / 300) % 2); break;
                 case "sick": frame = "sick_" + breath; break;
                 case "neglected": frame = "tired_" + breath; break;
@@ -1363,7 +1427,7 @@ namespace Pistache
                 case "crave":
                     {
                         frame = mode == "hungry" ? "puppy_" + breath : LookFrame("idle", new Point(CenterX + 30 * scale, (int)py), breath);
-                        string want = mode == "hungry" ? "m_eat" : (PetData.Craving == "libellule" ? "m_drag" : "m_hop");
+                        string want = mode == "hungry" ? "m_eat" : (PetData.Craving == "libellule" ? "m_drag" : PetData.Craving == "jeu" ? "ball" : PetData.Craving == "calin" ? "heart" : "m_hop");
                         Rectangle wr; Spr.Overlays.TryGetValue(want, out wr);
                         overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 30, FY + 1)));
                         overlays.Add(new KeyValuePair<string, Point>("trail1", new Point(FX + 32, FY - 4)));

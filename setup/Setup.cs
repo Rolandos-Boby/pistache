@@ -45,7 +45,7 @@ namespace PistacheSetup
         static readonly Color Cream = Color.FromArgb(251, 247, 231), Card = Color.FromArgb(255, 253, 244), Green = Color.FromArgb(123, 192, 67),
             GreenDark = Color.FromArgb(47, 107, 58), GreenLight = Color.FromArgb(232, 245, 214), Ink = Color.FromArgb(52, 51, 44), Muted = Color.FromArgb(128, 124, 104), Line = Color.FromArgb(230, 222, 190);
         TextBox dir;
-        CheckBox desktop, startMenu, autostart, claude, launch;
+        CheckBox desktop, startMenu, autostart, claude, launch, water, bed; NumericUpDown bedHour;
         Button install, browse;
         Label status;
         Bitmap frog;
@@ -57,7 +57,7 @@ namespace PistacheSetup
             Text = "Installer Pistache";
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
             BackColor = Cream; Font = F(9.5f, false); ForeColor = Ink; AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(480, 470);
+            ClientSize = new Size(480, 540);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             try { using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("frog.png")) frog = new Bitmap(s); } catch { }
 
@@ -90,14 +90,18 @@ namespace PistacheSetup
             startMenu = Check("Raccourci dans le menu Démarrer", y + 30, true);
             autostart = Check("Lancer Pistache au démarrage de Windows", y + 60, true);
             claude = Check("Connecter Pistache à Claude Code (elle réagit quand Claude travaille)", y + 90, true);
-            launch = Check("Lancer Pistache à la fin", y + 120, true);
+            water = Check("Me rappeler de boire de l'eau (toutes les 45 min)", y + 120, true);
+            bed = Check("Me dire d'aller dormir à partir de", y + 150, true);
+            bedHour = new NumericUpDown { Minimum = 20, Maximum = 26, Value = 23, Width = 52, Location = new Point(262, y + 148) };
+            Controls.Add(bedHour); Controls.Add(new Label { Text = "h  (24 = minuit, 25 = 1 h…)", Location = new Point(318, y + 151), AutoSize = true, ForeColor = Muted });
+            launch = Check("Lancer Pistache à la fin", y + 180, true);
 
-            status = new Label { Location = new Point(22, 362), Size = new Size(436, 44), ForeColor = Muted };
+            status = new Label { Location = new Point(22, 432), Size = new Size(436, 44), ForeColor = Muted };
             Controls.Add(status);
-            install = new Button { Text = "Installer", Location = new Point(338, 414), Size = new Size(120, 36), FlatStyle = FlatStyle.Flat, BackColor = Green, ForeColor = Color.White, Font = F(10f, true) };
+            install = new Button { Text = "Installer", Location = new Point(338, 484), Size = new Size(120, 36), FlatStyle = FlatStyle.Flat, BackColor = Green, ForeColor = Color.White, Font = F(10f, true) };
             install.FlatAppearance.BorderSize = 0;
             install.Click += delegate { DoInstall(); };
-            var cancel = new Button { Text = "Annuler", Location = new Point(222, 414), Size = new Size(106, 36), FlatStyle = FlatStyle.Flat, BackColor = Card, ForeColor = GreenDark };
+            var cancel = new Button { Text = "Annuler", Location = new Point(222, 484), Size = new Size(106, 36), FlatStyle = FlatStyle.Flat, BackColor = Card, ForeColor = GreenDark };
             cancel.FlatAppearance.BorderColor = Line;
             cancel.Click += delegate { Close(); };
             Controls.Add(install); Controls.Add(cancel);
@@ -147,6 +151,7 @@ namespace PistacheSetup
                 }
                 using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Pistache")) k.SetValue("InstallDir", target);
                 if (claude.Checked) RunAndWait(exe, "--connect"); else RunAndWait(exe, "--no-autoconnect");
+                RunAndWait(exe, "--wellbeing " + (water.Checked ? 1 : 0) + " " + (bed.Checked ? 1 : 0) + " " + (int)bedHour.Value);
                 status.Text = "Pistache est installée dans " + target + " 🐸"; status.ForeColor = GreenDark;
                 if (launch.Checked) Process.Start(exe);
                 install.Text = "Terminé"; install.Enabled = true;

@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.9.4.0")]
-[assembly: AssemblyFileVersion("0.9.4.0")]
-[assembly: AssemblyInformationalVersion("0.9.4")]
+[assembly: AssemblyVersion("0.9.5.0")]
+[assembly: AssemblyFileVersion("0.9.5.0")]
+[assembly: AssemblyInformationalVersion("0.9.5")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.9.4";   // keep in sync with the assembly attributes above
+        public const string Version = "0.9.5";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -35,6 +35,7 @@ namespace Pistache
             if (args.Length > 0 && args[0] == "--connect") { try { ClaudeHooks.Connect(); var s = Settings.Load(); s.AutoConnect = true; s.Save(); } catch { } return; }
             if (args.Length > 0 && args[0] == "--no-autoconnect") { var s = Settings.Load(); s.AutoConnect = false; s.Save(); return; }
             if (args.Length > 0 && args[0] == "--uninstall") { Uninstall(); return; }
+            if (args.Length > 3 && args[0] == "--wellbeing") { var s = Settings.Load(); s.WaterOn = args[1] == "1"; s.BedOn = args[2] == "1"; int h; if (int.TryParse(args[3], out h)) s.BedHour = Math.Max(18, Math.Min(26, h)); s.Save(); return; }
             bool created;
             using (var mutex = new Mutex(true, "Local\\PistacheFrogDesktopPet", out created))
             {
@@ -74,7 +75,7 @@ namespace Pistache
             try
             {
                 using (var p = new PopupMenu(frog, null)) { p.CreateControl(); using (var b = new Bitmap(p.Width, p.Height)) { p.DrawToBitmap(b, new Rectangle(0, 0, p.Width, p.Height)); b.Save(Path.Combine(dir, "ui_popup.png")); } }
-                for (int ti = 0; ti < 7; ti++) { var sf = new SettingsForm(frog, null); sf.ShowTab(ti); Snap(sf, Path.Combine(dir, "ui_settings" + ti + ".png")); }
+                for (int ti = 0; ti < 8; ti++) { var sf = new SettingsForm(frog, null); sf.ShowTab(ti); Snap(sf, Path.Combine(dir, "ui_settings" + ti + ".png")); }
                 using (var w = new Workshop(frog)) { w.ShowInTaskbar = false; w.StartPosition = FormStartPosition.Manual; w.Location = new Point(-4000, -4000); w.Show(); Application.DoEvents(); using (var b = new Bitmap(w.Width, w.Height)) { w.DrawToBitmap(b, new Rectangle(0, 0, w.Width, w.Height)); b.Save(Path.Combine(dir, "ui_workshop.png")); } }
                 using (var h = new HatPicker(frog)) { h.ShowInTaskbar = false; h.StartPosition = FormStartPosition.Manual; h.Location = new Point(-4000, -4000); h.Show(); Application.DoEvents(); using (var b = new Bitmap(h.Width, h.Height)) { h.DrawToBitmap(b, new Rectangle(0, 0, h.Width, h.Height)); b.Save(Path.Combine(dir, "ui_hats.png")); } }
             }
@@ -170,6 +171,8 @@ namespace Pistache
                 st["cwd"] = Str(d, "cwd");
                 // the project = the folder the session started in (cwd changes when Claude cds around)
                 if (!st.ContainsKey("root") || ev == "SessionStart") st["root"] = Str(d, "cwd");
+                // the window that hosts this session (terminal, editor or Claude app): a click on her brings it back
+                if (!st.ContainsKey("win") || ev == "SessionStart" || ev == "UserPromptSubmit" || ev == "Notification") st["win"] = HostWindow();
                 string tmp = file + "." + Process.GetCurrentProcess().Id + ".tmp";
                 File.WriteAllText(tmp, js.Serialize(st));
                 if (File.Exists(file)) File.Delete(file);
@@ -178,6 +181,31 @@ namespace Pistache
             catch { }
         }
         static string Str(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? v.ToString() : ""; }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct PROCESSENTRY32 { public uint dwSize, cntUsage, th32ProcessID; public IntPtr th32DefaultHeapID; public uint th32ModuleID, cntThreads, th32ParentProcessID; public int pcPriClassBase; public uint dwFlags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile; }
+        [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32FirstW")] static extern bool Process32First(IntPtr snap, ref PROCESSENTRY32 e);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32NextW")] static extern bool Process32Next(IntPtr snap, ref PROCESSENTRY32 e);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        // walk up the parent processes until one owns a window
+        static long HostWindow()
+        {
+            try
+            {
+                var parent = new Dictionary<int, int>();
+                IntPtr snap = CreateToolhelp32Snapshot(2, 0); if (snap == new IntPtr(-1)) return 0;
+                try { var e = new PROCESSENTRY32(); e.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32)); if (Process32First(snap, ref e)) do { parent[(int)e.th32ProcessID] = (int)e.th32ParentProcessID; } while (Process32Next(snap, ref e)); }
+                finally { CloseHandle(snap); }
+                int pid = Process.GetCurrentProcess().Id;
+                for (int i = 0; i < 14; i++)
+                {
+                    int pp; if (!parent.TryGetValue(pid, out pp) || pp == 0 || pp == pid) break; pid = pp;
+                    try { var h = Process.GetProcessById(pid).MainWindowHandle; if (h != IntPtr.Zero) return h.ToInt64(); } catch { }
+                }
+            }
+            catch { }
+            return 0;
+        }
         public static long ToLong(Dictionary<string, object> d, string k)
         {
             object v; if (!d.TryGetValue(k, out v) || v == null) return 0;
@@ -203,6 +231,7 @@ namespace Pistache
         [DllImport("user32.dll")] public static extern bool GetIconInfo(IntPtr hIcon, ref ICONINFO info);
         [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr hIcon);
         // a real mouse cursor (with its hot spot) from a picture with transparency
+        public static long IdleMs() { var li = new LASTINPUTINFO(); li.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO)); return GetLastInputInfo(ref li) ? (uint)Environment.TickCount - li.dwTime : 0; }
         public static Cursor MakeCursor(Bitmap bmp, int hx, int hy)
         {
             IntPtr icon = bmp.GetHicon(); var ii = new ICONINFO(); GetIconInfo(icon, ref ii);
@@ -370,13 +399,14 @@ namespace Pistache
     }
 
     // ------------------------------------------------------------------ claude state (from hook files)
-    class SessionInfo { public string Id, Cwd, Event, Tool; public long T, PromptAt, FailAt, TestOkAt, TestFailAt; }
+    class SessionInfo { public string Id, Cwd, Event, Tool; public long T, PromptAt, FailAt, TestOkAt, TestFailAt, Win; }
 
     class ClaudeState
     {
         public bool Busy, Attention;
         public long BusySinceMs, LastStopMs, LastStopPromptAt, LastFailMs, LastPromptMs, LastToolT, LastTestOkMs, LastTestFailMs;
         public string Tool;
+        public long AttentionWin, LastWin; long attT, lastWinT;
 
         public static string ProjectKey(string cwd) { return (cwd ?? "").Replace('\\', '/').TrimEnd('/').ToLowerInvariant(); }
         public static string ProjectName(string key) { int i = key.LastIndexOf('/'); string n = i >= 0 ? key.Substring(i + 1) : key; return n.Length == 0 ? "Projet" : n; }
@@ -400,7 +430,7 @@ namespace Pistache
                     s.Tool = d.ContainsKey("tool") ? Convert.ToString(d["tool"]) : "";
                     s.Cwd = ProjectKey(d.ContainsKey("root") ? Convert.ToString(d["root"]) : (d.ContainsKey("cwd") ? Convert.ToString(d["cwd"]) : ""));
                     s.T = Hook.ToLong(d, "t"); s.PromptAt = Hook.ToLong(d, "promptAt"); s.FailAt = Hook.ToLong(d, "failAt");
-                    s.TestOkAt = Hook.ToLong(d, "testOkAt"); s.TestFailAt = Hook.ToLong(d, "testFailAt");
+                    s.TestOkAt = Hook.ToLong(d, "testOkAt"); s.TestFailAt = Hook.ToLong(d, "testFailAt"); s.Win = Hook.ToLong(d, "win");
                     list.Add(s);
                 }
                 catch { }
@@ -427,6 +457,7 @@ namespace Pistache
         public void Refresh(Func<string, bool> include)
         {
             Busy = false; Attention = false; BusySinceMs = 0; LastStopMs = 0; LastStopPromptAt = 0; LastFailMs = 0; LastPromptMs = 0; LastToolT = 0; Tool = null; LastTestOkMs = 0; LastTestFailMs = 0;
+            AttentionWin = 0; LastWin = 0; attT = 0; lastWinT = 0;
             long now = Program.NowMs();
             foreach (var s in ReadAll())
             {
@@ -440,7 +471,8 @@ namespace Pistache
                     if (BusySinceMs == 0 || since < BusySinceMs) BusySinceMs = since;
                     if (ev == "PreToolUse" && s.T > LastToolT) { LastToolT = s.T; Tool = s.Tool; }
                 }
-                if (fresh && ev == "Notification") Attention = true;
+                if (fresh && ev == "Notification") { Attention = true; if (s.Win != 0 && s.T >= attT) { attT = s.T; AttentionWin = s.Win; } }
+                if (s.Win != 0 && s.T > lastWinT) { lastWinT = s.T; LastWin = s.Win; }
                 if (ev == "Stop" && s.T > LastStopMs) { LastStopMs = s.T; LastStopPromptAt = s.PromptAt; }
                 if (s.FailAt > LastFailMs) LastFailMs = s.FailAt;
                 if (s.TestOkAt > LastTestOkMs) LastTestOkMs = s.TestOkAt;

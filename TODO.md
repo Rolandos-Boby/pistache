@@ -31,6 +31,22 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ⏳ Croissance en âges : dessiner les planches de chaque âge dans le jeu (A1 têtard → A5 adulte validés ; A1/A2 : queue entière et vert plus foncé) + choix de l'âge de départ à la création
 - ⏳ Taches de saleté : remplacer les petites croix par des taches rondes (L4/L5) — à confirmer
 
+## Fait en 0.9.5
+- ✅ Grosse bulle de réflexion quand il n'y a pas d'icône
+- ✅ Clic sur elle → la fenêtre de la session Claude qui attend
+- ✅ Rappels eau / coucher (réglages + installateur)
+- ✅ Durée de vie réglable, personnalité, âge de départ, export / import
+
+## En attente de validation (proposals/propositions3.html)
+- ⏳ Page boutique en pixel art (rayons Manger, Jouer, Soins, Habits, Déco ; bouton panier dans chaque sous-menu)
+- ⏳ Habits : lunettes, écharpes, noeud, bonnet de nuit ; réaction contente quand on lui met un habit
+- ⏳ Déco au sol (champignon, herbe, fleur, cailloux, mare, lampe, coussins) ; coussin = elle s'y endort
+- ⏳ Coucher à 23 h (mode Tamagotchi) : elle sort de l'écran, revient avec son coussin et son bonnet de nuit
+- ⏳ Boutique : balles de couleurs / petite / grosse, pommeau pluie dorée, jet d'eau
+- ⏳ Visiteurs rares (escargot, coccinelle, papillon, grillon) avec petit cadeau
+- ⏳ Réactions différentes selon l'insecte (yeux en étoiles pour la dorée…)
+- ⏳ Les âges dans le jeu (dessins validés A1-A5 + J0-J3)
+
 ## À rediscuter / reprendre plus tard
 - 💭 Toutes les idées proposées (travail, Tamagotchi, technique) et l'ordre conseillé : voir `docs/IDEES.md`
 - 💭 Vitesse de croissance : idée actuelle = rapide (2-3 jours… une semaine jusqu'au grand âge). À régler plus tard.

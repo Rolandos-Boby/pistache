@@ -111,6 +111,11 @@ P.alt_dice = { pal: { W: 'F7F7F2', G: 'C9D3DA', K: '2A2A33' }, rows: ['.ooooooo.
 P.alt_soap = { pal: { W: 'FFFFFF', P: 'F7B6CF', p: 'E07FA6' }, rows: ['.....oo....', '....oWWo.o.', '....oWWooWo', '..o..oo..o.', '.oWo.......', '..o........', '.oooooooo..', 'oPPPPPPPPo.', 'oPWPPPPPPo.', 'oppppppppo.', '.oooooooo..'] };
 P.alt_heart = { pal: { R: 'E0574A', W: 'FFFFFF' }, rows: ['.ooo...ooo.', 'oRRRo.oRRRo', 'oRRRRoRRRRo', 'oRRRRWRRRRo', 'oRRRWWWRRRo', '.oRRRWRRRo.', '..oRRRRRo..', '...oRRRo...', '....oRo....', '.....o.....'] };
 
+// thought-bubble icons: a glass of water, a bed; little dots when she thinks without a known tool
+P.ic_water = { pal: { W: 'E8F4FA', B: '6EC1F0', b: '4FA8D8' }, rows: ['.........o.', 'o.....o.oBo', 'oW...Wo.oBo', 'oBBBBBo..o.', 'oBbBBBo....', 'oBBBBBo....', '.oBBBo.....', '.ooooo.....'] };
+P.ic_bed = { pal: { K: 'A0703E', W: 'F7F7F2', B: '4F8FD8' }, rows: ['oo...........', 'oKo..........', 'oKoooooooooo.', 'oKoWWoBBBBBBo', 'oKoWWoBBBBBBo', 'oKooooooooooo', 'oKo.......oKo', 'ooo.......ooo'] };
+P.tdot = { pal: { D: '5A5A6A' }, rows: ['DD', 'DD'] };
+
 module.exports = P;
 
 // ---- mouse cursors: open hand (to take / pet) and closed hand (holding) ----

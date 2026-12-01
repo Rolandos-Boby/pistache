@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.9.4** (décembre 2026).
+Version actuelle : **0.9.5** (décembre 2026).
 
 ---
 
@@ -49,10 +49,17 @@ Version actuelle : **0.9.4** (décembre 2026).
 - Claude attend une permission → elle toque à la vitre (« toc toc »).
 - Commande échouée → panique ; tests ratés → pleure (grosses larmes) ; tests réussis → applaudit.
 - Tu tapes ou dictes dans Claude → elle t'écoute (lettres / notes de musique).
-- Clic sur elle → ouvre Claude.
+- Clic sur elle → ouvre la fenêtre de la session Claude qui attend (ou la dernière utilisée) : le hook retient la fenêtre qui héberge chaque session.
+- Elle réfléchit sans outil connu → grosse bulle avec des petits points qui sautillent.
+
+### Bien-être
+- Rappel « boire de l'eau » (toutes les 45 min de présence par défaut) : bulle avec un verre, elle insiste jusqu'à ce qu'on clique sur elle.
+- Rappel « aller dormir » (23 h par défaut) : toc toc un peu fâchée avec un lit, puis chaque heure en plus de plus en plus rouge. Cycle court ; un clic la calme.
+- Proposés à l'installation, réglables dans Réglages › Bien-être.
 
 ### Mode Tamagotchi (désactivable)
-- Création au premier lancement : nom, peau (8 couleurs), motif (taches, rayures, points, poison) + couleur, yeux, ventre. Modifiable ensuite (Réglages › Apparence). La recoloration se fait à la volée dans l'appli.
+- Création au premier lancement : nom, peau (8 couleurs), motif (taches, rayures, points, poison) + couleur, yeux, ventre, personnalité (équilibrée, joueuse, câline, gourmande, dormeuse), âge de départ.
+- Durée de vie réglable (1 jour, 1 semaine, 3 semaines, 1 mois, 1 an) : les 9 âges s'enchaînent sur cette durée (les dessins des âges ne sont pas encore dans le jeu). Exporter / importer sa grenouille (fichier .pistache) depuis Réglages › Tamagotchi. Modifiable ensuite (Réglages › Apparence). La recoloration se fait à la volée dans l'appli.
 - 4 jauges : Bonheur, Ventre, Propreté, Énergie. Elles ne bougent que quand Pistache tourne ; l'énergie remonte pendant que le PC est éteint. Elle ne meurt jamais : négligée elle devient grise et grognonne ; très négligée elle tombe malade (thermomètre) → médicament.
 - « Petites pièces » : gagnées quand Claude finit une tâche, en jouant, en marquant des paniers, avec la libellule dorée, en satisfaisant ses envies. Boutique (sauterelle, libellule, libellule dorée, médicament). Carnet de santé (jauges, souvenirs, badges).
 - Nourriture : mouche (vole), sauterelle (sautille), libellule (fonce puis plane), libellule dorée (rare). Mouches automatiques de temps en temps ; envies ponctuelles (bulle).
@@ -89,7 +96,7 @@ Version actuelle : **0.9.4** (décembre 2026).
 | `art/extras.js` | Chapeaux et petites images (bulles, icônes, confettis…). |
 | `art/props.js` | Jouets et icônes du menu (trampoline, panier, pommeau, manette, canard, jauges…). |
 | `art/expressions.js` | Expressions ajoutées (toc toc, pleure, applaudit, yeux de chiot, mal de mer, fatiguée, douche, malade, toute propre). |
-| `art/proposals*.js` → `proposals/` | Planches de propositions visuelles envoyées pour validation (croissance, peaux, motifs, jouets, derniers âges…). |
+| `art/proposals*.js` → `proposals/` (planches 1, 2, 3) | Planches de propositions visuelles envoyées pour validation (croissance, peaux, motifs, jouets, derniers âges…). |
 | `assets/` | Images générées (embarquées dans l'exe). Ne pas modifier à la main : relancer `build.ps1`. |
 
 Données utilisateur : `%LOCALAPPDATA%\Pistache\` (`settings.ini`, `pet.ini`, `sessions\` pour les hooks, `debug.log` si `PISTACHE_DEBUG=1`).
@@ -107,7 +114,7 @@ Données utilisateur : `%LOCALAPPDATA%\Pistache\` (`settings.ini`, `pet.ini`, `s
 - `Pistache.exe --render-ui <dossier>` : enregistre des images de toutes les fenêtres (réglages par onglet, boutique, carnet, apparence, chapeaux…).
 - `Pistache.exe --diag <fichier>` : ce que Pistache voit (micro, fenêtre au premier plan, projets Claude).
 - Variable `PISTACHE_DEVCMD` : joue des actions à des instants donnés, par ex. `PISTACHE_DEVCMD="tramp@1500;bounce@2500;radial@9000"`.
-  Actions : `think intense done victory knock fail testfail testok listen voice sleep love laugh salto annoyed angry grumpy panic seasick battery music eat gulp fly hop drag gold shower ball balldrop ballfar tugsim tramp hoop bounce dunk bonk clean dirty sick hungry drop hang tongue idle`, plus `radial settings workshop shop carnet look`.
+  Actions : `water bed bed2 think intense done victory knock fail testfail testok listen voice sleep love laugh salto annoyed angry grumpy panic seasick battery music eat gulp fly hop drag gold shower ball balldrop ballfar tugsim tramp hoop bounce dunk bonk clean dirty sick hungry drop hang tongue idle`, plus `radial settings workshop shop carnet look`.
 - `PISTACHE_DEBUG=1` : journal des changements d'animation dans `debug.log`.
 - `PISTACHE_NO_AUTOCONNECT=1` : ne touche pas aux hooks Claude au démarrage.
 - Réglages › Atelier : déclencher chaque animation ou afficher n'importe quelle image.
@@ -137,6 +144,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.9.5 : grosse bulle de réflexion, clic qui ouvre la bonne session Claude, rappels « boire de l'eau » et « aller dormir » (réglages + installateur), durée de vie réglable, personnalité, export / import de la grenouille ; planche de propositions 3 (boutique, habits, déco, coucher, visiteurs).
 - 0.9.4 : curseurs main ouverte / main fermée (Pistache, jouets, balle, douche) ; idées pour la suite dans `docs/IDEES.md`.
 
 ## 7. Prochaine grosse étape
