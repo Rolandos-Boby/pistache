@@ -84,6 +84,7 @@ namespace Pistache
         bool showerOn; long showerUntil, showerStart, lastWashHit, nextSplash; double washed;
         ShowerForm showerForm;
         long cleanUntil, nextSpark, heartsUntil, nextHeart2; bool preyByUser;
+        public int DevStage = -1; int shownStage = -1;     // age shown (dev tool can force one)
         // well-being: drink some water, go to bed
         bool waterAsk; long nextWater, bedUntil, bedNextAt; int bedLevel;
         // dev tool overrides
@@ -201,7 +202,8 @@ namespace Pistache
         // animation workshop: trigger any behaviour for a few seconds
         public void DevTrigger(string k)
         {
-            long now = Program.NowMs(); Wake(); devUntil = 0; devFrameUntil = 0;
+            long now = Program.NowMs(); Wake(); devUntil = 0; devFrameUntil = 0; devCrave = null;
+            if (k.StartsWith("age")) { DevStage = k == "agereal" ? -1 : k[3] - (char)48; return; }
             Action<string, long> dev = delegate (string m, long ms) { devMode = m; devUntil = now + ms; };
             switch (k)
             {
@@ -249,6 +251,24 @@ namespace Pistache
                 case "dirty": PetData.Clean = 20; lastKey = ""; break;
                 case "sick": PetData.Sick = true; break;
                 case "hungry": PetData.Food = 10; break;
+                case "thinkdots": dev("thinkdots", 6000); break;
+                case "hungry1": dev("hungry1", 5000); break;
+                case "hungry2": dev("hungry2", 5000); break;
+                case "hungry3": dev("hungry3", 5000); break;
+                case "wantplay": dev("wantplay", 5000); break;
+                case "cravefood": devCrave = "sauterelle"; dev("crave", 5000); break;
+                case "cravedrag": devCrave = "libellule"; dev("crave", 5000); break;
+                case "cravecalin": devCrave = "calin"; dev("crave", 5000); break;
+                case "sickface": dev("sick", 5000); break;
+                case "neglected": dev("neglected", 5000); break;
+                case "showerface": dev("shower", 4000); break;
+                case "hearts": heartsUntil = now + 3000; break;
+                case "sparkles": cleanUntil = now + 2400; break;
+                case "confetti": scoreUntil = now + 2500; break;
+                case "steam": dev("intense", 5000); break;
+                case "coin": AddParticle("coin", FX + 18, FY - 2, 0, -9, 1300, 0); break;
+                case "ha": laughUntil = now + 2500; break;
+                case "grow": scoreUntil = now + 2500; heartsUntil = now + 3000; happyUntil = now + 3000; Hop(300); break;
                 case "drop": platform = IntPtr.Zero; py -= 300; fallTopY = py; vy = 0; vx = 0; grounded = false; thrown = true; impactVy = 0; throwSpeed = 0; break;
                 case "hang": if (hangPhase == 0) StartHang(now); break;
                 case "tongue": if (tonguePhase == 0) StartTongue(Cursor.Position, false, now); break;
@@ -307,7 +327,13 @@ namespace Pistache
                     case "music": return "Danse sur ta musique";
                     case "shower": return "Sous la douche !";
                     case "sick": return "Malade… un médicament ?";
-                    case "hungry": return "A faim !";
+                    case "hungry1": return "A un petit creux…";
+                    case "hungry2": return "A très faim !";
+                    case "hungry3": return "Affamée !";
+                    case "wantplay": return "Veut jouer avec toi !";
+                    case "water": return "Pense à boire de l'eau";
+                    case "bedtime": return "Il est l'heure d'aller dormir";
+                    case "clean": return "Toute propre !";
                     case "crave": return "A une petite envie…";
                     case "neglected": return "Se sent un peu délaissée";
                     case "hang": return "Accrochée par la langue";
@@ -498,7 +524,7 @@ namespace Pistache
                 string dc = Environment.GetEnvironmentVariable("PISTACHE_DEVCMD");
                 if (!string.IsNullOrEmpty(dc)) foreach (string part in dc.Split(';')) { var kv = part.Split('@'); long at; if (kv.Length == 2 && long.TryParse(kv[1], out at)) devQueue.Add(new KeyValuePair<long, string>(now + at, kv[0])); }
             }
-            for (int qi = devQueue.Count - 1; qi >= 0; qi--) if (now >= devQueue[qi].Key) { string c = devQueue[qi].Value; devQueue.RemoveAt(qi); if (c == "radial") RadialMenu.Toggle(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale); else if (c == "settings") ShowSettings(); else if (c == "workshop") ShowWorkshop(); else if (c == "shop") ShowShop(); else if (c == "carnet") ShowCarnet(); else if (c == "look") ShowCustomize(); else DevTrigger(c); }
+            for (int qi = devQueue.Count - 1; qi >= 0; qi--) if (now >= devQueue[qi].Key) { string c = devQueue[qi].Value; devQueue.RemoveAt(qi); if (c == "radial") RadialMenu.Toggle(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale); else if (c == "settings") ShowSettings(); else if (c == "workshop") ShowWorkshop(); else if (c == "shop") ShowShop(); else if (c == "shop3") ShowShop(3); else if (c == "carnet") ShowCarnet(); else if (c == "look") ShowCustomize(); else DevTrigger(c); }
 
             // --- claude events
             if (now - lastRefresh > 400) { lastRefresh = now; claude.Refresh(null); }
@@ -548,7 +574,7 @@ namespace Pistache
             UpdateShower(now, dt, cur);
             UpdateBall(now, dt);
             UpdateToys(now, false);
-            if (!IsCompanion) UpdateWellbeing(now);
+            if (!IsCompanion) { UpdateWellbeing(now); UpdateAge(now); }
             if (leaving && (px < wa.Left - Width || px > wa.Right || py > wa.Bottom + 50)) { Close(); return; }
 
             // --- cursor: annoyance, belly rubs
@@ -629,8 +655,9 @@ namespace Pistache
             else if (danceUntil > now) next = "dance";
             else if (joyUntil > now || happyUntil > now) next = "joy";
             else if (S.Tamagotchi && PetData.Sick && (now / 1000) % 25 < 8) next = "sick";
-            else if (S.Tamagotchi && PetData.Food < 20 && (now / 1000) % 20 < 5) next = "hungry";
-            else if (S.Tamagotchi && PetData.Craving != null && (now / 1000) % 15 < 4) next = "crave";
+            else if (S.Tamagotchi && HungerLevel > 0 && (now / 1000) % HungerPeriod < HungerShow) next = "hungry" + HungerLevel;
+            else if (S.Tamagotchi && WantsPlay && (now / 1000) % 22 < 5) next = "wantplay";
+            else if (S.Tamagotchi && PetData.Craving != null && PetData.Craving != "jeu" && (now / 1000) % 15 < 4) next = "crave";
             else if (music) next = "music";
             else if (batteryLow) next = "battery";
             else if (now - lastActivity > (S.Tamagotchi && PetData.Energy < 15 ? 8000L : (long)(S.SleepAfter * 1000L * (S.Tamagotchi && PetData.Personality == 4 ? 0.6 : 1)))) next = "sleep";
@@ -659,6 +686,7 @@ namespace Pistache
             double target = 0;
             if ((devUntil > now && devMode == "intense") || mode == "hang") target = 1; else if (mode == "annoyed") target = 0.85;
             else if (mode == "bedtime") target = bedLevel > 0 ? 0.75 : 0.35;
+            else if (mode == "hungry3") target = 0.4;
             else if (mode == "angry" || mode == "attack" || mode == "grumpy") target = 1;
             else if (mode == "intense") { int lv = IntenseLevel(now); target = lv == 3 ? 1 : lv == 2 ? 0.75 : lv == 1 ? 0.45 : 0; }
             if (mode == "annoyed" || mode == "angry" || mode == "attack" || mode == "grumpy") cooling = true;
@@ -673,6 +701,7 @@ namespace Pistache
                 else if (mode == "panic") { Hop(240); nextHop = now + 550; }
                 else if (mode == "alert") { Hop(300); nextHop = now + 2200; }
                 else if (mode == "water") { Hop(220); nextHop = now + 2600; }
+                else if (mode == "wantplay") { Hop(170); nextHop = now + 1300; }
                 else if (mode == "laugh" && !flipping) { Hop(140); nextHop = now + 450; }
                 else if (mode == "clap") { Hop(170); nextHop = now + 650; }
             }
@@ -1123,12 +1152,13 @@ namespace Pistache
             if (!showerOn) return;
             bool press = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0 || (Native.GetAsyncKeyState(0x02) & 0x8000) != 0;
             if (now > showerUntil || (Native.GetAsyncKeyState(0x1B) & 0x8000) != 0 || (press && now - showerStart > 500)) { EndShower(); return; }
-            showerForm.Draw(Spr, cur, scale, now);
+            showerForm.Draw(Spr, cur, scale, now, PetData.ShowerHead == "gold");
             var fr = FrogScreenRect(); int wx = cur.X - 6 * scale;      // middle of the water, under the shower head
             if (wx > fr.Left - 4 * scale && wx < fr.Right + 4 * scale && cur.Y < fr.Top + 4 * scale && cur.Y > fr.Top - 90 * scale)
             {   // the water falls on her
-                lastWashHit = now; washed += dt * 14; showerUntil = Math.Max(showerUntil, now + 5000); lastActivity = now;
-                if (S.Tamagotchi) PetData.Washed(dt * 14);
+                double wash = PetData.ShowerHead == "gold" ? 2 : 1;
+                lastWashHit = now; washed += dt * 14 * wash; showerUntil = Math.Max(showerUntil, now + 5000); lastActivity = now;
+                if (S.Tamagotchi) PetData.Washed(dt * 14 * wash);
                 if (now > nextSplash) { nextSplash = now + 70; double sx = (wx - px) / scale; AddParticle("wdrop", sx + rnd.Next(7) - 3, FY + 4, (rnd.NextDouble() - 0.5) * 30, -10 - rnd.Next(10), 500, 90); }
             }
         }
@@ -1137,10 +1167,51 @@ namespace Pistache
             if (PetData.Heal()) { happyUntil = Program.NowMs() + 1800; PetData.Save(); }
             else ShowShop();
         }
-        public void ShowShop() { var m = Main; if (m != null && m.tray != null) m.tray.ShowShop(); }
+        public void ShowShop() { ShowShop(0); }
+        public void ShowShop(int category) { var m = Main; if (m != null && m.tray != null) m.tray.ShowShop(category); }
         public void ShowCarnet() { var m = Main; if (m != null && m.tray != null) m.tray.ShowCarnet(); }
         public void ReloadPet() { SharedPet = Pet.Load(); Spr.ApplyLook(SharedPet); foreach (var f in All) f.Redraw(); }
         public void ShowCustomize() { var m = Main; if (m != null && m.tray != null) m.tray.ShowCustomize(); }
+        // hungry: 1 a bit (big cute eyes), 2 really (sad), 3 starving (cross)
+        int HungerLevel { get { double f = PetData.Food; return f < 8 ? 3 : f < 22 ? 2 : f < 45 ? 1 : 0; } }
+        int HungerPeriod { get { int l = HungerLevel; return l == 3 ? 12 : l == 2 ? 20 : 40; } }
+        int HungerShow { get { int l = HungerLevel; return l == 3 ? 7 : l == 2 ? 6 : 4; } }
+        bool WantsPlay { get { return !ballOn && (PetData.Craving == "jeu" || PetData.Joy < (PetData.Personality == 1 ? 55 : 40)); } }
+        string devCrave;
+        int WantedStage { get { return DevStage >= 0 ? DevStage : (S.Tamagotchi ? PetData.Stage : 4); } }
+        void UpdateAge(long now)
+        {
+            int want = WantedStage;
+            if (want == shownStage) return;
+            bool grew = shownStage >= 0 && DevStage < 0 && S.Tamagotchi && want > shownStage;
+            shownStage = want; Spr.ApplyLook(PetData, want); lastKey = "";
+            if (grew)
+            {   // a new age: a little party
+                scoreUntil = now + 2500; heartsUntil = now + 3000; happyUntil = now + 3000; lastActivity = now; Hop(300);
+                if (tray != null) tray.Notify(PetData.Name + " a grandi !", "Elle est maintenant : " + Pet.StageNames[want] + ".");
+            }
+        }
+        // glasses around her eyes, at the right place for her age
+        void DrawGlasses(Graphics g, string kind, int shift)
+        {
+            int st = Math.Min(Spr.Stage, Spr.StageEyeX.Length - 1); if (st < 0) return;
+            double ex = Spr.StageEyeX[st], ey = Spr.StageEyeY[st] + shift, r = Spr.StageEyeR[st];
+            Color frame = kind == "red" ? System.Drawing.Color.FromArgb(216, 52, 63) : System.Drawing.Color.FromArgb(14, 13, 21), lens = kind == "sun" ? System.Drawing.Color.FromArgb(42, 42, 51) : System.Drawing.Color.FromArgb(255, 255, 255);
+            using (var bf = new SolidBrush(frame)) using (var bl = new SolidBrush(lens))
+            {
+                foreach (double cx in new[] { 20 - ex, 20 + ex })
+                    for (int y = (int)(ey - r - 3); y <= (int)(ey + r + 3); y++) for (int x = (int)(cx - r - 3); x <= (int)(cx + r + 3); x++)
+                    {
+                        double d = Math.Sqrt((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - ey) * (y + 0.5 - ey));
+                        Brush b = null;
+                        if (d >= r + 0.7 && d < r + 1.9) b = bf; else if (d < r + 0.7 && (kind == "sun" ? y <= ey + 2 : ((x + y) % 5 == 0 && y < ey - 1))) b = bl;
+                        if (b != null) g.FillRectangle(b, (FX + x) * scale, (FY + y) * scale, scale, scale);
+                    }
+                for (int x = (int)(20 - ex + r + 1.5); x <= (int)(20 + ex - r - 2); x++) g.FillRectangle(bf, (FX + x) * scale, (FY + (int)(ey - 2)) * scale, scale, scale);
+            }
+        }
+        // something new to wear: she is delighted
+        public void Celebrate() { long now = Program.NowMs(); cleanUntil = now + 2000; heartsUntil = now + 2600; happyUntil = now + 2200; Wake(); lastKey = ""; }
         void AddBubble(List<KeyValuePair<string, Point>> overlays, string icon)
         {
             overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 30, FY + 1)));
@@ -1387,11 +1458,12 @@ namespace Pistache
                     if ((now / 350) % 2 == 0) overlays.Add(new KeyValuePair<string, Point>("bang", new Point(FX + 34, FY - 2)));
                     break;
                 case "think":
+                case "thinkdots":
                 case "intense":
                     {
                         frame = mode == "intense" ? "intense_" + breath : ((now / 2600) % 2 == 0 ? "think_" : "thinkL_") + breath;
-                        string icon = devUntil > now && devMode == "think" ? new[] { "ic_term", "ic_doc", "ic_search", "ic_edit", "ic_web", "ic_task" }[(int)((now / 1200) % 6)] : ToolIcon(claude.Tool);
-                        if (icon != null && (now - claude.LastToolT < 20000 || devUntil > now))
+                        string icon = mode == "thinkdots" ? null : devUntil > now && devMode == "think" ? new[] { "ic_term", "ic_doc", "ic_search", "ic_edit", "ic_web", "ic_task" }[(int)((now / 1200) % 6)] : ToolIcon(claude.Tool);
+                        if (icon != null && (now - claude.LastToolT < 20000 || (devUntil > now && devMode == "think")))
                         {   // thought bubble right next to her head, showing what Claude is doing
                             overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 30, FY + 1)));
                             overlays.Add(new KeyValuePair<string, Point>("trail1", new Point(FX + 32, FY - 4)));
@@ -1423,16 +1495,15 @@ namespace Pistache
                 case "shower": frame = "shower_" + ((now / 300) % 2); break;
                 case "sick": frame = "sick_" + breath; break;
                 case "neglected": frame = "tired_" + breath; break;
-                case "hungry":
+                case "hungry1": frame = "beg_" + breath; AddBubble(overlays, "m_eat"); break;            // a bit hungry: big cute eyes
+                case "hungry2": frame = "puppy_" + breath; AddBubble(overlays, "m_eat"); break;          // really hungry: sad
+                case "hungry3": frame = LookFrame("annoyed", new Point(CenterX, (int)py - 50 * scale), breath); AddBubble(overlays, "m_eat"); break;   // starving: cross
+                case "wantplay": frame = "please_" + ((now / 350) % 2); AddBubble(overlays, "ball"); break;   // play with me, please!
                 case "crave":
                     {
-                        frame = mode == "hungry" ? "puppy_" + breath : LookFrame("idle", new Point(CenterX + 30 * scale, (int)py), breath);
-                        string want = mode == "hungry" ? "m_eat" : (PetData.Craving == "libellule" ? "m_drag" : PetData.Craving == "jeu" ? "ball" : PetData.Craving == "calin" ? "heart" : "m_hop");
-                        Rectangle wr; Spr.Overlays.TryGetValue(want, out wr);
-                        overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 30, FY + 1)));
-                        overlays.Add(new KeyValuePair<string, Point>("trail1", new Point(FX + 32, FY - 4)));
-                        overlays.Add(new KeyValuePair<string, Point>("bubble", new Point(FX + 35, FY - 14)));
-                        overlays.Add(new KeyValuePair<string, Point>(want, new Point(FX + 35 + (15 - wr.Width) / 2, FY - 14 + (11 - wr.Height) / 2)));
+                        frame = LookFrame("idle", new Point(CenterX + 30 * scale, (int)py), breath);
+                        string cr = devCrave ?? PetData.Craving;
+                        AddBubble(overlays, cr == "libellule" ? "m_drag" : cr == "calin" ? "heart" : cr == "jeu" ? "ball" : "m_hop");
                         break;
                     }
                 case "sleep":
@@ -1496,11 +1567,13 @@ namespace Pistache
                 }
                 else
                 {
-                    bool grey = S.Tamagotchi && PetData.Neglected;
+                    bool grey = (S.Tamagotchi && PetData.Neglected) || (devUntil > now && devMode == "neglected");
                     if (grey) DrawGrey(g, Spr.Sheets[h0], dst, src, 0.7f); else g.DrawImage(Spr.Sheets[h0], dst, src, GraphicsUnit.Pixel);
                     if (fracQ > 0) DrawAlpha(g, Spr.Sheets[h0 + 1], dst, src, fracQ / 20f);
                 }
                 if (S.Tamagotchi && PetData.Dirt > 0) DrawMud(g, src, PetData.Dirt);
+                if (Spr.Stage == 8 && !IsCompanion) { Rectangle cr; if (Spr.Overlays.TryGetValue("cane", out cr)) g.DrawImage(Spr.Over, new Rectangle((FX + 38) * scale, (FY + 22) * scale, cr.Width * scale, cr.Height * scale), cr, GraphicsUnit.Pixel); }
+                if (S.Tamagotchi && !IsCompanion && !string.IsNullOrEmpty(PetData.Glasses)) { int sh2; Spr.Shifts.TryGetValue(frame, out sh2); DrawGlasses(g, PetData.Glasses, sh2); }
                 // hat simply resting on top of her two eyes
                 Rectangle hr;
                 if (hat != null && Spr.Hats.TryGetValue(hat, out hr))

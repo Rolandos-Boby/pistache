@@ -3,7 +3,7 @@
 // Usage: node proposals3.js <outDir>   → propositions3.html + sec_M..S.png
 const fs = require('fs'), path = require('path');
 const SRC = fs.readFileSync(path.join(__dirname, 'gen3.js'), 'utf8');
-let CORE = SRC.slice(0, SRC.indexOf('// small overlay sprites')).replace(/const P=\{by:[^\n]*\n/, 'const P=__P;\n');
+let CORE = SRC.slice(0, SRC.indexOf('// small overlay sprites')).replace(/(?:const|let) P=\{by:[^\n]*\n/, 'let P=__P;\n');
 const req = p => require(p.startsWith('./') ? path.join(__dirname, p.slice(2)) : p);
 function art(P) { return new Function('__P', 'require', CORE + '\nreturn {frame, png, rgb2hsl, hsl2rgb, mix, W, H};')(P, req); }
 const OY = 4;

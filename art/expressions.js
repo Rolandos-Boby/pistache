@@ -57,6 +57,9 @@ function make(frame, P, mix) {
   for (const b of [0, 1]) out['shower_' + b] = frame({ lid: 'happy', mouth: b ? 'grin' : 'smile', blush: 'K', squash: b });
   for (const b of [0, 1]) out['clean_' + b] = frame({ lid: 'sparkle', look: [0, -1], mouth: b ? 'grin' : 'smile', blush: 'K', squash: b });
   for (const b of [0, 1]) { const g = frame({ lid: 'tired', look: [0, 0], mouth: 'o', blush: 'K', sweat: 1, squash: b }); stamp(g, THERMO, 21, P.mouthY - 5 + b); out['sick_' + b] = keepShift(g, g); }
+  // asking: big cute eyes (a bit hungry), and "play with me, please!"
+  for (const b of [0, 1]) out['beg_' + b] = frame({ lid: 'sparkle', look: [0, -1], mouth: 'o', blush: 'K', squash: b });
+  for (const b of [0, 1]) out['please_' + b] = frame({ lid: 'sparkle', look: [b ? 1 : -1, -1], mouth: 'smile', blush: 'K', squash: b ? 1 : 0 });
   return out;
 }
 module.exports = { make };

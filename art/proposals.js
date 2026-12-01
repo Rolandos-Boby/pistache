@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path');
 // ---- load the generator core (palette, body, eyes, mouths, frame) with custom proportions ----
 const SRC = fs.readFileSync(path.join(__dirname, 'gen3.js'), 'utf8');
 let CORE = SRC.slice(0, SRC.indexOf('// small overlay sprites'));
-CORE = CORE.replace(/const P=\{by:[^\n]*\n/, 'const P=__P;\n')
+CORE = CORE.replace(/(?:const|let) P=\{by:[^\n]*\n/, 'let P=__P;\n')
   .replace("    return null;};\n  const ins=", "    if(P.shape && P.shape(px,py)) return 'body';\n    return null;};\n  const ins=")
   .replace("  for(let y=0;y<H;y++)for(let x=0;x<W;x++){ // arms", "  if(!P.noArms) for(let y=0;y<H;y++)for(let x=0;x<W;x++){ // arms")
   .replace("  for(const s of [-1,1]){ const hx=", "  if(!P.noArms) for(const s of [-1,1]){ const hx=");

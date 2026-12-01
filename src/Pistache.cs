@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.9.5.0")]
-[assembly: AssemblyFileVersion("0.9.5.0")]
-[assembly: AssemblyInformationalVersion("0.9.5")]
+[assembly: AssemblyVersion("0.10.0.0")]
+[assembly: AssemblyFileVersion("0.10.0.0")]
+[assembly: AssemblyInformationalVersion("0.10.0")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.9.5";   // keep in sync with the assembly attributes above
+        public const string Version = "0.10.0";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -81,8 +81,15 @@ namespace Pistache
             }
             finally { frog.DisposeTray(); }
             using (var cb = new Bitmap(96, 48)) { using (var g = Graphics.FromImage(cb)) { g.Clear(Color.FromArgb(60, 120, 80)); frog.Spr.OpenHand.Draw(g, new Rectangle(4, 8, 32, 32)); frog.Spr.GrabHand.Draw(g, new Rectangle(52, 8, 32, 32)); } cb.Save(Path.Combine(dir, "ui_cursors.png")); }
+            {   // every age with a few faces
+                string[] fr = { "idle_0_0_0", "happy_0", "beg_0", "puppy_0", "annoyed_0_0_0", "please_0", "laugh_0", "sleep_0" };
+                using (var ab = new Bitmap(fr.Length * 84, 9 * 84)) { using (var g = Graphics.FromImage(ab)) { g.Clear(Color.FromArgb(244, 241, 234)); g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                    for (int st = 0; st < 9; st++) { frog.Spr.ApplyLook(frog.PetData, st); for (int i = 0; i < fr.Length; i++) g.DrawImage(frog.Spr.Sheets[0], new Rectangle(i * 84 + 2, st * 84 + 2, 80, 80), frog.Spr.FrameRect(fr[i]), GraphicsUnit.Pixel); } }
+                    ab.Save(Path.Combine(dir, "ui_ages.png")); }
+                frog.Spr.ApplyLook(frog.PetData, 4);
+            }
             Snap(new CarnetForm(frog), Path.Combine(dir, "ui_carnet.png"));
-            Snap(new ShopForm(frog), Path.Combine(dir, "ui_shop.png"));
+            for (int ct = 0; ct < 5; ct += 3) Snap(new PixelShop(frog, ct), Path.Combine(dir, "ui_pshop" + ct + ".png"));
             Snap(new CustomizeForm(frog, true), Path.Combine(dir, "ui_look.png"));
             var pet = frog.PetData; int s0 = pet.Skin, p0 = pet.Pattern, c0 = pet.PatternColor, e0 = pet.Eyes, b0 = pet.Belly;
             pet.Skin = 2; pet.Pattern = 4; pet.PatternColor = 3; pet.Eyes = 2; pet.Belly = 1;
@@ -354,16 +361,39 @@ namespace Pistache
             original = Sheets; Base = Sheets[0];
             ShiftByIndex = new int[Frames.Count + 1];
             foreach (var kv in Frames) { int sh; if (Shifts.TryGetValue(kv.Key, out sh) && kv.Value < ShiftByIndex.Length) ShiftByIndex[kv.Value] = sh; }
+            if (m.ContainsKey("stages"))
+            {   // the 9 ages: mouth and hat position of each
+                var st = (Dictionary<string, object>)m["stages"];
+                var mouths = (object[])st["mouth"]; var hats = (object[])st["hatY"];
+                if (st.ContainsKey("ex")) { var a1 = (object[])st["ex"]; var a2 = (object[])st["eyesY"]; var a3 = (object[])st["eyeR"]; StageEyeX = new double[a1.Length]; StageEyeY = new double[a1.Length]; StageEyeR = new double[a1.Length]; for (int i = 0; i < a1.Length; i++) { StageEyeX[i] = Convert.ToDouble(a1[i]); StageEyeY[i] = Convert.ToDouble(a2[i]); StageEyeR[i] = Convert.ToDouble(a3[i]); } }
+                StageMouth = new Point[mouths.Length]; StageHatY = new int[hats.Length];
+                for (int i = 0; i < mouths.Length; i++) { var a = (object[])mouths[i]; StageMouth[i] = new Point(Convert.ToInt32(a[0]), Convert.ToInt32(a[1])); StageHatY[i] = Convert.ToInt32(hats[i]); }
+            }
             var mo = (object[])m["mouth"];
             Mouth = new Point(Convert.ToInt32(mo[0]), Convert.ToInt32(mo[1]));
         }
         // recolour the frog with the chosen look (skin, pattern, eyes, belly); the default look keeps the original sheets
-        public void ApplyLook(Pet p)
+        public Point[] StageMouth = new Point[0]; public int[] StageHatY = new int[0];
+        public double[] StageEyeX = { 9 }, StageEyeY = { 13 }, StageEyeR = { 4.6 };
+        public int Stage = 4;                       // age shown (4 = adult)
+        Dictionary<int, Bitmap> stageBase = new Dictionary<int, Bitmap>();
+        // green sheet of an age (the adult one is sheet0)
+        public Bitmap StageBase(int s)
         {
-            bool def = p == null || (p.Skin == 0 && p.Pattern == 0 && p.Eyes == 0 && p.Belly == 0);
+            if (s == 4 || s < 0 || s > 8) return Base;
+            Bitmap b; if (stageBase.TryGetValue(s, out b)) return b;
+            try { b = new Bitmap(Assembly.GetExecutingAssembly().GetManifestResourceStream("stage" + s + ".png")); } catch { b = Base; }
+            stageBase[s] = b; return b;
+        }
+        public void ApplyLook(Pet p) { ApplyLook(p, Stage); }
+        public void ApplyLook(Pet p, int stage)
+        {
+            Stage = Math.Max(0, Math.Min(8, stage));
+            bool def = Stage == 4 && (p == null || (p.Skin == 0 && p.Pattern == 0 && p.Eyes == 0 && p.Belly == 0));
             var old = Sheets;
-            Sheets = def ? original : Looks.Build(Base, p, FW, FH, Cols, ShiftByIndex, original.Length);
+            Sheets = def ? original : Looks.Build(StageBase(Stage), p ?? new Pet(), FW, FH, Cols, ShiftByIndex, original.Length, Stage);
             if (old != original && old != Sheets) foreach (var b in old) b.Dispose();
+            if (Stage < StageMouth.Length) { Mouth = StageMouth[Stage]; HatAt = new Point(HatAt.X, StageHatY[Stage]); }
         }
         // one overlay sprite scaled up (and mirrored), for the toy windows
         public Bitmap OverlayBitmap(string key, int scale, bool flip)

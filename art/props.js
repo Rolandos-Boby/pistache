@@ -116,6 +116,11 @@ P.ic_water = { pal: { W: 'E8F4FA', B: '6EC1F0', b: '4FA8D8' }, rows: ['.........
 P.ic_bed = { pal: { K: 'A0703E', W: 'F7F7F2', B: '4F8FD8' }, rows: ['oo...........', 'oKo..........', 'oKoooooooooo.', 'oKoWWoBBBBBBo', 'oKoWWoBBBBBBo', 'oKooooooooooo', 'oKo.......oKo', 'ooo.......ooo'] };
 P.tdot = { pal: { D: '5A5A6A' }, rows: ['DD', 'DD'] };
 
+P.cane = { pal: { N: 'A0703E', K: '6E4A26' }, rows: ['.oooo.', 'oNNNNo', 'oNooNo', 'oNo.oo', 'oNo...', 'oNo...', 'oNo...', 'oNo...', 'oNo...', 'oNo...', 'oNo...', 'oNo...', 'oNo...', 'oNo...', 'oNo...', 'oKo...', '.o....'] };
+
+P.mush = { pal: { R: 'D8343F', W: 'F4F4EE' }, rows: ['..oooooo..', '.oRRWRRRo.', 'oRWRRRRWRo', 'oRRRRWRRRo', '.oooooooo.', '...oWWo...', '...oWWo...', '..oooooo..'] };
+P.douche_gold = { pal: { G: 'C9952B', H: 'F2C94C', B: '6EC1F0' }, rows: P.douche.rows };
+
 module.exports = P;
 
 // ---- mouse cursors: open hand (to take / pet) and closed hand (holding) ----

@@ -2,7 +2,7 @@
 // Usage: node proposals2.js <outDir>   → propositions2.html + sec_J/K/L.png
 const fs = require('fs'), path = require('path');
 const SRC = fs.readFileSync(path.join(__dirname, 'gen3.js'), 'utf8');
-let CORE = SRC.slice(0, SRC.indexOf('// small overlay sprites')).replace(/const P=\{by:[^\n]*\n/, 'const P=__P;\n');
+let CORE = SRC.slice(0, SRC.indexOf('// small overlay sprites')).replace(/(?:const|let) P=\{by:[^\n]*\n/, 'let P=__P;\n');
 function art(P) { return new Function('__P', 'require', CORE + '\nreturn {frame, png, PAL, rgb2hsl, hsl2rgb, mix, W, H};')(P, require); }
 const OY = 4;
 const ADULT = { by: 22 + OY, bw: 32, bh: 22, bn: 3.0, ex: 9, ey: 9 + OY, er: 6.5, eyeR: 4.6, belly: { y: 26 + OY, w: 14, h: 12 }, blush: { x: 11, y: 16 + OY, w: 3 }, mouthY: 17 + OY, mouthW: 16 };

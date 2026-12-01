@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.9.5** (décembre 2026).
+Version actuelle : **0.10.0** (décembre 2026).
 
 ---
 
@@ -59,7 +59,7 @@ Version actuelle : **0.9.5** (décembre 2026).
 
 ### Mode Tamagotchi (désactivable)
 - Création au premier lancement : nom, peau (8 couleurs), motif (taches, rayures, points, poison) + couleur, yeux, ventre, personnalité (équilibrée, joueuse, câline, gourmande, dormeuse), âge de départ.
-- Durée de vie réglable (1 jour, 1 semaine, 3 semaines, 1 mois, 1 an) : les 9 âges s'enchaînent sur cette durée (les dessins des âges ne sont pas encore dans le jeu). Exporter / importer sa grenouille (fichier .pistache) depuis Réglages › Tamagotchi. Modifiable ensuite (Réglages › Apparence). La recoloration se fait à la volée dans l'appli.
+- Durée de vie réglable (1 jour, 1 semaine, 3 semaines, 1 mois, 1 an) : les 9 âges s'enchaînent sur cette durée (chaque âge a son dessin : queue de têtard, pattes, barbe, canne… ; on commence toujours en têtard). Exporter / importer sa grenouille (fichier .pistache) depuis Réglages › Tamagotchi. Modifiable ensuite (Réglages › Apparence). La recoloration se fait à la volée dans l'appli.
 - 4 jauges : Bonheur, Ventre, Propreté, Énergie. Elles ne bougent que quand Pistache tourne ; l'énergie remonte pendant que le PC est éteint. Elle ne meurt jamais : négligée elle devient grise et grognonne ; très négligée elle tombe malade (thermomètre) → médicament.
 - « Petites pièces » : gagnées quand Claude finit une tâche, en jouant, en marquant des paniers, avec la libellule dorée, en satisfaisant ses envies. Boutique (sauterelle, libellule, libellule dorée, médicament). Carnet de santé (jauges, souvenirs, badges).
 - Nourriture : mouche (vole), sauterelle (sautille), libellule (fonce puis plane), libellule dorée (rare). Mouches automatiques de temps en temps ; envies ponctuelles (bulle).
@@ -95,6 +95,8 @@ Version actuelle : **0.9.5** (décembre 2026).
 | `art/gen3.js` | Génère toutes les images (corps, yeux, bouches, 133 images × 5 niveaux de rougeur), l'icône et `assets/manifest.json`. |
 | `art/extras.js` | Chapeaux et petites images (bulles, icônes, confettis…). |
 | `art/props.js` | Jouets et icônes du menu (trampoline, panier, pommeau, manette, canard, jauges…). |
+| `art/ages.js` | Les 9 âges : proportions et décorations (pattes, sourcils, barbes, mèche). `gen3.js` produit une planche par âge (`assets/stageN.png`). |
+| `src/Shop.cs` | Boutique en pixel art (police en pixels, rayons, achat = porter). |
 | `art/expressions.js` | Expressions ajoutées (toc toc, pleure, applaudit, yeux de chiot, mal de mer, fatiguée, douche, malade, toute propre). |
 | `art/proposals*.js` → `proposals/` (planches 1, 2, 3) | Planches de propositions visuelles envoyées pour validation (croissance, peaux, motifs, jouets, derniers âges…). |
 | `assets/` | Images générées (embarquées dans l'exe). Ne pas modifier à la main : relancer `build.ps1`. |
@@ -117,7 +119,7 @@ Données utilisateur : `%LOCALAPPDATA%\Pistache\` (`settings.ini`, `pet.ini`, `s
   Actions : `water bed bed2 think intense done victory knock fail testfail testok listen voice sleep love laugh salto annoyed angry grumpy panic seasick battery music eat gulp fly hop drag gold shower ball balldrop ballfar tugsim tramp hoop bounce dunk bonk clean dirty sick hungry drop hang tongue idle`, plus `radial settings workshop shop carnet look`.
 - `PISTACHE_DEBUG=1` : journal des changements d'animation dans `debug.log`.
 - `PISTACHE_NO_AUTOCONNECT=1` : ne touche pas aux hooks Claude au démarrage.
-- Réglages › Atelier : déclencher chaque animation ou afficher n'importe quelle image.
+- Réglages › Atelier : toutes les animations, bulles, besoins, effets et âges, classés par catégories ; et n'importe quelle image.
 
 ---
 
@@ -144,6 +146,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.10.0 : les 9 âges dans le jeu (têtard → grande ancienne, avec fête de passage), boutique en pixel art (5 rayons, acheter = porter), lunettes, pommeau doré, faim en 3 niveaux et « joue avec moi », atelier classé par catégories ; planche de propositions 4.
 - 0.9.5 : grosse bulle de réflexion, clic qui ouvre la bonne session Claude, rappels « boire de l'eau » et « aller dormir » (réglages + installateur), durée de vie réglable, personnalité, export / import de la grenouille ; planche de propositions 3 (boutique, habits, déco, coucher, visiteurs).
 - 0.9.4 : curseurs main ouverte / main fermée (Pistache, jouets, balle, douche) ; idées pour la suite dans `docs/IDEES.md`.
 

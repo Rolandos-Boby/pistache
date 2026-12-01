@@ -25,7 +25,7 @@ const mix=(a,b,t)=>[0,2,4].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+p
 
 // ---------- frog ----------
 const W=40,H=40,CX=20,OY=4;
-const P={by:22+OY,bw:32,bh:22,bn:3.0,ex:9,ey:9+OY,er:6.5,eyeR:4.6,belly:{y:26+OY,w:14,h:12},blush:{x:11,y:16+OY,w:3},mouthY:17+OY,mouthW:16};
+let P={by:22+OY,bw:32,bh:22,bn:3.0,ex:9,ey:9+OY,er:6.5,eyeR:4.6,belly:{y:26+OY,w:14,h:12},blush:{x:11,y:16+OY,w:3},mouthY:17+OY,mouthW:16};
 const se=(px,py,cx,cy,a,b,n)=>Math.pow(Math.abs((px-cx)/a),n)+Math.pow(Math.abs((py-cy)/b),n)<=1;
 
 function body(){
@@ -33,6 +33,7 @@ function body(){
   const kind=(x,y)=>{const px=x+0.5,py=y+0.5;
     if(se(px,py,CX,P.by,P.bw/2,P.bh/2,P.bn)) return 'body';
     for(const s of [-1,1]) if(Math.hypot(px-(CX+s*P.ex),py-P.ey)<=P.er) return 'bump';
+    if(P.shape && P.shape(px,py)) return 'body';
     return null;};
   const ins=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&!!kind(x,y);
   const bellyIn=(x,y)=>se(x+0.5,y+0.5,CX,P.belly.y,P.belly.w/2,P.belly.h/2,2);
@@ -48,11 +49,11 @@ function body(){
       if(!bellyIn(x-1,y)||!bellyIn(x+1,y)) c='e'; if(!bellyIn(x,y+1)) c='n';}
     g[y][x]=c;
   }
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){ // arms
+  if(!P.noArms) for(let y=0;y<H;y++)for(let x=0;x<W;x++){ // arms
     if(!g[y][x]||bellyIn(x,y)) continue; if(y+0.5<P.belly.y-P.belly.h*0.1) continue;
     if((bellyIn(x+1,y)&&x+0.5<CX)||(bellyIn(x-1,y)&&x+0.5>CX)) g[y][x]='o';
   }
-  for(const s of [-1,1]){ const hx=CX+s*(P.belly.w/2-1.5), hy=P.by+P.bh/2-1;
+  if(!P.noArms) for(const s of [-1,1]){ const hx=CX+s*(P.belly.w/2-1.5), hy=P.by+P.bh/2-1;
     for(const dx of [-1,0,1]){const x=Math.floor(hx+dx),y=Math.floor(hy); if(g[y]&&g[y][x]) g[y][x]=dx===0?'T':'t';} }
   const o=g.map(r=>r.slice());
   for(let y=0;y<H;y++)for(let x=0;x<W;x++) if(!g[y][x]&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>g[y+b]&&g[y+b][x+a])) o[y][x]='o';
@@ -138,7 +139,7 @@ function mouth(g,type){
 }
 function stampS(g,rows,x0,y0){rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!=='.'&&g[y0+y]&&x0+x>=0&&x0+x<W) g[y0+y][x0+x]=c;}));}
 
-const BASE=body();
+let BASE=body(), DECOR=null;   // DECOR: age decorations (brows, beard, legs…) drawn on each frame
 // spec: {lid, look, mouth, blush:'k'|'K'|null, anger, sweat, red, squash, stretch}
 function frame(spec){
   const g=BASE.map(r=>r.slice());
@@ -148,6 +149,7 @@ function frame(spec){
   const top=Math.floor(P.ey-P.er);
   if(spec.anger) stampS(g,['.X.X.','XX.XX','.....','XX.XX','.X.X.'],Math.round(CX+P.ex+P.er-2),Math.max(0,top-2));
   if(spec.sweat) stampS(g,['.B.','BBb','BBb','.b.'],Math.round(CX-P.ex-P.er-1),Math.floor(P.ey-1));
+  if(DECOR) DECOR(g,spec);
   let out=g;
   if(spec.red){ out=out.map(r=>r.map(c=>c in REDS? heat(PAL[c],spec.red) : c)); }
   out=out.map(r=>r.map(c=>!c?'':(c.length===6?c:PAL[c])));
@@ -180,6 +182,7 @@ const OVER={
 const overGrid=(rows)=>{const h=rows.length,w=Math.max(...rows.map(r=>r.length));return Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>{const c=rows[y][x]; return !c||c==='.'?'':PAL[c];}));};
 
 // ---------- build all frames ----------
+function buildFrames(){
 const frames={};
 const dirs=[-1,0,1];
 for(const dx of dirs)for(const dy of dirs)for(const b of [0,1]){
@@ -221,6 +224,9 @@ frames.dance_1=shear(frame({lid:'happy',mouth:'grin',blush:'K',squash:1}),1);
 
 // validated expressions (board G) and Tamagotchi faces
 Object.assign(frames, EXPR.make(frame, P, mix));
+return frames;
+}
+const frames=buildFrames();
 
 // ---------- pack ----------
 const names=Object.keys(frames), cols=10, rows=Math.ceil(names.length/cols);
@@ -250,6 +256,23 @@ sheets.forEach((s,k)=>fs.writeFileSync(path.join(out,'sheet'+k+'.png'),png(s)));
 fs.writeFileSync(path.join(out,'overlays.png'),png(strip));
 fs.writeFileSync(path.join(out,'hats.png'),png(hatStrip));
 compSheets.forEach((s,k)=>fs.writeFileSync(path.join(out,'comp'+k+'.png'),png(s)));
+// the 9 ages: one sheet each (green only; the app makes the redder copies), same frame order as the adult
+{
+  const { STAGES } = require('./ages.js');
+  const P0 = P;
+  manifest.stages = { adult: 4, names: STAGES.map(st => st.name), mouth: [], hatY: [], eyesY: [], ex: [], eyeR: [] };
+  STAGES.forEach((st, si) => {
+    P = st.P; BASE = body(); DECOR = st.decor || null;
+    manifest.stages.mouth.push([CX, P.mouthY + 3]); manifest.stages.hatY.push(Math.floor(P.ey - P.er) + 2); manifest.stages.eyesY.push(P.ey); manifest.stages.ex.push(P.ex); manifest.stages.eyeR.push(P.eyeR);
+    if (si === 4) return;
+    const fr = buildFrames();
+    const sh = Array.from({ length: rows * H }, () => Array(cols * W).fill(''));
+    names.forEach((n, i) => { const fx = (i % cols) * W, fy = Math.floor(i / cols) * H; (fr[n] || []).forEach((r, y) => r.forEach((v, x) => { if (v) sh[fy + y][fx + x] = v; })); });
+    fs.writeFileSync(path.join(out, 'stage' + si + '.png'), png(sh));
+    if (process.argv[3] === 'ages') fs.writeFileSync(path.join(out, 'age' + si + '.png'), png([fr.idle_0_0_0, fr.happy_0, fr.knock_0, fr.laugh_0].reduce((a, g) => a.map((r, y) => r.concat([''], g[y]))), 6, 'F4F1EA'));
+  });
+  P = P0; BASE = body(); DECOR = null;
+}
 fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,1));
 // app icon (.ico with PNG entries) from the neutral frame
 {

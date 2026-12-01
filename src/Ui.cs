@@ -156,7 +156,9 @@ namespace Pistache
             workshop.Show(); workshop.Activate();
         }
         ShopForm shop; CarnetForm carnet; CustomizeForm look;
-        public void ShowShop() { if (shop == null || shop.IsDisposed) shop = new ShopForm(frog); shop.Show(); shop.Activate(); }
+        PixelShop pshop;
+        public void ShowShop() { ShowShop(0); }
+        public void ShowShop(int category) { if (pshop == null || pshop.IsDisposed) pshop = new PixelShop(frog, category); else pshop.ShowTab(category); pshop.Show(); pshop.WindowState = FormWindowState.Normal; pshop.Activate(); }
         public void ShowCarnet() { if (carnet == null || carnet.IsDisposed) carnet = new CarnetForm(frog); carnet.Show(); carnet.Activate(); }
         public void ShowCustomize(bool first = false) { if (look == null || look.IsDisposed) look = new CustomizeForm(frog, first); look.Show(); look.Activate(); }
         public void ShowHats()
@@ -290,7 +292,7 @@ namespace Pistache
             Text = "Pistache - Chapeaux"; Icon = f.AppIcon;
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
             BackColor = Theme.Cream; DoubleBuffered = true; AutoScaleMode = AutoScaleMode.None;
-            keys.Add("auto"); keys.Add("none"); keys.AddRange(f.Spr.HatOrder);
+            keys.Add("auto"); keys.Add("none"); foreach (var hk in f.Spr.HatOrder) if (f.PetData.Count("own:hat_" + hk) > 0 || f.S.Hat == hk || !f.S.Tamagotchi) keys.Add(hk);
             foreach (var k in keys)
             {
                 string hat = k == "auto" ? Sprites.ResolveHat("auto") : (k == "none" ? null : k);

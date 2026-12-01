@@ -72,23 +72,25 @@ namespace Pistache
                         int fi = i; var b = Add(icons[i], delegate { Close(); frog.FeedFromMenu(fi); });
                         if (i > 0) { b.Count = p.Count(Pet.FoodKeys[i]); b.Off = b.Count <= 0; }
                     }
-                    Add("btn_shop", delegate { Close(); frog.ShowShop(); });
+                    Add("btn_shop", delegate { Close(); frog.ShowShop(0); });
                     break;
                 case "play":
                     Add("m_back", delegate { Go("root"); });
                     Add("ball", delegate { Close(); frog.PlayBall(); });
                     Add("m_tramp", delegate { frog.ToggleTrampoline(); Go("play"); }).On = frog.TrampolineOn;
                     Add("m_hoop", delegate { frog.ToggleHoop(); Go("play"); }).On = frog.HoopOn;
+                    Add("btn_shop", delegate { Close(); frog.ShowShop(1); });
                     break;
                 case "care":
                     Add("m_back", delegate { Go("root"); });
                     Add("douche", delegate { Close(); frog.StartShower(); });
                     var med = Add("m_pill", delegate { Close(); frog.GiveMedicine(); }); med.Count = p.Count("medicament"); med.Off = !p.Sick && med.Count <= 0;
                     Add("btn_book", delegate { Close(); frog.ShowCarnet(); });
+                    Add("btn_shop", delegate { Close(); frog.ShowShop(2); });
                     break;
                 case "dress":
                     Add("m_back", delegate { Go("root"); });
-                    Add("m_dress", delegate { Close(); frog.ShowHats(); });
+                    Add("m_dress", delegate { Close(); frog.ShowShop(3); });             // hats and accessories: in the shop
                     Add("m_palette", delegate { Close(); frog.ShowCustomize(); });
                     break;
             }
@@ -248,14 +250,28 @@ namespace Pistache
         FrogForm frog;
         ListBox frames;
         PictureBox preview;
+        // every test, sorted by theme: { "#Category" } starts a group, then { key, label }
         static readonly string[][] EventList = {
-            new[] { "think", "Réfléchit (bulle)" }, new[] { "intense", "Réfléchit très fort" }, new[] { "done", "Claude a fini" }, new[] { "victory", "Danse de victoire" },
-            new[] { "knock", "Permission : toc toc" }, new[] { "fail", "Commande échouée" }, new[] { "testfail", "Tests ratés : pleure" }, new[] { "testok", "Tests réussis : applaudit" },
-            new[] { "listen", "Écoute (frappe)" }, new[] { "voice", "Écoute (micro)" }, new[] { "sleep", "Dodo" }, new[] { "love", "Câlin" },
-            new[] { "laugh", "Fou rire" }, new[] { "salto", "Salto" }, new[] { "annoyed", "Agacée" }, new[] { "angry", "En colère" },
-            new[] { "grumpy", "Vexée (chute)" }, new[] { "panic", "Panique" }, new[] { "seasick", "Mal de mer" }, new[] { "battery", "Batterie faible" },
-            new[] { "music", "Danse (musique)" }, new[] { "eat", "Bouche grande ouverte" }, new[] { "gulp", "Gobe un fichier" }, new[] { "fly", "Mouche" },
-            new[] { "drop", "Tomber du haut" }, new[] { "hang", "S'accrocher (langue)" }, new[] { "tongue", "Langue sur la souris" }, new[] { "idle", "Revenir à la normale" },
+            new[] { "#Avec Claude" }, new[] { "think", "Réfléchit (icônes)" }, new[] { "thinkdots", "Réfléchit (points)" }, new[] { "intense", "Réfléchit très fort" },
+            new[] { "done", "Claude a fini" }, new[] { "victory", "Danse de victoire" }, new[] { "knock", "Toc toc (permission)" }, new[] { "fail", "Commande échouée" },
+            new[] { "testfail", "Tests ratés : pleure" }, new[] { "testok", "Tests réussis" }, new[] { "listen", "Écoute (frappe)" }, new[] { "voice", "Écoute (micro)" },
+            new[] { "#Besoins (Tamagotchi)" }, new[] { "hungry1", "Petit creux (yeux mignons)" }, new[] { "hungry2", "Très faim (triste)" }, new[] { "hungry3", "Affamée (fâchée)" },
+            new[] { "wantplay", "Joue avec moi !" }, new[] { "cravefood", "Envie : sauterelle" }, new[] { "cravedrag", "Envie : libellule" }, new[] { "cravecalin", "Envie : câlin" },
+            new[] { "sickface", "Malade" }, new[] { "neglected", "Délaissée (grise)" }, new[] { "dirty", "Sale (vraiment)" }, new[] { "grow", "Fête : nouvel âge" },
+            new[] { "#Bien-être" }, new[] { "water", "Boire de l'eau" }, new[] { "bed", "Aller dormir" }, new[] { "bed2", "Aller dormir (+1 h, fâchée)" },
+            new[] { "battery", "Batterie faible" }, new[] { "music", "Danse (musique)" }, new[] { "sleep", "Dodo" },
+            new[] { "#Humeurs" }, new[] { "love", "Câlin" }, new[] { "laugh", "Fou rire" }, new[] { "salto", "Salto" }, new[] { "annoyed", "Agacée" },
+            new[] { "angry", "En colère" }, new[] { "grumpy", "Vexée (chute)" }, new[] { "panic", "Panique" }, new[] { "seasick", "Mal de mer" },
+            new[] { "#Manger" }, new[] { "fly", "Mouche" }, new[] { "hop", "Sauterelle" }, new[] { "drag", "Libellule" }, new[] { "gold", "Libellule dorée" },
+            new[] { "eat", "Bouche grande ouverte" }, new[] { "gulp", "Gobe un fichier" },
+            new[] { "#Jouets et soins" }, new[] { "ball", "Balle en main" }, new[] { "balldrop", "Lâcher la balle" }, new[] { "ballfar", "Balle loin" }, new[] { "tugsim", "Pendule (langue)" },
+            new[] { "tramp", "Trampoline on/off" }, new[] { "bounce", "Tomber sur le trampoline" }, new[] { "hoop", "Panier on/off" }, new[] { "dunk", "Panier marqué" },
+            new[] { "bonk", "Rebond sur l'arceau" }, new[] { "shower", "Douche" }, new[] { "showerface", "Tête sous la douche" }, new[] { "clean", "Toute propre" },
+            new[] { "#Corps" }, new[] { "drop", "Tomber du haut" }, new[] { "hang", "S'accrocher (langue)" }, new[] { "tongue", "Langue sur la souris" }, new[] { "idle", "Revenir à la normale" },
+            new[] { "#Petits effets" }, new[] { "hearts", "Cœurs" }, new[] { "sparkles", "Brillances" }, new[] { "confetti", "Confettis" }, new[] { "coin", "Pièce" },
+            new[] { "ha", "« Ha ha »" }, new[] { "steam", "Vapeur + sueur" },
+            new[] { "#Âges (aperçu)" }, new[] { "age0", "Têtard" }, new[] { "age1", "Têtard à pattes" }, new[] { "age2", "Grenouillette" }, new[] { "age3", "Ado" },
+            new[] { "age4", "Adulte" }, new[] { "age5", "Mûre" }, new[] { "age6", "Ancienne" }, new[] { "age7", "Vieille sage" }, new[] { "age8", "Grande ancienne" }, new[] { "agereal", "Son vrai âge" },
         };
 
         public Workshop(FrogForm f)
@@ -264,25 +280,40 @@ namespace Pistache
             Text = "Pistache - Atelier d'animations"; Icon = f.AppIcon;
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
             BackColor = Theme.Cream; Font = Theme.Font(9f, false); AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(760, 560);
-            Controls.Add(new Label { Text = "Événements", Location = new Point(16, 12), AutoSize = true, Font = Theme.Font(11f, true), ForeColor = Theme.GreenDark });
-            for (int i = 0; i < EventList.Length; i++)
+            ClientSize = new Size(860, 600);
+            Controls.Add(new Label { Text = "Tout tester", Location = new Point(16, 12), AutoSize = true, Font = Theme.Font(11f, true), ForeColor = Theme.GreenDark });
+            var list = new Panel { Location = new Point(10, 40), Size = new Size(500, 550), AutoScroll = true, BackColor = Theme.Cream };
+            Controls.Add(list);
+            int y = 0, col = 0;
+            foreach (var e in EventList)
             {
-                string key = EventList[i][0];
-                var b = new CuteButton(EventList[i][1], false) { Location = new Point(16 + (i % 2) * 196, 40 + (i / 2) * 36), Width = 188, Height = 30, Font = Theme.Font(8.5f, true) };
-                b.Click += delegate { frog.DevTrigger(key); };
-                Controls.Add(b);
+                if (e.Length == 1)
+                {   // category title
+                    if (col != 0) { y += 34; col = 0; }
+                    y += 6;
+                    list.Controls.Add(new Label { Text = e[0].Substring(1), Location = new Point(6, y), AutoSize = true, Font = Theme.Font(10f, true), ForeColor = Theme.GreenDark });
+                    y += 24; continue;
+                }
+                string key = e[0];
+                var b = new CuteButton(e[1], false) { Location = new Point(6 + col * 158, y), Width = 152, Height = 30, Font = Theme.Font(8.3f, true) };
+                b.Click += delegate
+                {
+                    frog.DevTrigger(key);
+                };
+                list.Controls.Add(b);
+                col++; if (col == 3) { col = 0; y += 34; }
             }
-            Controls.Add(new Label { Text = "Images (" + f.Spr.Frames.Count + ")", Location = new Point(420, 12), AutoSize = true, Font = Theme.Font(11f, true), ForeColor = Theme.GreenDark });
-            frames = new ListBox { Location = new Point(420, 40), Size = new Size(150, 470), Font = Theme.Font(9f, false), BorderStyle = BorderStyle.FixedSingle };
+            list.Controls.Add(new Panel { Location = new Point(0, y + 40), Size = new Size(1, 8) });
+            Controls.Add(new Label { Text = "Images (" + f.Spr.Frames.Count + ")", Location = new Point(526, 12), AutoSize = true, Font = Theme.Font(11f, true), ForeColor = Theme.GreenDark });
+            frames = new ListBox { Location = new Point(526, 40), Size = new Size(150, 540), Font = Theme.Font(9f, false), BorderStyle = BorderStyle.FixedSingle };
             var names = new List<string>(f.Spr.Frames.Keys); names.Sort();
             foreach (var n in names) frames.Items.Add(n);
-            preview = new PictureBox { Location = new Point(582, 40), Size = new Size(160, 160), BackColor = Theme.Card, BorderStyle = BorderStyle.FixedSingle };
+            preview = new PictureBox { Location = new Point(688, 40), Size = new Size(160, 160), BackColor = Theme.Card, BorderStyle = BorderStyle.FixedSingle };
             frames.SelectedIndexChanged += delegate { ShowPreview(); };
-            var show = new CuteButton("Afficher sur Pistache", true) { Location = new Point(582, 210), Width = 160, Height = 32 };
+            var show = new CuteButton("Afficher sur Pistache", true) { Location = new Point(688, 210), Width = 160, Height = 32 };
             show.Click += delegate { if (frames.SelectedItem != null) frog.DevShowFrame((string)frames.SelectedItem); };
             Controls.Add(frames); Controls.Add(preview); Controls.Add(show);
-            Controls.Add(new Label { Text = "Chaque animation dure quelques secondes,\npuis Pistache reprend sa vie normale.", Location = new Point(582, 254), Size = new Size(170, 60), ForeColor = Theme.Muted });
+            Controls.Add(new Label { Text = "Chaque animation dure quelques secondes, puis Pistache reprend sa vie normale.\n\nÂges : l'aperçu reste jusqu'à « Son vrai âge ».", Location = new Point(688, 254), Size = new Size(165, 160), ForeColor = Theme.Muted });
         }
         void ShowPreview()
         {

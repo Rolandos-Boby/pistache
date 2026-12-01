@@ -34,6 +34,15 @@ namespace Pistache
             for (int k = 0; k < 5; k++) { double h, s, l; ToHsl(BaseGreens[k], out h, out s, out l); o[k] = FromHsl(p[0], Math.Min(1, s * p[1]), Math.Max(0, Math.Min(1, l + p[2]))); }
             return o;
         }
+        // young ones are a deeper green, old ones a bit faded
+        public static int[] AgeSkin(int[] skin, int stage)
+        {
+            double dl = stage == 0 ? -0.07 : stage == 1 ? -0.04 : 0, sm = stage == 5 ? 0.8 : stage >= 6 ? 0.6 : 1;
+            if (dl == 0 && sm == 1) return skin;
+            var o = new int[skin.Length];
+            for (int k = 0; k < skin.Length; k++) { double h, s, l; ToHsl(skin[k], out h, out s, out l); o[k] = FromHsl(h - (stage >= 5 ? 4 : 0), s * sm, Math.Max(0, Math.Min(1, l + dl))); }
+            return o;
+        }
         // warm towards red (the angry / effort colour), always through the short way around the colour wheel
         public static int Heat(int rgb, double t)
         {
@@ -79,12 +88,12 @@ namespace Pistache
         }
 
         // build the 5 heat levels of the sprite sheet with this frog's look
-        public static Bitmap[] Build(Bitmap source, Pet p, int fw, int fh, int cols, int[] shiftByIndex, int heats)
+        public static Bitmap[] Build(Bitmap source, Pet p, int fw, int fh, int cols, int[] shiftByIndex, int heats, int stage = 4)
         {
             int w = source.Width, h = source.Height;
             var src = source.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
             var px = new int[w * h]; Marshal.Copy(src.Scan0, px, 0, px.Length); source.UnlockBits(src);
-            int[] skin = Skin(p.Skin), eyes = EyeColors[Math.Max(0, Math.Min(EyeColors.Length - 1, p.Eyes))], belly = BellyColors[Math.Max(0, Math.Min(BellyColors.Length - 1, p.Belly))];
+            int[] skin = AgeSkin(Skin(p.Skin), stage), eyes = EyeColors[Math.Max(0, Math.Min(EyeColors.Length - 1, p.Eyes))], belly = BellyColors[Math.Max(0, Math.Min(BellyColors.Length - 1, p.Belly))];
             int pat = PatternColor(p, skin);
             var map = new Dictionary<int, int>();
             for (int k = 0; k < 5; k++) map[BaseGreens[k]] = k;            // value = skin index
@@ -133,16 +142,16 @@ namespace Pistache
         protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST; return cp; } }
         protected override bool ShowWithoutActivation { get { return true; } }
         // round shower head held by its handle (the cursor), lots of separate little drops falling in a cone
-        public void Draw(Sprites spr, Point cur, int s, long now)
+        public void Draw(Sprites spr, Point cur, int s, long now, bool gold = false)
         {
             const int W = 30, H = 84, HX = 7, HY = 1;
             using (var bmp = new Bitmap(W * s, H * s, PixelFormat.Format32bppArgb))
             using (var g = Graphics.FromImage(bmp))
             {
                 g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                Rectangle hd = spr.Overlays["douche"], d1 = spr.Overlays["wdot"], d2 = spr.Overlays["wdot2"];
+                Rectangle hd = spr.Overlays[gold && spr.Overlays.ContainsKey("douche_gold") ? "douche_gold" : "douche"], d1 = spr.Overlays["wdot"], d2 = spr.Overlays["wdot2"];
                 double t = now / 1000.0;
-                for (int i = 0; i < 34; i++)
+                for (int i = 0; i < (gold ? 52 : 34); i++)
                 {
                     double ph = (i * 0.618034) % 1.0, k = (t * 1.25 + ph) % 1.0;
                     int col = (i * 5) % 11 - 5;                       // -5..5 under the holes
@@ -281,7 +290,7 @@ namespace Pistache
     // ------------------------------------------------------------------ look (also the creation window on first launch)
     class CustomizeForm : Form
     {
-        FrogForm frog; Pet draft; PictureBox preview; TextBox name; bool first; int startAge = 2;
+        FrogForm frog; Pet draft; PictureBox preview; TextBox name; bool first;
         public CustomizeForm(FrogForm f, bool firstTime)
         {
             frog = f; first = firstTime;
@@ -289,7 +298,7 @@ namespace Pistache
             draft = new Pet { Name = p.Name, Skin = p.Skin, Pattern = p.Pattern, PatternColor = p.PatternColor, Eyes = p.Eyes, Belly = p.Belly, Personality = p.Personality };
             Text = first ? "Bienvenue ! Crée ta grenouille" : "Apparence de " + p.Name; Icon = f.AppIcon;
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Theme.Cream; Font = Theme.Font(9.5f, false); AutoScaleMode = AutoScaleMode.None; ClientSize = new Size(720, first ? 640 : 570);
+            BackColor = Theme.Cream; Font = Theme.Font(9.5f, false); AutoScaleMode = AutoScaleMode.None; ClientSize = new Size(720, 570);
             preview = new PictureBox { Location = new Point(20, 20), Size = new Size(220, 220), BackColor = Theme.Card, BorderStyle = BorderStyle.FixedSingle };
             Controls.Add(preview);
             Controls.Add(new Label { Text = first ? "Bienvenue !\nDonne-lui un nom et choisis son apparence. Tu pourras tout changer plus tard." : "Change son apparence quand tu veux.", Location = new Point(20, 250), Size = new Size(220, 90), ForeColor = Theme.Muted });
@@ -303,7 +312,6 @@ namespace Pistache
             y = Swatches("Couleur des yeux", x, y, Looks.EyeColors.Length, delegate (int i) { int c = Looks.EyeColors[i][0]; return Color.FromArgb((c >> 16) & 255, (c >> 8) & 255, c & 255); }, delegate { return draft.Eyes; }, delegate (int i) { draft.Eyes = i; }, Looks.EyeNames);
             y = Swatches("Couleur du ventre", x, y, Looks.BellyColors.Length, delegate (int i) { int c = Looks.BellyColors[i][0]; return Color.FromArgb((c >> 16) & 255, (c >> 8) & 255, c & 255); }, delegate { return draft.Belly; }, delegate (int i) { draft.Belly = i; }, Looks.BellyNames);
             y = Choices("Personnalité", x, y, Pet.PersonalityNames, delegate { return draft.Personality; }, delegate (int i) { draft.Personality = i; });
-            if (first) y = Choices("Âge de départ", x, y, new[] { "Têtard", "Grenouillette", "Adulte" }, delegate { return startAge; }, delegate (int i) { startAge = i; });
             var ok = new CuteButton(first ? "C'est parti !" : "Enregistrer", true) { Location = new Point(720 - 150, ClientSize.Height - 50), Width = 130 };
             ok.Click += delegate { Save(); };
             Controls.Add(ok);
@@ -348,7 +356,7 @@ namespace Pistache
         void UpdatePreview()
         {
             var spr = frog.Spr;
-            var sheets = Looks.Build(spr.Base, draft, spr.FW, spr.FH, spr.Cols, spr.ShiftByIndex, 1);
+            var sheets = Looks.Build(spr.StageBase(spr.Stage), draft, spr.FW, spr.FH, spr.Cols, spr.ShiftByIndex, 1, spr.Stage);
             var src = spr.FrameRect("idle_0_0_0");
             var b = new Bitmap(220, 220);
             using (var g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(sheets[0], new Rectangle(0, 0, 220, 220), src, GraphicsUnit.Pixel); }
@@ -361,7 +369,7 @@ namespace Pistache
             var p = frog.PetData;
             p.Name = string.IsNullOrWhiteSpace(name.Text) ? "Pistache" : name.Text.Trim();
             p.Skin = draft.Skin; p.Pattern = draft.Pattern; p.PatternColor = draft.PatternColor; p.Eyes = draft.Eyes; p.Belly = draft.Belly; p.Personality = draft.Personality;
-            if (first) p.PlaceAge(new[] { 0, 2, 4 }[startAge], frog.S.Lifespan);
+            if (first) p.PlaceAge(0, frog.S.Lifespan);          // everyone starts as a tadpole
             p.Created = true; p.Save();
             frog.Spr.ApplyLook(p);
             foreach (var f in FrogForm.All) f.Redraw();

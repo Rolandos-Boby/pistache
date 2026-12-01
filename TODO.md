@@ -37,7 +37,23 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Rappels eau / coucher (réglages + installateur)
 - ✅ Durée de vie réglable, personnalité, âge de départ, export / import
 
-## En attente de validation (proposals/propositions3.html)
+## Fait en 0.10.0
+- ✅ Les 9 âges dans le jeu (on commence toujours en têtard), fête de passage d'âge
+- ✅ Boutique en pixel art : Manger, Jouer, Soins, Habits, Déco ; acheter = porter tout de suite ; cliquer sur un objet acheté = le porter ; bouton panier dans chaque sous-menu
+- ✅ Chapeaux achetables, lunettes (rondes, rouges, soleil), pommeau doré (plus d'eau, lave 2× plus vite)
+- ✅ Faim en 3 niveaux (yeux mignons, triste, fâchée) et « joue avec moi » avec bulles
+- ✅ Atelier classé par catégories (Claude, besoins, bien-être, humeurs, manger, jouets, corps, effets, âges)
+
+## En attente de validation (proposals/propositions4.html)
+- ⏳ Écharpes épaisses (T), noeuds de couleurs (U), tenues (V : smoking, super-héroïne, salopette, collier de fleurs, pull de Noël, couronne de fleurs, casque)
+- ⏳ Tapis d'herbe + champignons rouge/jaune (W), avec un mode décoration (en dehors : la déco ne se clique pas)
+- ⏳ Coussins moelleux où elle s'enfonce (X) → puis le coucher de 23 h (bonnet de nuit, elle va chercher son coussin)
+- ⏳ Balles avec un vrai style (Y : plage, tennis, basket, foot, étoile, tête de grenouille ; petite / grosse)
+
+## Validé, à faire ensuite
+- ⏳ Jet d'eau, visiteurs rares (escargot, coccinelle, papillon, grillon), réactions par insecte (yeux en étoiles pour la dorée)
+
+## Anciennes propositions (proposals/propositions3.html)
 - ⏳ Page boutique en pixel art (rayons Manger, Jouer, Soins, Habits, Déco ; bouton panier dans chaque sous-menu)
 - ⏳ Habits : lunettes, écharpes, noeud, bonnet de nuit ; réaction contente quand on lui met un habit
 - ⏳ Déco au sol (champignon, herbe, fleur, cailloux, mare, lampe, coussins) ; coussin = elle s'y endort
