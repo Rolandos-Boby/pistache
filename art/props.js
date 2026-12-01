@@ -121,6 +121,55 @@ P.cane = { pal: { N: 'A0703E', K: '6E4A26' }, rows: ['.oooo.', 'oNNNNo', 'oNooNo
 P.mush = { pal: { R: 'D8343F', W: 'F4F4EE' }, rows: ['..oooooo..', '.oRRWRRRo.', 'oRWRRRRWRo', 'oRRRRWRRRo', '.oooooooo.', '...oWWo...', '...oWWo...', '..oooooo..'] };
 P.douche_gold = { pal: { G: 'C9952B', H: 'F2C94C', B: '6EC1F0' }, rows: P.douche.rows };
 
+
+// ---- bigger thought bubble (icons up to 15x9 fit nicely in the middle) ----
+(function () {
+  const W = 21, H = 15, g = Array.from({ length: H }, () => Array(W).fill('.'));
+  const inside = (x, y) => {
+    const px = x + 0.5, py = y + 0.5;
+    if (Math.pow(Math.abs((px - 10.5) / 10.4), 2.6) + Math.pow(Math.abs((py - 8.2) / 6.6), 2.6) <= 1) return true;
+    return Math.hypot(px - 7, py - 3.4) <= 3.2 || Math.hypot(px - 13.5, py - 3) <= 3.5;
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!inside(x, y)) continue;
+    const edge = !inside(x + 1, y) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x, y - 1);
+    g[y][x] = edge ? 'o' : (y >= H - 3 ? 'G' : 'W');
+  }
+  P.bubble2 = { pal: { W: 'FFFFFF', G: 'DDE6EC' }, rows: g.map(r => r.join('')) };
+})();
+// clearer icons: a glass of water with a big drop, a little bed
+P.ic_water = { pal: { W: 'E8F4FA', B: '6EC1F0', b: '4FA8D8' }, rows: [
+  '..........o..', '.........oBo.', 'ooooooo.oBBBo', 'oW...Wo.oBbBo', 'oBBBBBo..ooo.', 'oBbBBBo......', 'oBBBBBo......', '.oBBBo.......', '.ooooo.......'] };
+P.ic_bed = { pal: { K: 'A0703E', W: 'F7F7F2', B: '4F8FD8' }, rows: [
+  'ooo.........', 'oKo.........', 'oKo.........', 'oKoWWoooooo.', 'oKoWWoBBBBBo', 'oKooooooooKo', 'oKKKKKKKKKKo', 'oKo......oKo', 'ooo......ooo'] };
+// shop: a big gold coin with the euro sign
+P.m_shop = { pal: { Y: 'F2C94C', O: 'C9952B', W: 'FFF6C8', K: '8A5A1A' }, rows: [
+  '...ooooo...', '..oYYYYYo..', '.oYYKKKYYo.', 'oYYKYYYOYYo', 'oYKKKKYYYYo', 'oYYKYYYYYYo', 'oYKKKKYYYYo', 'oYYKYYYOYYo', '.oYYKKKYYo.', '..oYYYYYo..', '...ooooo...'] };
+// balls with a real style (validated board Y)
+P.ball_beach = { pal: { R: 'E0574A', W: 'F4F4EE', B: '4F8FD8', Y: 'F2C94C', G: '8ED15A' }, rows: ['...oooo...', '.ooRRWWoo.', '.oRRRWWWo.', 'oBBRRWWYYo', 'oBBBWWYYYo', 'oBBBGGYYYo', 'oBBGGGGYYo', '.oGGGGGGo.', '.ooGGGGoo.', '...oooo...'] };
+P.ball_tennis = { pal: { Y: 'D4E157', W: 'F4F4EE' }, rows: ['...oooo...', '.ooYYYYoo.', '.oWWYYYYo.', 'oYYWWYYYYo', 'oYYYYWYYYo', 'oYYYYWYYYo', 'oYYYWWYYYo', '.oYWWYYYo.', '.ooYYYYoo.', '...oooo...'] };
+P.ball_basket = { pal: { O: 'E8873A', k: '6E3A1A' }, rows: ['...oooo...', '.ooOOkOoo.', '.oOOOkOOo.', 'okOOOkOOko', 'oOkkkkkkOo', 'oOOOOkOOOo', 'okOOOkOOko', '.oOOOkOOo.', '.ooOOkOoo.', '...oooo...'] };
+P.ball_foot = { pal: { W: 'F4F4EE', K: '2A2A33' }, rows: ['...oooo...', '.ooWWWWoo.', '.oWWKKWWo.', 'oWKWKKWKWo', 'oWWWWWWWWo', 'oKWWKKWWKo', 'oWWKKKKWWo', '.oWWKKWWo.', '.ooWWWWoo.', '...oooo...'] };
+P.ball_star = { pal: { P: 'B38CE0', Y: 'F6D55C', W: 'FFFFFF' }, rows: ['...oooo...', '.ooPPPPoo.', '.oPPYPPPo.', 'oPPYYYPPWo', 'oPYYYYYPPo', 'oPPYYYPPPo', 'oPPYPYPPPo', '.oWPPPPPo.', '.ooPPPPoo.', '...oooo...'] };
+P.ball_frog = { pal: { G: '7BC043', W: 'FFFFFF', K: '2A2A33' }, rows: ['..oo..oo..', '.oGGooGGo.', 'oGWKGGWKGo', 'oGGGGGGGGo', 'oGGGGGGGGo', 'oGoGGGGoGo', 'oGGooooGGo', '.oGGGGGGo.', '.ooGGGGoo.', '...oooo...'] };
+// thick scarves right under the mouth (validated board T), drawn by the app
+function scarfRows(c, stripe) {
+  const sh = (h, d) => { const n = parseInt(h, 16), r = n >> 16, g = n >> 8 & 255, b = n & 255, f = v => Math.max(0, Math.min(255, Math.round(v * (1 - d)))); return ((f(r) << 16) | (f(g) << 8) | f(b)).toString(16).padStart(6, '0').toUpperCase(); };
+  const g = Array.from({ length: 14 }, () => Array(34).fill('.'));
+  const body = (x, y) => { const k = stripe && Math.floor(x / 3) % 2 === 0 ? 'S' : 'C'; return y === 1 ? 'L' : (x % 4 === 2 ? 'D' : k); };
+  for (let x = 1; x < 33; x++) { g[0][x] = 'o'; for (let y = 1; y <= 4; y++) g[y][x] = body(x, y); g[5][x] = 'o'; }
+  for (const y of [1, 2, 3, 4]) { g[y][0] = 'o'; g[y][33] = 'o'; }
+  for (let y = 4; y < 14; y++) for (let x = 21; x < 28; x++) { const edge = x === 21 || x === 27 || y === 13 || (x === 24 && y > 6); g[y][x] = edge ? 'o' : body(x, y); }
+  for (let x = 22; x < 27; x += 2) g[12][x] = 'F';
+  return { pal: { C: c, D: sh(c, 0.18), L: sh(c, -0.15), S: stripe || c, F: 'F4F4EE' }, rows: g.map(r => r.join('')) };
+}
+P.scarf_red = scarfRows('D8343F'); P.scarf_blue = scarfRows('4F8FD8'); P.scarf_yellow = scarfRows('F2C94C'); P.scarf_green = scarfRows('2F7A4A'); P.scarf_stripe = scarfRows('D8343F', 'F4F4EE');
+// bows (validated colours)
+const bow = c => ({ pal: { C: c, K: c }, rows: ['.oo...oo.', 'oCCo.oCCo', 'oCCCoCCCo', 'oCCooCCCo', 'oCCCoCCCo', 'oCCo.oCCo', '.oo...oo.'] });
+P.bow_pink = bow('F08CB0'); P.bow_red = bow('D8343F'); P.bow_blue = bow('6EC1F0'); P.bow_yellow = bow('F2C94C'); P.bow_violet = bow('B38CE0');
+// water jet nozzle
+P.jet = { pal: { G: '5FAE3A', g: '3E7F2A', B: '6EC1F0' }, rows: ['oo..........', 'oGo.........', 'oGGooooooo..', 'oGGGGGGGGGoo', 'ogggggggggBo', 'oGGooooooo..', 'oGo.........', 'oo..........'] };
+
 module.exports = P;
 
 // ---- mouse cursors: open hand (to take / pet) and closed hand (holding) ----

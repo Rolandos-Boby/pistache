@@ -452,7 +452,7 @@ namespace Pistache
             var c1 = Card("Son apparence", 2);
             AddRowText(c1, 0, "Couleurs et motif", "Peau, motif, yeux, ventre", 220);
             var look = new CuteButton("Personnaliser…", true) { Location = new Point(c1.Width - 136, 36 + 9), Width = 120, Height = 30 };
-            look.Click += delegate { if (tray != null) tray.ShowCustomize(); };
+            look.Click += delegate { if (tray != null) tray.ShowShop(4); };    // her look is chosen in the shop (Style)
             c1.Controls.Add(look); look.BringToFront();
             AddHat(c1, 1);
         }
@@ -470,7 +470,7 @@ namespace Pistache
             var shop = new CuteButton("Ouvrir", true) { Location = new Point(c2.Width - 136, 36 + 54 + 9), Width = 120, Height = 30 };
             shop.Click += delegate { if (tray != null) tray.ShowShop(); };
             c2.Controls.Add(carnet); c2.Controls.Add(shop); carnet.BringToFront(); shop.BringToFront();
-            var c4 = Card("Sa vie", 2);
+            var c4 = Card("Sa vie", 3);
             int[] spans = { 1, 7, 21, 30, 365 };
             AddStepper(c4, 0, "Durée de vie", "Temps pour aller du têtard au grand âge", spans, delegate { return frog.S.Lifespan; },
                 delegate (int v) { frog.PetData.ChangeLifespan(frog.S.Lifespan, v); frog.S.Lifespan = v; frog.S.Save(); frog.PetData.Save(); },
@@ -479,6 +479,9 @@ namespace Pistache
             var pers = new CuteButton("Changer…", false) { Location = new Point(c4.Width - 136, 36 + 54 + 9), Width = 120, Height = 30 };
             pers.Click += delegate { if (tray != null) tray.ShowCustomize(); };
             c4.Controls.Add(pers); pers.BringToFront();
+            int[] ages = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+            AddStepper(c4, 2, "Son âge", "Change-le pour la voir à chaque âge", ages, delegate { return frog.PetData.Stage; },
+                delegate (int v) { frog.PetData.PlaceAge(v, frog.S.Lifespan); frog.PetData.Save(); }, delegate (int v) { return Pet.StageNames[v]; });
             var c5 = Card("Sauvegarde", 1);
             AddRowText(c5, 0, "Emporter sa grenouille", "Pour la retrouver sur un autre ordinateur", 200);
             var exp = new CuteButton("Exporter", true) { Location = new Point(c5.Width - 236, 36 + 9), Width = 104, Height = 30 };
@@ -642,7 +645,7 @@ namespace Pistache
             hatValue = new Label { AutoSize = false, Location = new Point(16, 36 + row * 54 + 25), Size = new Size(220, 20), Font = Theme.Font(8.5f, false), ForeColor = Theme.Muted, BackColor = Color.Transparent };
             ShowHat();
             var b = new CuteButton("Choisir…", true) { Location = new Point(card.Width - 136, 36 + row * 54 + 9), Width = 120, Height = 30 };
-            b.Click += delegate { if (tray != null) tray.ShowHats(); };
+            b.Click += delegate { if (tray != null) tray.ShowShop(3); };
             card.Controls.Add(hatValue); card.Controls.Add(b); hatValue.BringToFront(); b.BringToFront();
         }
 

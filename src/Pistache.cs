@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.10.0.0")]
-[assembly: AssemblyFileVersion("0.10.0.0")]
-[assembly: AssemblyInformationalVersion("0.10.0")]
+[assembly: AssemblyVersion("0.11.0.0")]
+[assembly: AssemblyFileVersion("0.11.0.0")]
+[assembly: AssemblyInformationalVersion("0.11.0")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.10.0";   // keep in sync with the assembly attributes above
+        public const string Version = "0.11.0";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -238,6 +238,9 @@ namespace Pistache
         [DllImport("user32.dll")] public static extern bool GetIconInfo(IntPtr hIcon, ref ICONINFO info);
         [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr hIcon);
         // a real mouse cursor (with its hot spot) from a picture with transparency
+        [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
+        // Windows says a full-screen app (game, video, presentation) is in front
+        public static bool FullScreenApp() { int st; try { if (SHQueryUserNotificationState(out st) != 0) return false; } catch { return false; } return st == 2 || st == 3 || st == 4 || st == 7; }
         public static long IdleMs() { var li = new LASTINPUTINFO(); li.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO)); return GetLastInputInfo(ref li) ? (uint)Environment.TickCount - li.dwTime : 0; }
         public static Cursor MakeCursor(Bitmap bmp, int hx, int hy)
         {
@@ -376,6 +379,7 @@ namespace Pistache
         public Point[] StageMouth = new Point[0]; public int[] StageHatY = new int[0];
         public double[] StageEyeX = { 9 }, StageEyeY = { 13 }, StageEyeR = { 4.6 };
         public int Stage = 4;                       // age shown (4 = adult)
+        Dictionary<string, Bitmap[]> lookCache = new Dictionary<string, Bitmap[]>();
         Dictionary<int, Bitmap> stageBase = new Dictionary<int, Bitmap>();
         // green sheet of an age (the adult one is sheet0)
         public Bitmap StageBase(int s)
@@ -391,8 +395,15 @@ namespace Pistache
             Stage = Math.Max(0, Math.Min(8, stage));
             bool def = Stage == 4 && (p == null || (p.Skin == 0 && p.Pattern == 0 && p.Eyes == 0 && p.Belly == 0));
             var old = Sheets;
-            Sheets = def ? original : Looks.Build(StageBase(Stage), p ?? new Pet(), FW, FH, Cols, ShiftByIndex, original.Length, Stage);
-            if (old != original && old != Sheets) foreach (var b in old) b.Dispose();
+            if (def) Sheets = original;
+            else
+            {   // built once per age and look (switching back and forth stays instant, e.g. while she evolves)
+                string key = Stage + "|" + (p == null ? "" : p.Skin + "," + p.Pattern + "," + p.PatternColor + "," + p.Eyes + "," + p.Belly);
+                string look = key.Substring(key.IndexOf('|'));
+                foreach (var k in new List<string>(lookCache.Keys)) if (!k.EndsWith(look)) { foreach (var b in lookCache[k]) b.Dispose(); lookCache.Remove(k); }
+                Bitmap[] built; if (!lookCache.TryGetValue(key, out built)) { built = Looks.Build(StageBase(Stage), p ?? new Pet(), FW, FH, Cols, ShiftByIndex, original.Length, Stage); lookCache[key] = built; }
+                Sheets = built;
+            }
             if (Stage < StageMouth.Length) { Mouth = StageMouth[Stage]; HatAt = new Point(HatAt.X, StageHatY[Stage]); }
         }
         // one overlay sprite scaled up (and mirrored), for the toy windows

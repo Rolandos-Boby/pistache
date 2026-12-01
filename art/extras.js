@@ -6,6 +6,7 @@ const NOTCH = (c) => '........o' + c.repeat(7) + 'o.......';
 const fill = (rows) => { const r = rows.slice(); while (r.length && !/[^.]/.test(r[r.length - 1])) r.pop(); while (r.length && !/[^.]/.test(r[0])) r.shift(); return r; };   // no filling: the hat sits on top of her eyes
 
 const HATS = {
+  flowers: { name: 'Couronne de fleurs', pal: { P: 'F08CB0', Y: 'F6D55C', W: 'FFFFFF', B: '6EC1F0', G: '5FAE3A' }, rows: ['.oo..oo..oo..oo..oo..oo.', 'oPPooYYooPPooBBooYYooPPo', 'oPYPoYWYoPYPoBWBoYWYoPYP', '.ooGGooGGooGGooGGooGGoo.'] },
   santa: { name: 'Bonnet de Noël', pal: { X: 'D8343F', T: 'AE2B32', W: 'F4F4EE', G: 'C9D3DA' }, rows: fill([
     '...................oWWo.',
     '.................ooWWWWo',

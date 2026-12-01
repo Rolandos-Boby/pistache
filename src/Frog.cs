@@ -93,6 +93,7 @@ namespace Pistache
         // newer behaviours
         long cryUntil, clapUntil, seasickUntil, lastLoudStart, lastLoudEnd, nextBatteryCheck, nextFullCheck, lastTestOkSeen, lastTestFailSeen, dragStartAt;
         bool batteryLow, music, hiddenFull;
+        long grumbleUntil;
         double shake;
         // hanging from the tongue
         int hangPhase; long hangT; Point anchor; double ropeLen, hvx, hvy; IntPtr anchorWin;
@@ -200,6 +201,24 @@ namespace Pistache
         public void ShowWorkshop() { var m = Main; if (m != null && m.tray != null) m.tray.ShowWorkshop(); }
         public void DevShowFrame(string f) { devFrame = f; devFrameUntil = Program.NowMs() + 4000; lastKey = ""; }
         // animation workshop: trigger any behaviour for a few seconds
+        // back to a calm, default state (so any test can be played again cleanly)
+        public void DevReset()
+        {
+            long now = Program.NowMs();
+            devUntil = 0; devFrameUntil = 0; devCrave = null; DevStage = -1;
+            cryUntil = clapUntil = seasickUntil = panicUntil = angryUntil = grumpyUntil = laughUntil = joyUntil = doneUntil = danceUntil = happyUntil = 0;
+            heartsUntil = cleanUntil = scoreUntil = grumbleUntil = spitUntil = landUntil = gulpUntil = chompUntil = swallowUntil = 0;
+            waterAsk = false; bedUntil = 0; nextWater = now + S.WaterEvery * 60000L; bedNextAt = now + 3600000L;
+            forceSleep = false; agitation = 0; redness = 0; cooling = false; flipping = false; laughStart = 0; rubTime = 0;
+            if (hangPhase > 0) EndHang();
+            if (tugging) TugLetGo(now);
+            if (tonguePhase > 0) { tonguePhase = 0; TongueHide(); Cursor.Clip = Rectangle.Empty; }
+            if (ballOn) EndBall();
+            if (showerOn) EndShower();
+            if (jetOn) EndJet();
+            evolveFrom = -1; trampFun = false; upsideDown = false; bounceCount = 0; angle = 0; omega = 0; rolling = false;
+            bits.Clear(); parts.Clear(); lastActivity = now; lastKey = "";
+        }
         public void DevTrigger(string k)
         {
             long now = Program.NowMs(); Wake(); devUntil = 0; devFrameUntil = 0; devCrave = null;
@@ -264,11 +283,14 @@ namespace Pistache
                 case "showerface": dev("shower", 4000); break;
                 case "hearts": heartsUntil = now + 3000; break;
                 case "sparkles": cleanUntil = now + 2400; break;
-                case "confetti": scoreUntil = now + 2500; break;
+                case "confetti": BurstConfetti(45); break;
+                case "evolve": { int to = Math.Min(8, Spr.Stage + 1), from = Spr.Stage; if (to == from) from = to - 1; StartEvolve(from, to, now); } break;
+                case "grumble": grumbleUntil = now + 900; redness = 0.8; break;
+                case "jet": StartJet(); break;
                 case "steam": dev("intense", 5000); break;
                 case "coin": AddParticle("coin", FX + 18, FY - 2, 0, -9, 1300, 0); break;
                 case "ha": laughUntil = now + 2500; break;
-                case "grow": scoreUntil = now + 2500; heartsUntil = now + 3000; happyUntil = now + 3000; Hop(300); break;
+                case "grow": BurstConfetti(45); heartsUntil = now + 3000; happyUntil = now + 3000; Hop(300); break;
                 case "drop": platform = IntPtr.Zero; py -= 300; fallTopY = py; vy = 0; vx = 0; grounded = false; thrown = true; impactVy = 0; throwSpeed = 0; break;
                 case "hang": if (hangPhase == 0) StartHang(now); break;
                 case "tongue": if (tonguePhase == 0) StartTongue(Cursor.Position, false, now); break;
@@ -549,6 +571,7 @@ namespace Pistache
             listener.Update(now, cur);
             if (devUntil > now && devMode == "listen" && (now / 180) % 2 == 0) listener.LastKeyMs = now;
             UpdateEnvironment(now);
+            if (hiddenFull) { if (flyForm != null && flyForm.Visible) flyForm.Hide(); TongueHide(); HideToys(); return; }
             shake *= Math.Pow(0.8, dt);
             bool voice = listener.MicByClaude || (listener.MicActive && listener.ClaudeForeground) || (devUntil > now && devMode == "voice");
             bool listening = S.Listen && (voice || (listener.ClaudeForeground && now - listener.LastKeyMs < 1600));
@@ -574,7 +597,7 @@ namespace Pistache
             UpdateShower(now, dt, cur);
             UpdateBall(now, dt);
             UpdateToys(now, false);
-            if (!IsCompanion) { UpdateWellbeing(now); UpdateAge(now); }
+            if (!IsCompanion) { UpdateWellbeing(now); UpdateAge(now); UpdateConfetti(now); UpdateJet(now, dt, cur); }
             if (leaving && (px < wa.Left - Width || px > wa.Right || py > wa.Bottom + 50)) { Close(); return; }
 
             // --- cursor: annoyance, belly rubs
@@ -639,6 +662,7 @@ namespace Pistache
             else if (seasickUntil > now) next = "seasick";
             else if (laughUntil > now || flipping) next = "laugh";
             else if (showerOn && now - lastWashHit < 400) next = "shower";
+            else if (jetOn && now - lastJetHit < 300) next = "jetface";
             else if (cleanUntil > now) next = "clean";
             else if (ballInMouth) next = "chomp";
             else if (spitUntil > now) next = "snap";
@@ -665,6 +689,9 @@ namespace Pistache
             else next = "idle";
             if (leaving) next = "joy";
             if (devUntil > now && !dragging && hangPhase == 0) next = devMode == "voice" ? "listen" : devMode;
+            if ((mode == "angry" || mode == "grumpy") && next != mode && next != "angry" && next != "grumpy" && next != "attack" && !dragging && !thrown) grumbleUntil = now + 750;
+            if (grumbleUntil > now && (next == "cool" || next == "idle" || next == "annoyed" || next == "sleep" || next == "think" || next == "intense" || next == "neglected")) next = "grumble";
+            if (evolveFrom >= 0 && !dragging) next = "evolve";
             if (next != mode)
             {
                 Program.Log(ProjectName + ": " + mode + " -> " + next);
@@ -687,6 +714,7 @@ namespace Pistache
             if ((devUntil > now && devMode == "intense") || mode == "hang") target = 1; else if (mode == "annoyed") target = 0.85;
             else if (mode == "bedtime") target = bedLevel > 0 ? 0.75 : 0.35;
             else if (mode == "hungry3") target = 0.4;
+            else if (mode == "grumble") target = 0.8;
             else if (mode == "angry" || mode == "attack" || mode == "grumpy") target = 1;
             else if (mode == "intense") { int lv = IntenseLevel(now); target = lv == 3 ? 1 : lv == 2 ? 0.75 : lv == 1 ? 0.45 : 0; }
             if (mode == "annoyed" || mode == "angry" || mode == "attack" || mode == "grumpy") cooling = true;
@@ -871,7 +899,8 @@ namespace Pistache
             Native.RECT r; if (!Native.GetWindowRect(h, out r)) return false;
             var scr = Screen.FromHandle(h).Bounds;
             if (!scr.Contains(new Point(CenterX, Math.Max(scr.Top, (int)py + FeetOffset - 4)))) return false;   // only when it covers her screen
-            return r.Left <= scr.Left && r.Top <= scr.Top && r.Right >= scr.Right && r.Bottom >= scr.Bottom;
+            // covers the whole screen AND Windows says it is a full-screen app: a maximized window is not enough
+            return r.Left <= scr.Left && r.Top <= scr.Top && r.Right >= scr.Right && r.Bottom >= scr.Bottom && Native.FullScreenApp();
         }
 
         void Physics(long now, double dt, Rectangle wa)
@@ -1152,6 +1181,7 @@ namespace Pistache
             if (!showerOn) return;
             bool press = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0 || (Native.GetAsyncKeyState(0x02) & 0x8000) != 0;
             if (now > showerUntil || (Native.GetAsyncKeyState(0x1B) & 0x8000) != 0 || (press && now - showerStart > 500)) { EndShower(); return; }
+            if (!showerForm.Visible) showerForm.Show();
             showerForm.Draw(Spr, cur, scale, now, PetData.ShowerHead == "gold");
             var fr = FrogScreenRect(); int wx = cur.X - 6 * scale;      // middle of the water, under the shower head
             if (wx > fr.Left - 4 * scale && wx < fr.Right + 4 * scale && cur.Y < fr.Top + 4 * scale && cur.Y > fr.Top - 90 * scale)
@@ -1184,12 +1214,8 @@ namespace Pistache
             int want = WantedStage;
             if (want == shownStage) return;
             bool grew = shownStage >= 0 && DevStage < 0 && S.Tamagotchi && want > shownStage;
+            if (grew) { StartEvolve(shownStage, want, now); shownStage = want; return; }
             shownStage = want; Spr.ApplyLook(PetData, want); lastKey = "";
-            if (grew)
-            {   // a new age: a little party
-                scoreUntil = now + 2500; heartsUntil = now + 3000; happyUntil = now + 3000; lastActivity = now; Hop(300);
-                if (tray != null) tray.Notify(PetData.Name + " a grandi !", "Elle est maintenant : " + Pet.StageNames[want] + ".");
-            }
         }
         // glasses around her eyes, at the right place for her age
         void DrawGlasses(Graphics g, string kind, int shift)
@@ -1211,14 +1237,96 @@ namespace Pistache
             }
         }
         // something new to wear: she is delighted
+        public void RefreshLook() { Spr.ApplyLook(PetData, Spr.Stage); foreach (var f in All) f.Redraw(); }
         public void Celebrate() { long now = Program.NowMs(); cleanUntil = now + 2000; heartsUntil = now + 2600; happyUntil = now + 2200; Wake(); lastKey = ""; }
+        // evolution: white silhouette blinking between the old and the new shape, faster and faster, then pop!
+        int evolveFrom = -1, evolveTo; long evolveStart;
+        void StartEvolve(int from, int to, long now)
+        {
+            evolveFrom = Math.Max(0, from); evolveTo = to; evolveStart = now; lastActivity = now; forceSleep = false;
+            Spr.ApplyLook(PetData, evolveTo); Spr.ApplyLook(PetData, evolveFrom);           // both ready
+        }
+        bool EvolveWhite(long now)
+        {
+            if (evolveFrom < 0) return false;
+            long t = now - evolveStart;
+            if (t > 2600)
+            {
+                Spr.ApplyLook(PetData, evolveTo); evolveFrom = -1; lastKey = "";
+                BurstConfetti(50); heartsUntil = now + 3000; happyUntil = now + 3000; defY = -0.35; defYv = 0; Hop(320);
+                if (tray != null && DevStage < 0) tray.Notify(PetData.Name + " a grandi !", "Elle est maintenant : " + Pet.StageNames[evolveTo] + ".");
+                return false;
+            }
+            double period = Math.Max(55, 340 - t * 0.12);
+            bool newShape = ((long)(t / period)) % 2 == 1;
+            Spr.ApplyLook(PetData, newShape ? evolveTo : evolveFrom);
+            return true;
+        }
+        // confetti exploding from behind her (their own window, so nothing gets cut)
+        class Bit { public double X, Y, VX, VY; public int C; public long Until; }
+        List<Bit> bits = new List<Bit>(); OverlayForm confForm; long confLast;
+        static readonly int[] ConfColors = { 0xF08CB0, 0xF6D55C, 0x6EC1F0, 0x8ED15A, 0xB38CE0, 0xE0574A };
+        public void BurstConfetti(int n)
+        {
+            long now = Program.NowMs(); double cx = px + (FX + 20) * scale, cy = py + (FY + 18) * scale;
+            for (int i = 0; i < n; i++)
+            {
+                double ang = -Math.PI * (0.08 + 0.84 * rnd.NextDouble()), sp = (140 + rnd.Next(260)) * scale / 3.0;
+                var b = new Bit(); b.X = cx + (rnd.NextDouble() - 0.5) * 10 * scale; b.Y = cy; b.VX = Math.Cos(ang) * sp * 1.3; b.VY = Math.Sin(ang) * sp * 1.6; b.C = ConfColors[rnd.Next(ConfColors.Length)]; b.Until = now + 1400 + rnd.Next(700);
+                bits.Add(b);
+            }
+            confLast = now;
+        }
+        void UpdateConfetti(long now)
+        {
+            if (bits.Count == 0) { if (confForm != null && confForm.Visible) confForm.Hide(); return; }
+            double dt = Math.Min(0.05, (now - confLast) / 1000.0); confLast = now;
+            double grav = 700 * scale / 3.0;
+            int x0 = int.MaxValue, y0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue;
+            for (int i = bits.Count - 1; i >= 0; i--)
+            {
+                var b = bits[i]; b.VY += grav * dt; b.VX *= Math.Pow(0.6, dt); b.X += b.VX * dt; b.Y += b.VY * dt;
+                if (now > b.Until) { bits.RemoveAt(i); continue; }
+                x0 = Math.Min(x0, (int)b.X); y0 = Math.Min(y0, (int)b.Y); x1 = Math.Max(x1, (int)b.X); y1 = Math.Max(y1, (int)b.Y);
+            }
+            if (bits.Count == 0) { if (confForm != null) confForm.Hide(); return; }
+            int pad = 3 * scale; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+            if (confForm == null) confForm = new OverlayForm();
+            using (var bmp = new Bitmap(Math.Max(1, x1 - x0), Math.Max(1, y1 - y0), PixelFormat.Format32bppArgb))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                foreach (var b in bits)
+                {
+                    bool flat = ((now / 120) + (int)(b.X * 7)) % 2 == 0;
+                    using (var br = new SolidBrush(System.Drawing.Color.FromArgb(255, (b.C >> 16) & 255, (b.C >> 8) & 255, b.C & 255)))
+                        g.FillRectangle(br, (int)b.X - x0, (int)b.Y - y0, flat ? 2 * scale : scale, flat ? scale : 2 * scale);
+                }
+                Native.Present(confForm, bmp, x0, y0);
+            }
+            if (!confForm.Visible) { confForm.Show(); }
+            Native.SetWindowPos(confForm.Handle, Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);   // behind her
+        }
+        // things she wears: scarf under the mouth, bow on the side of the head
+        void DrawWearables(Graphics g, int shift)
+        {
+            if (!S.Tamagotchi || IsCompanion) return;
+            int st = Math.Min(Spr.Stage, Spr.StageEyeX.Length - 1); if (st < 0) return;
+            Rectangle r;
+            if (!string.IsNullOrEmpty(PetData.Scarf) && Spr.Stage >= 2 && Spr.Overlays.TryGetValue("scarf_" + PetData.Scarf, out r))
+                g.DrawImage(Spr.Over, new Rectangle((FX + 3) * scale, (FY + Spr.Mouth.Y - 1 + shift) * scale, r.Width * scale, r.Height * scale), r, GraphicsUnit.Pixel);
+            if (!string.IsNullOrEmpty(PetData.Bow) && Spr.Overlays.TryGetValue("bow_" + PetData.Bow, out r))
+            {
+                int bx = (int)(20 - Spr.StageEyeX[st] - 6), by = (int)(Spr.StageEyeY[st] - Spr.StageEyeR[st] - 4) + shift;
+                g.DrawImage(Spr.Over, new Rectangle((FX + bx) * scale, (FY + by) * scale, r.Width * scale, r.Height * scale), r, GraphicsUnit.Pixel);
+            }
+        }
         void AddBubble(List<KeyValuePair<string, Point>> overlays, string icon)
         {
-            overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 30, FY + 1)));
-            overlays.Add(new KeyValuePair<string, Point>("trail1", new Point(FX + 32, FY - 4)));
-            overlays.Add(new KeyValuePair<string, Point>("bubble", new Point(FX + 35, FY - 14)));
-            Rectangle ir;
-            if (icon != null && Spr.Overlays.TryGetValue(icon, out ir)) overlays.Add(new KeyValuePair<string, Point>(icon, new Point(FX + 35 + (15 - ir.Width) / 2, FY - 14 + (11 - ir.Height) / 2)));
+            overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 29, FY + 2)));
+            overlays.Add(new KeyValuePair<string, Point>("trail1", new Point(FX + 30, FY - 3)));
+            overlays.Add(new KeyValuePair<string, Point>("bubble2", new Point(FX + 29, FY - 19)));
+            Rectangle ir;   // the icon right in the middle of the bubble (inside: 19 x 11)
+            if (icon != null && Spr.Overlays.TryGetValue(icon, out ir)) overlays.Add(new KeyValuePair<string, Point>(icon, new Point(FX + 29 + (21 - ir.Width) / 2, FY - 19 + 1 + (13 - ir.Height) / 2)));
         }
         // drink some water every N minutes of work; go to bed: a short reminder each hour after bed time
         void UpdateWellbeing(long now)
@@ -1321,11 +1429,7 @@ namespace Pistache
             {   bool l = rnd.Next(2) == 0; AddParticle("drop", l ? FX + 8 : FX + 28, FY + 16, l ? -6 : 6, -4, 1100, 40); nextDrop = now + 160; }
             if (mode == "music" && now > nextNote)
             {   nextNote = now + 500; bool l = rnd.Next(2) == 0; AddParticle("note", l ? FX - 2 : FX + 36, FY + 2 + rnd.Next(8), l ? -4 : 4, -8, 1300, 0); }
-            if (mode == "dance" && now > nextConfetti)
-            {
-                nextConfetti = now + 60;
-                AddParticle("conf" + (1 + rnd.Next(4)), 2 + rnd.Next(CW - 4), 0, (rnd.NextDouble() - 0.5) * 8, 6 + rnd.Next(6), 1600, 12);
-            }
+            if (mode == "dance" && now > nextConfetti) { nextConfetti = now + 700; BurstConfetti(18); }
             for (int i = parts.Count - 1; i >= 0; i--)
             {
                 var p = parts[i]; p.VY += p.Grav * dt; p.X += p.VX * dt; p.Y += p.VY * dt;
@@ -1340,11 +1444,6 @@ namespace Pistache
             {   // all clean: little sparkles around her
                 nextSpark = now + 120;
                 AddParticle(rnd.Next(3) == 0 ? "spark" : "spark2", FX + 1 + rnd.Next(36), FY + 4 + rnd.Next(30), 0, -3, 420, 0);
-            }
-            if (scoreUntil > now && now > nextConfetti)
-            {   // basket!
-                nextConfetti = now + 50;
-                AddParticle("conf" + (1 + rnd.Next(4)), 2 + rnd.Next(CW - 4), 0, (rnd.NextDouble() - 0.5) * 8, 6 + rnd.Next(6), 1600, 12);
             }
         }
         int IntenseLevel(long now)
@@ -1444,13 +1543,13 @@ namespace Pistache
                 case "seasick": frame = "seasick_" + ((now / 420) % 2); break;
                 case "battery":
                     frame = "tired_" + breath;
-                    overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 30, FY + 1)));
-                    overlays.Add(new KeyValuePair<string, Point>("trail1", new Point(FX + 32, FY - 4)));
-                    overlays.Add(new KeyValuePair<string, Point>("bubble", new Point(FX + 35, FY - 14)));
-                    overlays.Add(new KeyValuePair<string, Point>("ic_batt", new Point(FX + 38, FY - 12)));
+                    AddBubble(overlays, "ic_batt");
                     break;
                 case "music": frame = "dance_" + ((now / 380) % 2); break;
                 case "hang": frame = "attack"; break;
+                case "grumble": frame = "grumble_" + ((now / 120) % 2); break;
+                case "evolve": frame = "idle_0_0_0"; break;
+                case "jetface": frame = now - jetHitStart < 700 ? "grumble_1" : "laugh_" + ((now / 130) % 2); break;
                 case "tug": frame = "attack"; break;
                 case "clean": frame = "clean_" + ((now / 300) % 2); break;
                 case "alert":
@@ -1465,17 +1564,13 @@ namespace Pistache
                         string icon = mode == "thinkdots" ? null : devUntil > now && devMode == "think" ? new[] { "ic_term", "ic_doc", "ic_search", "ic_edit", "ic_web", "ic_task" }[(int)((now / 1200) % 6)] : ToolIcon(claude.Tool);
                         if (icon != null && (now - claude.LastToolT < 20000 || (devUntil > now && devMode == "think")))
                         {   // thought bubble right next to her head, showing what Claude is doing
-                            overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 30, FY + 1)));
-                            overlays.Add(new KeyValuePair<string, Point>("trail1", new Point(FX + 32, FY - 4)));
-                            overlays.Add(new KeyValuePair<string, Point>("bubble", new Point(FX + 35, FY - 14)));
-                            Rectangle ir; Spr.Overlays.TryGetValue(icon, out ir);
-                            overlays.Add(new KeyValuePair<string, Point>(icon, new Point(FX + 35 + (15 - ir.Width) / 2, FY - 14 + (11 - ir.Height) / 2)));
+                            AddBubble(overlays, icon);
                         }
                         else
                         {   // no known tool: the big bubble anyway, with little dots bouncing (she is thinking)
                             AddBubble(overlays, null);
                             int ph = (int)((now / (mode == "intense" ? 200 : 300)) % 4);
-                            for (int i = 0; i < 3; i++) overlays.Add(new KeyValuePair<string, Point>("tdot", new Point(FX + 35 + 3 + i * 4, FY - 14 + 5 - (ph == i ? 1 : 0))));
+                            for (int i = 0; i < 3; i++) overlays.Add(new KeyValuePair<string, Point>("tdot", new Point(FX + 29 + 5 + i * 4, FY - 19 + 7 - (ph == i ? 1 : 0))));
                         }
                         break;
                     }
@@ -1501,7 +1596,7 @@ namespace Pistache
                 case "wantplay": frame = "please_" + ((now / 350) % 2); AddBubble(overlays, "ball"); break;   // play with me, please!
                 case "crave":
                     {
-                        frame = LookFrame("idle", new Point(CenterX + 30 * scale, (int)py), breath);
+                        frame = "beg_" + breath;
                         string cr = devCrave ?? PetData.Craving;
                         AddBubble(overlays, cr == "libellule" ? "m_drag" : cr == "calin" ? "heart" : cr == "jeu" ? "ball" : "m_hop");
                         break;
@@ -1520,6 +1615,7 @@ namespace Pistache
             if (devFrameUntil > now) frame = devFrame;
             if (mode == "sleep" && now - modeSince < 50) nextPeek = now + 8000;
 
+            bool whiteOut = !IsCompanion && EvolveWhite(now);
             float rot = flipping ? (float)(flipDir * 360.0 * Math.Min(1.0, (now - flipStart) / 580.0)) : (float)NormAngle(angle);
             float sqY = (float)Clamp(defY, -0.35, 0.5), sqX = (float)Clamp(defX, -0.35, 0.5);
             string hat = Sprites.ResolveHat(S.Hat);
@@ -1535,7 +1631,7 @@ namespace Pistache
             int fracQ = (int)(frac * 20), redQ = (int)(redness * 20);
 
             var key = new System.Text.StringBuilder(frame).Append('|').Append(scale).Append('|').Append(h0).Append(':').Append(fracQ).Append(':').Append(redQ)
-                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag).Append(halo).Append(S.Tamagotchi ? PetData.Dirt * 2 + (PetData.Neglected ? 1 : 0) : 0).Append((int)(knockZoom * 100));
+                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag).Append(halo).Append(S.Tamagotchi ? PetData.Dirt * 2 + (PetData.Neglected ? 1 : 0) : 0).Append((int)(knockZoom * 100)).Append(whiteOut ? "W" + Spr.Stage : "").Append(PetData.Scarf).Append(PetData.Bow);
             foreach (var o in overlays) key.Append(o.Key).Append(o.Value.X).Append(',').Append(o.Value.Y).Append(';');
             foreach (var p in parts) key.Append(p.Kind).Append((int)p.X).Append(',').Append((int)p.Y).Append(';');
             string k = key.ToString();
@@ -1568,12 +1664,14 @@ namespace Pistache
                 else
                 {
                     bool grey = (S.Tamagotchi && PetData.Neglected) || (devUntil > now && devMode == "neglected");
-                    if (grey) DrawGrey(g, Spr.Sheets[h0], dst, src, 0.7f); else g.DrawImage(Spr.Sheets[h0], dst, src, GraphicsUnit.Pixel);
-                    if (fracQ > 0) DrawAlpha(g, Spr.Sheets[h0 + 1], dst, src, fracQ / 20f);
+                    if (whiteOut) DrawWhite(g, Spr.Sheets[0], dst, src);
+                    else if (grey) DrawGrey(g, Spr.Sheets[h0], dst, src, 0.7f); else g.DrawImage(Spr.Sheets[h0], dst, src, GraphicsUnit.Pixel);
+                    if (fracQ > 0 && !whiteOut) DrawAlpha(g, Spr.Sheets[h0 + 1], dst, src, fracQ / 20f);
                 }
                 if (S.Tamagotchi && PetData.Dirt > 0) DrawMud(g, src, PetData.Dirt);
                 if (Spr.Stage == 8 && !IsCompanion) { Rectangle cr; if (Spr.Overlays.TryGetValue("cane", out cr)) g.DrawImage(Spr.Over, new Rectangle((FX + 38) * scale, (FY + 22) * scale, cr.Width * scale, cr.Height * scale), cr, GraphicsUnit.Pixel); }
                 if (S.Tamagotchi && !IsCompanion && !string.IsNullOrEmpty(PetData.Glasses)) { int sh2; Spr.Shifts.TryGetValue(frame, out sh2); DrawGlasses(g, PetData.Glasses, sh2); }
+                { int sh3; Spr.Shifts.TryGetValue(frame, out sh3); if (!whiteOut) DrawWearables(g, sh3); }
                 // hat simply resting on top of her two eyes
                 Rectangle hr;
                 if (hat != null && Spr.Hats.TryGetValue(hat, out hr))
@@ -1600,6 +1698,11 @@ namespace Pistache
                 if (!Spr.Overlays.TryGetValue(k, out r)) continue;
                 g.DrawImage(Spr.Over, new Rectangle((FX + x - 1) * scale, (FY + y - 1) * scale, r.Width * scale, r.Height * scale), r, GraphicsUnit.Pixel);
             }
+        }
+        static void DrawWhite(Graphics g, Bitmap sheet, Rectangle dst, Rectangle src)
+        {
+            var cm = new ColorMatrix(new float[][] { new float[] { 0, 0, 0, 0, 0 }, new float[] { 0, 0, 0, 0, 0 }, new float[] { 0, 0, 0, 0, 0 }, new float[] { 0, 0, 0, 1, 0 }, new float[] { 1, 1, 1, 0, 1 } });
+            using (var ia = new ImageAttributes()) { ia.SetColorMatrix(cm); g.DrawImage(sheet, dst, src.X, src.Y, src.Width, src.Height, GraphicsUnit.Pixel, ia); }
         }
         static void DrawGrey(Graphics g, Bitmap sheet, Rectangle dst, Rectangle src, float amount)
         {   // partly desaturated

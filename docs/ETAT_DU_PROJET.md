@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.10.0** (décembre 2026).
+Version actuelle : **0.11.0** (décembre 2026).
 
 ---
 
@@ -70,7 +70,7 @@ Version actuelle : **0.10.0** (décembre 2026).
 - Petits cœurs quand elle est vraiment contente (nourrie par toi, après avoir joué, toute propre, panier).
 
 ### Interface
-- Clic droit : menu en arc (Manger, Jouer, Soins, Habillage, Réglages, avec sous-menus) + panneau des jauges, lisible même en ×2. Un second clic droit referme.
+- Clic droit : menu en arc (Manger, Jouer, Soins, Boutique, Réglages, avec sous-menus) + panneau des jauges, lisible même en ×2. Un second clic droit referme.
 - Icône dans la zone de notification : menu, activer/désactiver, réglages.
 - Réglages en onglets : Général, Comportement, Apparence, Tamagotchi, Claude, Mises à jour, Atelier (outil de test de toutes les animations).
 - Mises à jour automatiques depuis les releases GitHub (une fois par jour ou bouton « Vérifier »).
@@ -146,6 +146,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.11.0 : tout se cache en plein écran / jeu (mouches, langue, jouets) et seulement en vrai plein écran ; bulle plus grande ; icônes eau / lit / boutique ; thermomètre ; confettis en explosion derrière elle ; râle après la colère ; évolution façon Pokémon ; menu Manger, Jouer, Soins, Boutique, Réglages ; boutique sans cadre avec rayon Style (couleurs à acheter), écharpes, nœuds, couronne de fleurs, balles stylées petite / normale / grosse, jet d'eau ; âge réglable dans les réglages ; bouton Réinitialiser dans l'atelier ; planche 5.
 - 0.10.0 : les 9 âges dans le jeu (têtard → grande ancienne, avec fête de passage), boutique en pixel art (5 rayons, acheter = porter), lunettes, pommeau doré, faim en 3 niveaux et « joue avec moi », atelier classé par catégories ; planche de propositions 4.
 - 0.9.5 : grosse bulle de réflexion, clic qui ouvre la bonne session Claude, rappels « boire de l'eau » et « aller dormir » (réglages + installateur), durée de vie réglable, personnalité, export / import de la grenouille ; planche de propositions 3 (boutique, habits, déco, coucher, visiteurs).
 - 0.9.4 : curseurs main ouverte / main fermée (Pistache, jouets, balle, douche) ; idées pour la suite dans `docs/IDEES.md`.

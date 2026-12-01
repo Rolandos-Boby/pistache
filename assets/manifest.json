@@ -144,7 +144,9 @@
   "beg_0": 137,
   "beg_1": 138,
   "please_0": 139,
-  "please_1": 140
+  "please_1": 140,
+  "grumble_0": 141,
+  "grumble_1": 142
  },
  "shifts": {
   "idle_-1_-1_0": 0,
@@ -287,7 +289,9 @@
   "beg_0": 0,
   "beg_1": 1,
   "please_0": 0,
-  "please_1": 1
+  "please_1": 1,
+  "grumble_0": 0,
+  "grumble_1": 0
  },
  "hat": [
   23,
@@ -783,47 +787,161 @@
   "ic_water": [
    921,
    0,
-   11,
-   8
+   13,
+   9
   ],
   "ic_bed": [
-   933,
+   935,
    0,
-   13,
-   8
+   12,
+   9
   ],
   "tdot": [
-   947,
+   948,
    0,
    2,
    2
   ],
   "cane": [
-   950,
+   951,
    0,
    6,
    17
   ],
   "mush": [
-   957,
+   958,
    0,
    10,
    8
   ],
   "douche_gold": [
-   968,
+   969,
    0,
    16,
    12
   ],
+  "bubble2": [
+   986,
+   0,
+   21,
+   15
+  ],
+  "m_shop": [
+   1008,
+   0,
+   11,
+   11
+  ],
+  "ball_beach": [
+   1020,
+   0,
+   10,
+   10
+  ],
+  "ball_tennis": [
+   1031,
+   0,
+   10,
+   10
+  ],
+  "ball_basket": [
+   1042,
+   0,
+   10,
+   10
+  ],
+  "ball_foot": [
+   1053,
+   0,
+   10,
+   10
+  ],
+  "ball_star": [
+   1064,
+   0,
+   10,
+   10
+  ],
+  "ball_frog": [
+   1075,
+   0,
+   10,
+   10
+  ],
+  "scarf_red": [
+   1086,
+   0,
+   34,
+   14
+  ],
+  "scarf_blue": [
+   1121,
+   0,
+   34,
+   14
+  ],
+  "scarf_yellow": [
+   1156,
+   0,
+   34,
+   14
+  ],
+  "scarf_green": [
+   1191,
+   0,
+   34,
+   14
+  ],
+  "scarf_stripe": [
+   1226,
+   0,
+   34,
+   14
+  ],
+  "bow_pink": [
+   1261,
+   0,
+   9,
+   7
+  ],
+  "bow_red": [
+   1271,
+   0,
+   9,
+   7
+  ],
+  "bow_blue": [
+   1281,
+   0,
+   9,
+   7
+  ],
+  "bow_yellow": [
+   1291,
+   0,
+   9,
+   7
+  ],
+  "bow_violet": [
+   1301,
+   0,
+   9,
+   7
+  ],
+  "jet": [
+   1311,
+   0,
+   12,
+   8
+  ],
   "cur_open": [
-   985,
+   1324,
    0,
    18,
    18
   ],
   "cur_grab": [
-   1004,
+   1343,
    0,
    18,
    18
@@ -836,78 +954,85 @@
  "eyesY": 13,
  "feetY": 37,
  "hats": {
-  "santa": [
+  "flowers": [
    0,
+   0,
+   24,
+   4,
+   "Couronne de fleurs"
+  ],
+  "santa": [
+   25,
    0,
    24,
    15,
    "Bonnet de Noël"
   ],
   "witch": [
-   25,
+   50,
    0,
    24,
    14,
    "Chapeau de sorcière"
   ],
   "crown": [
-   50,
+   75,
    0,
    24,
    10,
    "Couronne"
   ],
   "tophat": [
-   75,
+   100,
    0,
    24,
    13,
    "Haut-de-forme"
   ],
   "cowboy": [
-   100,
+   125,
    0,
    24,
    12,
    "Chapeau de cowboy"
   ],
   "beanie": [
-   125,
+   150,
    0,
    24,
    14,
    "Bonnet de laine"
   ],
   "party": [
-   150,
+   175,
    0,
    24,
    14,
    "Chapeau de fête"
   ],
   "lilypad": [
-   175,
+   200,
    0,
    24,
    12,
    "Nénuphar"
   ],
   "straw": [
-   200,
+   225,
    0,
    24,
    11,
    "Chapeau de paille"
   ],
   "propeller": [
-   225,
+   250,
    0,
    24,
    12,
    "Casquette à hélice"
   ],
   "chef": [
-   250,
+   275,
    0,
    24,
    13,

@@ -36,7 +36,7 @@ function legs(g) { stamp(g, LEGS, 1, 34); stamp(g, LEGS.map(r => r.slice().rever
 const openMouth = spec => /grin|open|gape|yawn|o$|wavy/.test(spec.mouth || '');
 const STAGES = [
   { name: 'Têtard', P: { by: 24 + OY, bw: 27, bh: 24, bn: 2.0, ex: 7, ey: 12 + OY, er: 5.6, eyeR: 4.3, belly: { y: 27 + OY, w: 13, h: 11 }, blush: { x: 8, y: 18 + OY, w: 2 }, mouthY: 19 + OY, mouthW: 10, noArms: true, shape: tail(27, 33) } },
-  { name: 'Têtard à pattes', P: { by: 24 + OY, bw: 28, bh: 23, bn: 2.2, ex: 7, ey: 12 + OY, er: 5.8, eyeR: 4.4, belly: { y: 27 + OY, w: 13, h: 11 }, blush: { x: 9, y: 18 + OY, w: 2 }, mouthY: 19 + OY, mouthW: 11, noArms: true, shape: tail(27, 33) }, decor: g => legs(g) },
+  { name: 'Têtard à pattes', P: { by: 24 + OY, bw: 28, bh: 23, bn: 2.2, ex: 7, ey: 12 + OY, er: 5.8, eyeR: 4.4, belly: { y: 27 + OY, w: 13, h: 11 }, blush: { x: 9, y: 18 + OY, w: 2 }, mouthY: 19 + OY, mouthW: 11, shape: tail(27, 34) } },
   { name: 'Grenouillette', P: { by: 24 + OY, bw: 28, bh: 20, bn: 2.6, ex: 8, ey: 11 + OY, er: 6.4, eyeR: 5.0, belly: { y: 28 + OY, w: 12, h: 10 }, blush: { x: 9, y: 18 + OY, w: 2 }, mouthY: 19 + OY, mouthW: 11 } },
   { name: 'Ado', P: { by: 23 + OY, bw: 30, bh: 21, bn: 2.8, ex: 9, ey: 10 + OY, er: 6.5, eyeR: 4.7, belly: { y: 27 + OY, w: 13, h: 11 }, blush: { x: 10, y: 17 + OY, w: 3 }, mouthY: 18 + OY, mouthW: 14 } },
   { name: 'Adulte', P: ADULT },

@@ -17,7 +17,7 @@ namespace Pistache
         double bx, by, bvx, bvy, bAngle, bOmega;
         long ballIdleUntil, ballMouthUntil, ballCooldownUntil, nextFetchHop, spitUntil, tugSimStart, tugSimUntil; double tugSimX, tugSimY;
         double tugSpin, tugShake, tugLastAng, tvx, tvy, prevAx, prevAy, avxS, avyS;
-        double BallR { get { return 5 * scale; } }
+        double BallR { get { return 5 * scale * (PetData.BallSize == 0 ? 0.6 : PetData.BallSize == 2 ? 2 : 1); } }
         double Reach { get { return 60 * scale; } }
         int ballPlays; long ballFarSince;
 
@@ -74,6 +74,7 @@ namespace Pistache
                 ballHeld = true; ballHand = false; bx = tugSimX + Math.Cos(t * 7) * rad; by = tugSimY + Math.Sin(t * 7) * rad;
                 if (now + 20 > tugSimUntil) { ballHeld = false; bvx = 0; bvy = 0; if (tugging) TugWin(now); }
             }
+            if (!ballInMouth && !ballForm.Visible) ballForm.Show();
             if (ballInMouth) { if (now > ballMouthUntil) Spit(now); return; }
             if (ballCaught) { bx = tipPos.X; by = tipPos.Y; ballForm.Place(bx, by, scale, Spr, bAngle); return; }
             if (tugging) { UpdateTug(now, dt); ballForm.Place(bx, by, scale, Spr, bAngle); return; }
@@ -93,7 +94,7 @@ namespace Pistache
             if (by >= floor)
             {
                 by = floor;
-                if (bvy > 160) { bvy = -bvy * 0.6; bvx *= 0.9; } else bvy = 0;
+                if (bvy > 160) { bvy = -bvy * (PetData.BallSize == 2 ? 0.72 : 0.6); bvx *= 0.9; } else bvy = 0;
             }
             if (bx < vs.Left + r) { bx = vs.Left + r; bvx = -bvx * 0.7; }
             if (bx > vs.Right - r) { bx = vs.Right - r; bvx = -bvx * 0.7; }
@@ -198,6 +199,41 @@ namespace Pistache
         {   // you let go of the ball: she keeps it
             tugging = false; ballCaught = true; tongueForBall = true; tonguePhase = 4; tongueT = now; tongueTarget = new Point((int)bx, (int)by);
             if (!grounded) TugFly(now);
+        }
+
+        // ---------------------------------------------------------- water jet: you hold the nozzle, the stream hits her face
+        JetForm jetForm; bool jetOn; long jetUntil, jetStart, jetHitStart, lastJetHit; double jetWashed;
+        public bool HasJet { get { return PetData.Count("own:jet") > 0; } }
+        public void StartJet()
+        {
+            if (jetOn) { EndJet(); return; }
+            if (showerOn) EndShower();
+            long now = Program.NowMs(); jetOn = true; jetStart = now; jetUntil = now + 15000; jetWashed = 0; Wake();
+            if (jetForm == null) jetForm = new JetForm(Spr);
+            jetForm.Show();
+        }
+        void EndJet()
+        {
+            jetOn = false; if (jetForm != null) jetForm.Hide();
+            if (jetWashed > 10) { long now = Program.NowMs(); if (S.Tamagotchi) PetData.ShowerDone(); cleanUntil = now + 2400; heartsUntil = now + 2400; laughUntil = now + 1500; }
+        }
+        void UpdateJet(long now, double dt, Point cur)
+        {
+            if (!jetOn) return;
+            bool press = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0 || (Native.GetAsyncKeyState(0x02) & 0x8000) != 0;
+            if (now > jetUntil || (Native.GetAsyncKeyState(0x1B) & 0x8000) != 0 || (press && now - jetStart > 500)) { EndJet(); return; }
+            Point face = new Point(CenterX, (int)py + (FY + 16) * scale);
+            double d = Distance(cur, face);
+            bool hits = d < 230 * scale && Math.Abs(cur.Y - face.Y) < 90 * scale;
+            if (hits)
+            {
+                if (now - lastJetHit > 600) jetHitStart = now;
+                lastJetHit = now; lastActivity = now; jetUntil = Math.Max(jetUntil, now + 4000);
+                jetWashed += dt * 40; if (S.Tamagotchi) PetData.Washed(dt * 40);
+                if (now > nextSplash) { nextSplash = now + 60; bool l = cur.X < CenterX; AddParticle("wdrop", (l ? FX + 8 : FX + 32) + rnd.Next(5), FY + 14 + rnd.Next(6), (l ? 1 : -1) * (10 + rnd.Next(14)), -12 - rnd.Next(8), 500, 90); }
+            }
+            if (!jetForm.Visible) jetForm.Show();
+            jetForm.Draw(Spr, cur, hits ? face : new Point(cur.X + (face.X < cur.X ? -80 : 80) * scale / 3, cur.Y + 60 * scale / 3), face.X < cur.X, scale, now, hits);
         }
 
         // ---------------------------------------------------------- trampoline (moved where you want)
@@ -437,6 +473,46 @@ namespace Pistache
             if (hoopFront != null && hoopFront.Visible) hoopFront.Hide();
             if (ballForm != null && ballForm.Visible) ballForm.Hide();
             if (showerForm != null && showerForm.Visible) showerForm.Hide();
+            if (jetForm != null && jetForm.Visible) jetForm.Hide();
+            if (confForm != null && confForm.Visible) confForm.Hide();
+        }
+    }
+
+    // the nozzle in your hand and the water stream (a window just big enough for both)
+    class JetForm : Form
+    {
+        public JetForm(Sprites spr) { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; Cursor = spr.GrabHand; }
+        protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST; return cp; } }
+        protected override bool ShowWithoutActivation { get { return true; } }
+        public void Draw(Sprites spr, Point cur, Point target, bool left, int s, long now, bool hits)
+        {
+            Rectangle nz = spr.Overlays["jet"], dr = spr.Overlays["wdot"], dr2 = spr.Overlays["wdot2"];
+            // nozzle: its back end under the cursor, pointing toward the target
+            int nw = nz.Width * s, nh = nz.Height * s;
+            int noseX = left ? cur.X - nw + 2 * s : cur.X + nw - 2 * s, noseY = cur.Y;
+            int x0 = Math.Min(Math.Min(cur.X - nw, target.X), noseX) - 10 * s, y0 = Math.Min(Math.Min(cur.Y - nh, target.Y), noseY) - 10 * s;
+            int x1 = Math.Max(Math.Max(cur.X + nw, target.X), noseX) + 10 * s, y1 = Math.Max(Math.Max(cur.Y + nh, target.Y), noseY) + 10 * s;
+            using (var bmp = new Bitmap(x1 - x0, y1 - y0, PixelFormat.Format32bppArgb))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                // the stream: lots of drops along a slight arc, moving forward
+                double dx = target.X - noseX, dy = target.Y - noseY, len = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
+                int n = (int)(len / (2.2 * s));
+                for (int i = 0; i < n; i++)
+                {
+                    double t = ((i + (now / 16.0) % 1.0) / n), wob = Math.Sin(i * 1.7 + now / 60.0) * 1.3 * s, sag = Math.Sin(t * Math.PI) * (hits ? 6 : 14) * s;
+                    double x = noseX + dx * t - dy / len * wob, y = noseY + dy * t + dx / len * wob + sag;
+                    var d = i % 3 == 0 ? dr2 : dr;
+                    g.DrawImage(spr.Over, new Rectangle((int)x - x0, (int)y - y0, d.Width * s, d.Height * s), d, GraphicsUnit.Pixel);
+                    if (i % 2 == 0) g.DrawImage(spr.Over, new Rectangle((int)x - x0 + s, (int)y - y0 + s, d.Width * s, d.Height * s), d, GraphicsUnit.Pixel);
+                }
+                var dst = new Rectangle(left ? cur.X - nw + 2 * s - x0 : cur.X - 2 * s - x0, cur.Y - nh / 2 - y0, nw, nh);
+                if (left) g.DrawImage(spr.Over, new Rectangle(dst.Right, dst.Y, -dst.Width, dst.Height), nz, GraphicsUnit.Pixel);
+                else g.DrawImage(spr.Over, dst, nz, GraphicsUnit.Pixel);
+                using (var b = new SolidBrush(Color.FromArgb(1, 0, 0, 0))) g.FillEllipse(b, cur.X - x0 - 8 * s, cur.Y - y0 - 8 * s, 16 * s, 16 * s);   // keeps the hand cursor
+                Native.Present(this, bmp, x0, y0);
+            }
         }
     }
 
@@ -474,7 +550,7 @@ namespace Pistache
     class BallForm : Form
     {
         FrogForm frog; bool down; Point grab; Queue<KeyValuePair<long, Point>> trail = new Queue<KeyValuePair<long, Point>>();
-        int s = -1, step = -1;
+        int s = -1, step = -1; string skinKey = "";
         Dictionary<int, Bitmap> cache = new Dictionary<int, Bitmap>();
         bool inHand;
         public BallForm(FrogForm f) { frog = f; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; Cursor = f.Spr.OpenHand; }
@@ -486,25 +562,46 @@ namespace Pistache
         Bitmap Frame(Sprites spr, int scale, int st)
         {
             Bitmap b; if (cache.TryGetValue(st, out b)) return b;
-            Rectangle r = spr.Overlays["ball"];
-            double a = -st * Math.PI / 8, ca = Math.Cos(a), sa = Math.Sin(a), c0 = (r.Width - 1) / 2.0, c1 = (r.Height - 1) / 2.0;
-            var small = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppArgb);
-            for (int y = 0; y < r.Height; y++) for (int x = 0; x < r.Width; x++)
+            var src = BallSource(spr);
+            int rw = src.Width, rh = src.Height;
+            double a = -st * Math.PI / 8, ca = Math.Cos(a), sa = Math.Sin(a), c0 = (rw - 1) / 2.0, c1 = (rh - 1) / 2.0;
+            var small = new Bitmap(rw, rh, PixelFormat.Format32bppArgb);
+            for (int y = 0; y < rh; y++) for (int x = 0; x < rw; x++)
             {
                 double dx = x - c0, dy = y - c1;
                 int sx = (int)Math.Round(c0 + dx * ca - dy * sa), sy = (int)Math.Round(c1 + dx * sa + dy * ca);
-                if (sx < 0 || sy < 0 || sx >= r.Width || sy >= r.Height) continue;
-                var col = spr.Over.GetPixel(r.X + sx, r.Y + sy);
+                if (sx < 0 || sy < 0 || sx >= rw || sy >= rh) continue;
+                var col = src.GetPixel(sx, sy);
                 if (col.A > 0) small.SetPixel(x, y, col);
             }
-            for (int y = 0; y < r.Height; y++) for (int x = 0; x < r.Width; x++)
-                if (spr.Over.GetPixel(r.X + x, r.Y + y).A > 0 && small.GetPixel(x, y).A == 0) small.SetPixel(x, y, spr.Over.GetPixel(r.X + x, r.Y + y));   // keep it round
+            for (int y = 0; y < rh; y++) for (int x = 0; x < rw; x++)
+                if (src.GetPixel(x, y).A > 0 && small.GetPixel(x, y).A == 0) small.SetPixel(x, y, src.GetPixel(x, y));   // keep it round
+            src.Dispose(); var r = new Rectangle(0, 0, rw, rh);
             b = new Bitmap(r.Width * scale, r.Height * scale, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(small, new Rectangle(0, 0, b.Width, b.Height)); }
             small.Dispose(); cache[st] = b; return b;
         }
+        // the ball picture for the chosen style and size (small: every other pixel, big: doubled)
+        Bitmap BallSource(Sprites spr)
+        {
+            var p = frog.PetData; Rectangle r;
+            if (!spr.Overlays.TryGetValue(string.IsNullOrEmpty(p.BallSkin) ? "ball" : "ball_" + p.BallSkin, out r)) r = spr.Overlays["ball"];
+            int z = p.BallSize == 2 ? 2 : 1;
+            if (p.BallSize == 0)
+            {
+                var keep = new List<int>(); for (int i = 0; i < r.Width; i++) if (i % 2 == 0 || i == r.Width / 2) keep.Add(i);
+                var b0 = new Bitmap(keep.Count, keep.Count, PixelFormat.Format32bppArgb);
+                for (int y = 0; y < keep.Count; y++) for (int x = 0; x < keep.Count; x++) b0.SetPixel(x, y, spr.Over.GetPixel(r.X + keep[x], r.Y + Math.Min(r.Height - 1, keep[y])));
+                return b0;
+            }
+            var b = new Bitmap(r.Width * z, r.Height * z, PixelFormat.Format32bppArgb);
+            for (int y = 0; y < r.Height * z; y++) for (int x = 0; x < r.Width * z; x++) b.SetPixel(x, y, spr.Over.GetPixel(r.X + x / z, r.Y + y / z));
+            return b;
+        }
         public void Place(double cx, double cy, int scale, Sprites spr, double angle)
         {
+            string key = frog.PetData.BallSkin + "|" + frog.PetData.BallSize;
+            if (key != skinKey) { skinKey = key; s = -1; }
             if (scale != s) { foreach (var b in cache.Values) b.Dispose(); cache.Clear(); s = scale; step = -1; }
             int st = (int)Math.Round(angle / (Math.PI / 8)) % 16; if (st < 0) st += 16;
             if (st != step || !Visible)

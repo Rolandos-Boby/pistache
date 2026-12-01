@@ -18,10 +18,10 @@ namespace Pistache
 
     static class Catalog
     {
-        public static readonly string[] Cats = { "MANGER", "JOUER", "SOINS", "HABITS", "DÉCO" };
-        public static readonly string[] CatIcons = { "m_eat", "m_play", "m_care", "m_dress", "mush" };
-        static readonly Dictionary<string, string> ShortNames = new Dictionary<string, string> { { "santa", "NOËL" }, { "witch", "SORCIÈRE" }, { "crown", "COURONNE" }, { "tophat", "HAUT-FORME" }, { "cowboy", "COWBOY" }, { "beanie", "BONNET" }, { "party", "FÊTE" }, { "lilypad", "NÉNUPHAR" }, { "straw", "PAILLE" }, { "propeller", "HÉLICE" }, { "chef", "TOQUE" } };
-        static readonly Dictionary<string, int> HatPrice = new Dictionary<string, int> { { "santa", 12 }, { "witch", 20 }, { "crown", 30 }, { "tophat", 22 }, { "cowboy", 18 }, { "beanie", 12 }, { "party", 10 }, { "lilypad", 14 }, { "straw", 12 }, { "propeller", 16 }, { "chef", 15 } };
+        public static readonly string[] Cats = { "MANGER", "JOUER", "SOINS", "HABITS", "STYLE", "DÉCO" };
+        public static readonly string[] CatIcons = { "m_eat", "m_play", "m_care", "m_dress", "m_palette", "mush" };
+        static readonly Dictionary<string, string> ShortNames = new Dictionary<string, string> { { "santa", "NOËL" }, { "witch", "SORCIÈRE" }, { "crown", "COURONNE" }, { "tophat", "HAUT-FORME" }, { "cowboy", "COWBOY" }, { "beanie", "BONNET" }, { "party", "FÊTE" }, { "lilypad", "NÉNUPHAR" }, { "straw", "PAILLE" }, { "propeller", "HÉLICE" }, { "chef", "TOQUE" }, { "flowers", "FLEURS" } };
+        static readonly Dictionary<string, int> HatPrice = new Dictionary<string, int> { { "santa", 12 }, { "witch", 20 }, { "crown", 30 }, { "tophat", 22 }, { "cowboy", 18 }, { "beanie", 12 }, { "party", 10 }, { "lilypad", 14 }, { "straw", 12 }, { "propeller", 16 }, { "chef", 15 }, { "flowers", 15 } };
         public static List<ShopItem> All(Sprites spr)
         {
             var l = new List<ShopItem>();
@@ -34,12 +34,15 @@ namespace Pistache
             it = new ShopItem(1, "toy_ball", "BALLE", "ball", 0); it.Slot = "toy"; it.Value = "ball"; l.Add(it);
             it = new ShopItem(1, "toy_tramp", "TRAMPOLINE", "m_tramp", 0); it.Slot = "toy"; it.Value = "tramp"; l.Add(it);
             it = new ShopItem(1, "toy_hoop", "PANIER", "m_hoop", 0); it.Slot = "toy"; it.Value = "hoop"; l.Add(it);
-            it = new ShopItem(1, "soon_balls", "BALLES", "ball", 0); it.Soon = true; l.Add(it);
+            string[][] balls = { new[] { "", "CLASSIQUE", "0" }, new[] { "beach", "PLAGE", "10" }, new[] { "tennis", "TENNIS", "8" }, new[] { "basket", "BASKET", "10" }, new[] { "foot", "FOOT", "10" }, new[] { "star", "ÉTOILE", "15" }, new[] { "frog", "GRENOUILLE", "18" } };
+            foreach (var b in balls) { it = new ShopItem(1, "ballskin_" + (b[0] == "" ? "classic" : b[0]), b[1], b[0] == "" ? "ball" : "ball_" + b[0], int.Parse(b[2])); it.Slot = "ballskin"; it.Value = b[0]; l.Add(it); }
+            string[] sizes = { "PETITE", "NORMALE", "GROSSE" };
+            for (int i = 0; i < 3; i++) { it = new ShopItem(1, "ballsize_" + i, sizes[i], "size:" + i, i == 1 ? 0 : 10); it.Slot = "ballsize"; it.Value = i.ToString(); l.Add(it); }
             // shelf 2: care
             it = new ShopItem(2, "medicament", "MÉDICAMENT", "m_pill", Pet.MedicinePrice); it.Consumable = true; l.Add(it);
             it = new ShopItem(2, "shower_classic", "POMMEAU", "douche", 0); it.Slot = "shower"; it.Value = ""; l.Add(it);
             it = new ShopItem(2, "shower_gold", "POMMEAU DORÉ", "douche_gold", 40); it.Slot = "shower"; it.Value = "gold"; l.Add(it);
-            it = new ShopItem(2, "soon_jet", "JET D'EAU", "douche", 0); it.Soon = true; l.Add(it);
+            it = new ShopItem(2, "jet", "JET D'EAU", "jet", 30); it.Slot = "tool"; it.Value = "jet"; l.Add(it);
             // shelf 3: clothes
             it = new ShopItem(3, "hat_none", "AUCUN", "gl:none", 0); it.Slot = "hat"; it.Value = "none"; l.Add(it);
             it = new ShopItem(3, "hat_auto", "DE SAISON", Sprites.ResolveHat("auto") != null ? "hat:" + Sprites.ResolveHat("auto") : "m_dress", 0); it.Slot = "hat"; it.Value = "auto"; l.Add(it);
@@ -50,14 +53,27 @@ namespace Pistache
                 string sn; if (!ShortNames.TryGetValue(k, out sn)) sn = Short(n ?? k);
                 it = new ShopItem(3, "hat_" + k, sn, "hat:" + k, p); it.Slot = "hat"; it.Value = k; l.Add(it);
             }
+            string[][] scarves = { new[] { "red", "ROUGE" }, new[] { "blue", "BLEUE" }, new[] { "yellow", "JAUNE" }, new[] { "green", "VERTE" }, new[] { "stripe", "RAYÉE" } };
+            it = new ShopItem(3, "sc_none", "SANS ÉCHARPE", "gl:none", 0); it.Slot = "scarf"; it.Value = ""; l.Add(it);
+            foreach (var sc in scarves) { it = new ShopItem(3, "sc_" + sc[0], "ÉCHARPE " + sc[1], "scarf_" + sc[0], 15); it.Slot = "scarf"; it.Value = sc[0]; l.Add(it); }
+            string[][] bows = { new[] { "pink", "ROSE" }, new[] { "red", "ROUGE" }, new[] { "blue", "BLEU" }, new[] { "yellow", "JAUNE" }, new[] { "violet", "VIOLET" } };
+            it = new ShopItem(3, "bow_none", "SANS NOEUD", "gl:none", 0); it.Slot = "bow"; it.Value = ""; l.Add(it);
+            foreach (var bw in bows) { it = new ShopItem(3, "bow_" + bw[0], "NOEUD " + bw[1], "bow_" + bw[0], 10); it.Slot = "bow"; it.Value = bw[0]; l.Add(it); }
             it = new ShopItem(3, "gl_none", "AUCUNE", "gl:none", 0); it.Slot = "glasses"; it.Value = ""; l.Add(it);
             it = new ShopItem(3, "gl_round", "RONDES", "gl:round", 12); it.Slot = "glasses"; it.Value = "round"; l.Add(it);
             it = new ShopItem(3, "gl_red", "ROUGES", "gl:red", 14); it.Slot = "glasses"; it.Value = "red"; l.Add(it);
             it = new ShopItem(3, "gl_sun", "SOLAIRES", "gl:sun", 18); it.Slot = "glasses"; it.Value = "sun"; l.Add(it);
-            // shelf 4: decorations (soon)
-            it = new ShopItem(4, "soon_deco", "BIENTÔT", "mush", 0); it.Soon = true; l.Add(it);
+            // shelf 4: her look (the first choice of each is free)
+            for (int i = 0; i < Looks.SkinNames.Length; i++) { int c = Looks.Skin(i)[2]; it = new ShopItem(4, "st_skin_" + i, "PEAU " + Up(Looks.SkinNames[i]), "sw:" + c, i == 0 ? 0 : 15); it.Slot = "skin"; it.Value = i.ToString(); l.Add(it); }
+            for (int i = 0; i < Looks.PatternNames.Length; i++) { it = new ShopItem(4, "st_pat_" + i, Up(Looks.PatternNames[i]), "pat:" + i, i == 0 ? 0 : 12); it.Slot = "pattern"; it.Value = i.ToString(); l.Add(it); }
+            for (int i = 0; i < Looks.PatternColors.Length; i++) { int c = Looks.PatternColors[i] < 0 ? Looks.Skin(0)[1] : Looks.PatternColors[i]; it = new ShopItem(4, "st_pc_" + i, "MOTIF " + Up(Looks.PatternColorNames[i]), "sw:" + c, i == 0 ? 0 : 6); it.Slot = "patcolor"; it.Value = i.ToString(); l.Add(it); }
+            for (int i = 0; i < Looks.EyeColors.Length; i++) { it = new ShopItem(4, "st_eye_" + i, "YEUX " + Up(Looks.EyeNames[i]), "sw:" + Looks.EyeColors[i][0], i == 0 ? 0 : 8); it.Slot = "eyes"; it.Value = i.ToString(); l.Add(it); }
+            for (int i = 0; i < Looks.BellyColors.Length; i++) { it = new ShopItem(4, "st_belly_" + i, "VENTRE " + Up(Looks.BellyNames[i]), "sw:" + Looks.BellyColors[i][0], i == 0 ? 0 : 8); it.Slot = "belly"; it.Value = i.ToString(); l.Add(it); }
+            // shelf 5: decorations (soon)
+            it = new ShopItem(5, "soon_deco", "BIENTÔT", "mush", 0); it.Soon = true; l.Add(it);
             return l;
         }
+        static string Up(string s) { return s.ToUpperInvariant().Replace("VERT ", "").Replace("TON ", ""); }
         static string Short(string n)
         {
             n = n.ToUpperInvariant().Replace("CHAPEAU DE ", "").Replace("CHAPEAU ", "").Replace("BONNET DE ", "BONNET ").Replace("CASQUETTE À ", "");
@@ -70,8 +86,11 @@ namespace Pistache
         const int W = 236, H = 170, S = 3;
         FrogForm frog; List<ShopItem> items; int tab, page;
         long flashAt, shakeAt; string flashId, shakeId; Timer anim;
-        Rectangle[] tabRects = new Rectangle[5]; List<KeyValuePair<Rectangle, ShopItem>> cards = new List<KeyValuePair<Rectangle, ShopItem>>();
-        Rectangle prevRect, nextRect, closeRect;
+        Rectangle[] tabRects = new Rectangle[6]; List<KeyValuePair<Rectangle, ShopItem>> cards = new List<KeyValuePair<Rectangle, ShopItem>>();
+        Rectangle prevRect, nextRect, closeRect = new Rectangle(W - 17, 6, 12, 12);
+        [DllImport("user32.dll")] static extern bool ReleaseCapture();
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, int wp, int lp);
+        protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ClassStyle |= 0x20000; return cp; } }   // soft shadow
         static readonly Dictionary<char, string[]> PFont = new Dictionary<char, string[]> {
             { '0', new[] { ".###.", "#..##", "#.#.#", "#.#.#", "#.#.#", "##..#", ".###." } },
             { '1', new[] { "..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###." } },
@@ -129,21 +148,21 @@ namespace Pistache
 
         public PixelShop(FrogForm f, int category)
         {
-            frog = f; tab = Math.Max(0, Math.Min(4, category));
+            frog = f; tab = Math.Max(0, Math.Min(5, category));
             items = Catalog.All(f.Spr);
             Text = "Boutique"; Icon = f.AppIcon;
-            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
+            FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; ShowInTaskbar = true; KeyPreview = true;
             ClientSize = new Size(W * S, H * S); DoubleBuffered = true; BackColor = Color.FromArgb(247, 241, 220);
             // the hat she already wears counts as bought
             if (Catalog.All(f.Spr).Exists(i => i.Slot == "hat" && i.Value == f.S.Hat && i.Price > 0)) f.PetData.Add("own:hat_" + f.S.Hat, f.PetData.Count("own:hat_" + f.S.Hat) > 0 ? 0 : 1);
             anim = new Timer { Interval = 40 }; anim.Tick += delegate { if (Program.NowMs() - Math.Max(flashAt, shakeAt) < 500) Invalidate(); };
             anim.Start();
         }
-        public void ShowTab(int category) { tab = Math.Max(0, Math.Min(4, category)); page = 0; Invalidate(); }
+        public void ShowTab(int category) { tab = Math.Max(0, Math.Min(5, category)); page = 0; Invalidate(); }
         protected override void OnFormClosed(FormClosedEventArgs e) { anim.Stop(); base.OnFormClosed(e); }
 
         // ------------------------------------------------------------ state of an item
-        bool Owned(ShopItem it) { return !it.Consumable && (it.Price == 0 || frog.PetData.Count("own:" + it.Id) > 0); }
+        bool Owned(ShopItem it) { return !it.Consumable && (it.Price == 0 || frog.PetData.Count("own:" + it.Id) > 0 || (it.Slot != "tool" && Worn(it))); }
         bool Worn(ShopItem it)
         {
             var p = frog.PetData;
@@ -152,6 +171,16 @@ namespace Pistache
                 case "hat": return frog.S.Hat == it.Value;
                 case "glasses": return (p.Glasses ?? "") == it.Value;
                 case "shower": return (p.ShowerHead ?? "") == it.Value;
+                case "scarf": return (p.Scarf ?? "") == it.Value;
+                case "bow": return (p.Bow ?? "") == it.Value;
+                case "ballskin": return (p.BallSkin ?? "") == it.Value;
+                case "ballsize": return p.BallSize.ToString() == it.Value;
+                case "skin": return p.Skin.ToString() == it.Value;
+                case "pattern": return p.Pattern.ToString() == it.Value;
+                case "patcolor": return p.PatternColor.ToString() == it.Value;
+                case "eyes": return p.Eyes.ToString() == it.Value;
+                case "belly": return p.Belly.ToString() == it.Value;
+                case "tool": return false;
             }
             return false;
         }
@@ -164,12 +193,14 @@ namespace Pistache
                 if (p.Buy(it.Id, it.Price)) { flashId = it.Id; flashAt = now; p.Save(); } else { shakeId = it.Id; shakeAt = now; }
                 return;
             }
+            if (it.Slot == "tool" && !Owned(it)) { if (p.Coins < it.Price) { shakeId = it.Id; shakeAt = now; return; } p.Coins -= it.Price; p.Add("own:" + it.Id, 1); p.Save(); flashId = it.Id; flashAt = now; return; }
             if (it.Slot == "toy")
             {   // the toys are offered: a click takes them out
                 Close();
                 if (it.Value == "ball") frog.PlayBall(); else if (it.Value == "tramp" && !frog.TrampolineOn) frog.ToggleTrampoline(); else if (it.Value == "hoop" && !frog.HoopOn) frog.ToggleHoop();
                 return;
             }
+            if (it.Slot == "tool" && Owned(it)) { Close(); frog.StartJet(); return; }
             if (!Owned(it))
             {
                 if (p.Coins < it.Price) { shakeId = it.Id; shakeAt = now; return; }
@@ -181,24 +212,41 @@ namespace Pistache
                 case "hat": frog.S.Hat = it.Value; frog.S.Save(); break;
                 case "glasses": p.Glasses = it.Value; break;
                 case "shower": p.ShowerHead = it.Value; break;
+                case "scarf": p.Scarf = it.Value; break;
+                case "bow": p.Bow = it.Value; break;
+                case "ballskin": p.BallSkin = it.Value; break;
+                case "ballsize": p.BallSize = int.Parse(it.Value); break;
+                case "skin": p.Skin = int.Parse(it.Value); break;
+                case "pattern": p.Pattern = int.Parse(it.Value); break;
+                case "patcolor": p.PatternColor = int.Parse(it.Value); break;
+                case "eyes": p.Eyes = int.Parse(it.Value); break;
+                case "belly": p.Belly = int.Parse(it.Value); break;
             }
             p.Save(); flashId = it.Id; flashAt = now;
-            if (it.Slot == "hat" || it.Slot == "glasses") frog.Celebrate();
+            if (it.Slot == "skin" || it.Slot == "pattern" || it.Slot == "patcolor" || it.Slot == "eyes" || it.Slot == "belly") frog.RefreshLook();
+            if (it.Slot == "hat" || it.Slot == "glasses" || it.Slot == "scarf" || it.Slot == "bow" || it.Slot == "skin" || it.Slot == "pattern" || it.Slot == "patcolor" || it.Slot == "eyes" || it.Slot == "belly") frog.Celebrate();
             foreach (var fr in FrogForm.All) fr.Redraw();
         }
 
         // ------------------------------------------------------------ mouse
+        protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); base.OnKeyDown(e); }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {   // drag the window by its green header
+            var pt = new Point(e.X / S, e.Y / S);
+            if (e.Button == MouseButtons.Left && pt.Y < 22 && !closeRect.Contains(pt)) { ReleaseCapture(); SendMessage(Handle, 0xA1, 2, 0); }
+        }
         protected override void OnMouseUp(MouseEventArgs e)
         {
             var pt = new Point(e.X / S, e.Y / S);
-            for (int i = 0; i < 5; i++) if (tabRects[i].Contains(pt)) { tab = i; page = 0; Invalidate(); return; }
+            if (closeRect.Contains(pt)) { Close(); return; }
+            for (int i = 0; i < 6; i++) if (tabRects[i].Contains(pt)) { tab = i; page = 0; Invalidate(); return; }
             if (prevRect.Contains(pt) && page > 0) { page--; Invalidate(); return; }
             if (nextRect.Contains(pt)) { page++; Invalidate(); return; }
             foreach (var c in cards) if (c.Key.Contains(pt)) { Pick(c.Value); Invalidate(); return; }
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            var pt = new Point(e.X / S, e.Y / S); bool hand = prevRect.Contains(pt) || nextRect.Contains(pt);
+            var pt = new Point(e.X / S, e.Y / S); bool hand = prevRect.Contains(pt) || nextRect.Contains(pt) || closeRect.Contains(pt);
             foreach (var r in tabRects) if (r.Contains(pt)) hand = true;
             foreach (var c in cards) if (c.Key.Contains(pt)) hand = true;
             Cursor = hand ? Cursors.Hand : Cursors.Default;
@@ -250,9 +298,24 @@ namespace Pistache
             var spr = frog.Spr; Rectangle r;
             if (key.StartsWith("hat:")) { if (spr.Hats.TryGetValue(key.Substring(4), out r)) Sprite(spr.HatSheet, r, cx - r.Width / 2, cy - r.Height / 2, 1, dim); return; }
             if (key.StartsWith("gl:")) { Glasses(key.Substring(3), cx, cy, dim); return; }
+            if (key.StartsWith("sw:")) { Swatch(int.Parse(key.Substring(3)), -1, cx, cy); return; }
+            if (key.StartsWith("pat:")) { Swatch(Looks.Skin(0)[2], int.Parse(key.Substring(4)), cx, cy); return; }
+            if (key.StartsWith("size:")) { int k = int.Parse(key.Substring(5)); Rectangle br = frog.Spr.Overlays["ball"]; Sprite(frog.Spr.Over, br, cx - br.Width * (k == 2 ? 2 : 1) / 2, cy - br.Height * (k == 2 ? 2 : 1) / 2 + (k == 0 ? 2 : 0), k == 2 ? 2 : 1, false); return; }
             if (!spr.Overlays.TryGetValue(key, out r)) return;
             int z = r.Width * 2 <= maxW && r.Height * 2 <= maxH ? 2 : 1;
             Sprite(spr.Over, r, cx - r.Width * z / 2, cy - r.Height * z / 2, z, dim);
+        }
+        // a round colour sample (and the pattern on it)
+        void Swatch(int color, int pattern, int cx, int cy)
+        {
+            for (int y = -9; y <= 9; y++) for (int x = -9; x <= 9; x++)
+            {
+                double d = Math.Sqrt((x + 0.5) * (x + 0.5) + (y + 0.5) * (y + 0.5)); if (d > 9) continue;
+                int c = d > 8 ? 0x0E0D15 : color;
+                if (d <= 8 && pattern > 0 && Looks.InPattern(pattern, x + 20, y + 22)) c = 0x2F6B3A;
+                if (d <= 8 && x < -2 && y < -2 && d > 5 && d < 6.5) c = 0xFFFFFF;
+                Set(cx + x, cy + y, Rgb(c));
+            }
         }
         void Glasses(string kind, int cx, int cy, bool dim)
         {
@@ -278,14 +341,15 @@ namespace Pistache
             { var src = frog.Spr.FrameRect("happy_0"); var sheet = frog.Spr.Sheets[0]; for (int y = 6; y < 24; y++) for (int x = 4; x < 36; x++) { var c = sheet.GetPixel(src.X + x, src.Y + y); if (c.A > 128) Set(x - 1, y - 3, c.ToArgb()); } }
             PText("BOUTIQUE", 40, 8, 0xFFFFFF, 0x2F6B3A);
             string coins = p.Coins.ToString();
-            PIcon("coin", W - 12 - TextW(coins) - 8, 11, 10, 10, false); PText(coins, W - 10 - TextW(coins), 8, 0xFFFFFF, 0x2F6B3A);
+            PIcon("coin", W - 30 - TextW(coins) - 8, 11, 10, 10, false); PText(coins, W - 28 - TextW(coins), 8, 0xFFFFFF, 0x2F6B3A);
+            Box(closeRect.X, closeRect.Y, closeRect.Width, closeRect.Height, 0xE0574A, 0xAE2B32, 2); PText("X", closeRect.X + 4, closeRect.Y + 3, 0xFFFFFF, 0);
             // shelves
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 6; i++)
             {
-                int x = 6 + i * 45; bool sel = i == tab; tabRects[i] = new Rectangle(x, 25, 44, 22);
-                Box(x, 25, 44, 22, sel ? 0xFFFDF4 : 0xE9E0BE, sel ? 0x7BC043 : 0xC9BC8E, 2);
-                PIcon(Catalog.CatIcons[i], x + 22, 32, 20, 10, false);
-                PText(Catalog.Cats[i], x + (44 - TextW(Catalog.Cats[i])) / 2, 38, sel ? 0x2F6B3A : 0x8A7E5A, 0);
+                int x = 6 + i * 38; bool sel = i == tab; tabRects[i] = new Rectangle(x, 25, 37, 22);
+                Box(x, 25, 37, 22, sel ? 0xFFFDF4 : 0xE9E0BE, sel ? 0x7BC043 : 0xC9BC8E, 2);
+                PIcon(Catalog.CatIcons[i], x + 18, 31, 20, 10, false);
+                PText(Catalog.Cats[i], x + (37 - TextW(Catalog.Cats[i])) / 2, 38, sel ? 0x2F6B3A : 0x8A7E5A, 0);
             }
             // cards (6 per page)
             var list = items.FindAll(i => i.Cat == tab);
@@ -304,6 +368,7 @@ namespace Pistache
                 PText(name, cx + (72 - TextW(name)) / 2, cy + 26, it.Soon ? 0xA8A08A : 0x34332C, 0);
                 if (it.Soon) { Box(cx + 14, cy + 35, 44, 9, 0xE9E0BE, 0xE9E0BE, 2); PText("BIENTÔT", cx + 15, cy + 36, 0x8A7E5A, 0); }
                 else if (worn) { Box(cx + 17, cy + 35, 38, 9, 0x7BC043, 0x7BC043, 2); PText("PORTÉ", cx + 21, cy + 36, 0xFFFFFF, 0); }
+                else if (it.Slot == "tool" && owned) { Box(cx + 14, cy + 35, 44, 9, 0x6EC1F0, 0x6EC1F0, 2); PText("UTILISER", cx + 12, cy + 36, 0xFFFFFF, 0); }
                 else if (it.Slot == "toy") { Box(cx + 14, cy + 35, 44, 9, 0x6EC1F0, 0x6EC1F0, 2); PText("SORTIR", cx + 18, cy + 36, 0xFFFFFF, 0); }
                 else if (owned) { Box(cx + 14, cy + 35, 44, 9, 0xC9BC8E, 0xC9BC8E, 2); PText("PORTER", cx + 18, cy + 36, 0xFFFFFF, 0); }
                 else

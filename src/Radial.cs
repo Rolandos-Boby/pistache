@@ -61,7 +61,7 @@ namespace Pistache
                 case "root":
                     if (tama) { Add("m_eat", delegate { Go("eat"); }).Sub = true; Add("m_play", delegate { Go("play"); }).Sub = true; Add("m_care", delegate { Go("care"); }).Sub = true; }
                     else Add("btn_sleep", delegate { frog.ToggleSleep(); Close(); });
-                    Add("m_dress", delegate { Go("dress"); }).Sub = true;
+                    Add("m_shop", delegate { Close(); frog.ShowShop(0); });            // the shop: buy, dress up, change her look
                     Add("m_gear", delegate { Close(); frog.ShowSettings(); });
                     break;
                 case "eat":
@@ -72,21 +72,19 @@ namespace Pistache
                         int fi = i; var b = Add(icons[i], delegate { Close(); frog.FeedFromMenu(fi); });
                         if (i > 0) { b.Count = p.Count(Pet.FoodKeys[i]); b.Off = b.Count <= 0; }
                     }
-                    Add("btn_shop", delegate { Close(); frog.ShowShop(0); });
                     break;
                 case "play":
                     Add("m_back", delegate { Go("root"); });
                     Add("ball", delegate { Close(); frog.PlayBall(); });
                     Add("m_tramp", delegate { frog.ToggleTrampoline(); Go("play"); }).On = frog.TrampolineOn;
                     Add("m_hoop", delegate { frog.ToggleHoop(); Go("play"); }).On = frog.HoopOn;
-                    Add("btn_shop", delegate { Close(); frog.ShowShop(1); });
                     break;
                 case "care":
                     Add("m_back", delegate { Go("root"); });
                     Add("douche", delegate { Close(); frog.StartShower(); });
+                    if (frog.HasJet) Add("jet", delegate { Close(); frog.StartJet(); });
                     var med = Add("m_pill", delegate { Close(); frog.GiveMedicine(); }); med.Count = p.Count("medicament"); med.Off = !p.Sick && med.Count <= 0;
                     Add("btn_book", delegate { Close(); frog.ShowCarnet(); });
-                    Add("btn_shop", delegate { Close(); frog.ShowShop(2); });
                     break;
                 case "dress":
                     Add("m_back", delegate { Go("root"); });
@@ -257,7 +255,7 @@ namespace Pistache
             new[] { "testfail", "Tests ratés : pleure" }, new[] { "testok", "Tests réussis" }, new[] { "listen", "Écoute (frappe)" }, new[] { "voice", "Écoute (micro)" },
             new[] { "#Besoins (Tamagotchi)" }, new[] { "hungry1", "Petit creux (yeux mignons)" }, new[] { "hungry2", "Très faim (triste)" }, new[] { "hungry3", "Affamée (fâchée)" },
             new[] { "wantplay", "Joue avec moi !" }, new[] { "cravefood", "Envie : sauterelle" }, new[] { "cravedrag", "Envie : libellule" }, new[] { "cravecalin", "Envie : câlin" },
-            new[] { "sickface", "Malade" }, new[] { "neglected", "Délaissée (grise)" }, new[] { "dirty", "Sale (vraiment)" }, new[] { "grow", "Fête : nouvel âge" },
+            new[] { "sickface", "Malade" }, new[] { "evolve", "Évolution (grandit)" }, new[] { "grumble", "Râle (après colère)" }, new[] { "neglected", "Délaissée (grise)" }, new[] { "dirty", "Sale (vraiment)" }, new[] { "grow", "Fête : nouvel âge" },
             new[] { "#Bien-être" }, new[] { "water", "Boire de l'eau" }, new[] { "bed", "Aller dormir" }, new[] { "bed2", "Aller dormir (+1 h, fâchée)" },
             new[] { "battery", "Batterie faible" }, new[] { "music", "Danse (musique)" }, new[] { "sleep", "Dodo" },
             new[] { "#Humeurs" }, new[] { "love", "Câlin" }, new[] { "laugh", "Fou rire" }, new[] { "salto", "Salto" }, new[] { "annoyed", "Agacée" },
@@ -266,7 +264,7 @@ namespace Pistache
             new[] { "eat", "Bouche grande ouverte" }, new[] { "gulp", "Gobe un fichier" },
             new[] { "#Jouets et soins" }, new[] { "ball", "Balle en main" }, new[] { "balldrop", "Lâcher la balle" }, new[] { "ballfar", "Balle loin" }, new[] { "tugsim", "Pendule (langue)" },
             new[] { "tramp", "Trampoline on/off" }, new[] { "bounce", "Tomber sur le trampoline" }, new[] { "hoop", "Panier on/off" }, new[] { "dunk", "Panier marqué" },
-            new[] { "bonk", "Rebond sur l'arceau" }, new[] { "shower", "Douche" }, new[] { "showerface", "Tête sous la douche" }, new[] { "clean", "Toute propre" },
+            new[] { "bonk", "Rebond sur l'arceau" }, new[] { "shower", "Douche" }, new[] { "jet", "Jet d'eau" }, new[] { "showerface", "Tête sous la douche" }, new[] { "clean", "Toute propre" },
             new[] { "#Corps" }, new[] { "drop", "Tomber du haut" }, new[] { "hang", "S'accrocher (langue)" }, new[] { "tongue", "Langue sur la souris" }, new[] { "idle", "Revenir à la normale" },
             new[] { "#Petits effets" }, new[] { "hearts", "Cœurs" }, new[] { "sparkles", "Brillances" }, new[] { "confetti", "Confettis" }, new[] { "coin", "Pièce" },
             new[] { "ha", "« Ha ha »" }, new[] { "steam", "Vapeur + sueur" },
@@ -313,6 +311,9 @@ namespace Pistache
             var show = new CuteButton("Afficher sur Pistache", true) { Location = new Point(688, 210), Width = 160, Height = 32 };
             show.Click += delegate { if (frames.SelectedItem != null) frog.DevShowFrame((string)frames.SelectedItem); };
             Controls.Add(frames); Controls.Add(preview); Controls.Add(show);
+            var reset = new CuteButton("Réinitialiser", true) { Location = new Point(688, 548), Width = 160, Height = 34 };
+            reset.Click += delegate { frog.DevReset(); };
+            Controls.Add(reset);
             Controls.Add(new Label { Text = "Chaque animation dure quelques secondes, puis Pistache reprend sa vie normale.\n\nÂges : l'aperçu reste jusqu'à « Son vrai âge ».", Location = new Point(688, 254), Size = new Size(165, 160), ForeColor = Theme.Muted });
         }
         void ShowPreview()

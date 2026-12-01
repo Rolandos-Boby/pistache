@@ -8,7 +8,8 @@ const keepShift = (g, src) => { g.shift = src.shift || 0; return g; };
 const HAND = G(['.o.o.o.', 'oKoKoKo', 'oKgKgKo', 'ogggggo', 'oggkggo', '.ogggo.', '..ooo..'], { g: '95D150', K: 'F0A08C', k: 'F7C3B3' });
 const SPIRAL_A = G(['.ooooo.', 'oWWWWWo', 'oWoooWo', 'oWoWoWo', 'oWoWWWo', 'oWooooo', '.ooooo.'], { W: 'F4F4EE' });
 const SPIRAL_B = SPIRAL_A.map(r => r.slice().reverse());
-const THERMO = G(['.....oo', '....oWo', '...oWo.', '..oWo..', '.oXo...', 'oXXo...', 'oXo....', '.o.....'], { W: 'F4F4EE', X: 'D8343F' });
+// thermometer: red bulb in her mouth, glass tube going up to the right with the red line inside and a grey cap
+const THERMO = G(['.........ooo', '........oGGo', '.......oWWo.', '......oWRWo.', '.....oWRWo..', '....oWRWo...', '...oWRWo....', '.ooRRWo.....', 'oRRRRo......', 'oRRRo.......', '.ooo........'], { W: 'F4F4EE', R: 'D8343F', G: 'A9B4C2' });
 
 function make(frame, P, mix) {
   const out = {};
@@ -56,10 +57,12 @@ function make(frame, P, mix) {
   // Tamagotchi: happy under the shower, and sick with a thermometer
   for (const b of [0, 1]) out['shower_' + b] = frame({ lid: 'happy', mouth: b ? 'grin' : 'smile', blush: 'K', squash: b });
   for (const b of [0, 1]) out['clean_' + b] = frame({ lid: 'sparkle', look: [0, -1], mouth: b ? 'grin' : 'smile', blush: 'K', squash: b });
-  for (const b of [0, 1]) { const g = frame({ lid: 'tired', look: [0, 0], mouth: 'o', blush: 'K', sweat: 1, squash: b }); stamp(g, THERMO, 21, P.mouthY - 5 + b); out['sick_' + b] = keepShift(g, g); }
+  for (const b of [0, 1]) { const g = frame({ lid: 'tired', look: [0, 0], mouth: 'o', blush: 'K', sweat: 1, squash: b }); stamp(g, THERMO, 19, P.mouthY - 8 + b); out['sick_' + b] = keepShift(g, g); }
   // asking: big cute eyes (a bit hungry), and "play with me, please!"
   for (const b of [0, 1]) out['beg_' + b] = frame({ lid: 'sparkle', look: [0, -1], mouth: 'o', blush: 'K', squash: b });
   for (const b of [0, 1]) out['please_' + b] = frame({ lid: 'sparkle', look: [b ? 1 : -1, -1], mouth: 'smile', blush: 'K', squash: b ? 1 : 0 });
+  // grumbling a little before calming down (cross face, mouth opening and closing)
+  for (const b of [0, 1]) out['grumble_' + b] = frame({ lid: 'angry', look: [0, 0], mouth: b ? 'o' : 'frown', blush: 'K' });
   return out;
 }
 module.exports = { make };

@@ -44,7 +44,22 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Faim en 3 niveaux (yeux mignons, triste, fâchée) et « joue avec moi » avec bulles
 - ✅ Atelier classé par catégories (Claude, besoins, bien-être, humeurs, manger, jouets, corps, effets, âges)
 
-## En attente de validation (proposals/propositions4.html)
+## Fait en 0.11.0
+- ✅ Tout se cache (mouches, langue, jouets…) quand elle est cachée ou en vrai plein écran (jeu, vidéo) ; reste visible sur une fenêtre agrandie
+- ✅ Bulle de pensée plus grande, icônes centrées ; nouvelles icônes eau, lit, boutique (pièce €)
+- ✅ Thermomètre plus lisible ; envie de câlin / nourriture avec yeux qui supplient
+- ✅ Confettis qui explosent derrière elle ; petit râle avant de se calmer ; évolution façon Pokémon
+- ✅ Menu : Manger, Jouer, Soins, Boutique, Réglages ; boutique sans cadre (croix, glisser par le haut) ; rayon Style (peau, motif, yeux, ventre à acheter)
+- ✅ Écharpes (5), nœuds (5), couronne de fleurs (chapeau), balles stylées + petite/grosse, jet d'eau
+- ✅ Têtard à pattes sans les pattes sur les côtés ; âge choisi dans Réglages › Tamagotchi ; bouton Réinitialiser dans l'atelier
+
+## En attente de validation (proposals/propositions5.html)
+- ⏳ Tenues sur tout le bas du corps (smoking, salopette, collier de fleurs arrondi, masque, cape)
+- ⏳ Petites touffes de déco (elle passe derrière) + mode décoration
+- ⏳ Poufs ronds à motifs → puis le coucher de 23 h
+- ⏳ Nouveaux jouets (bulles, ballon, plume, voiture, cerf-volant, frisbee, toupie, yo-yo)
+
+## Anciennes propositions (proposals/propositions4.html)
 - ⏳ Écharpes épaisses (T), noeuds de couleurs (U), tenues (V : smoking, super-héroïne, salopette, collier de fleurs, pull de Noël, couronne de fleurs, casque)
 - ⏳ Tapis d'herbe + champignons rouge/jaune (W), avec un mode décoration (en dehors : la déco ne se clique pas)
 - ⏳ Coussins moelleux où elle s'enfonce (X) → puis le coucher de 23 h (bonnet de nuit, elle va chercher son coussin)
