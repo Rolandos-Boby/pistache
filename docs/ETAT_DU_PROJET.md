@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.9.2** (décembre 2026).
+Version actuelle : **0.9.3** (décembre 2026).
 
 ---
 
@@ -136,6 +136,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.0 : balle en main + pendule, trampoline, panier, nouvelle douche, menu plus aéré.
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
+- 0.9.3 : petite main au survol de Pistache et de ses jouets.
 
 ## 7. Prochaine grosse étape
 

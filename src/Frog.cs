@@ -101,7 +101,7 @@ namespace Pistache
         {
             Project = project; Color = color;
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
-            Text = "Pistache";
+            Text = "Pistache"; Cursor = Cursors.Hand;      // the little hand when hovering her
             if (SharedSprites == null) SharedSprites = new Sprites();
             if (SharedSettings == null) SharedSettings = Settings.Load();
             Spr = SharedSprites; S = SharedSettings;
