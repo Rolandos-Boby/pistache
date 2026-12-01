@@ -33,10 +33,10 @@ namespace Pistache
 
         public RadialMenu(FrogForm f, Point headScreen, int scale)
         {
-            frog = f; s = Math.Max(2, scale);
+            frog = f; s = Math.Max(3, scale);
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
             R = 48 * s; r = 9 * s;
-            int pad = 6 * s, panelW = frog.S.Tamagotchi ? 46 * s : 0, panelH = 52 * s;
+            int pad = 6 * s, panelW = frog.S.Tamagotchi ? 214 : 0, panelH = 232;     // the panel keeps a readable size whatever her size
             int arcW = (int)(2 * (R + r) + pad * 2), h = (int)Math.Max(R + r * 2.4f + pad * 2, panelH + pad * 2);
             var wa = Screen.FromPoint(headScreen).WorkingArea;
             panelLeft = headScreen.X + arcW / 2 + panelW + 10 > wa.Right;
@@ -79,7 +79,6 @@ namespace Pistache
                     Add("ball", delegate { Close(); frog.PlayBall(); });
                     Add("m_tramp", delegate { frog.ToggleTrampoline(); Go("play"); }).On = frog.TrampolineOn;
                     Add("m_hoop", delegate { frog.ToggleHoop(); Go("play"); }).On = frog.HoopOn;
-                    Add("btn_sleep", delegate { Close(); frog.ToggleSleep(); });
                     break;
                 case "care":
                     Add("m_back", delegate { Go("root"); });
@@ -195,37 +194,42 @@ namespace Pistache
         {
             var p = frog.PetData;
             float k = (float)Math.Max(0, Math.Min(1, (now - born) / 220.0));
-            var rc = new RectangleF(panel.X + (panelLeft ? (1 - k) * 20 : -(1 - k) * 20), panel.Y, panel.Width, panel.Height);
-            using (var path = Theme.Round(rc, 4 * s))
+            var rc = new RectangleF(panel.X + (panelLeft ? (1 - k) * 20 : -(1 - k) * 20) + 4, panel.Y, panel.Width - 8, panel.Height);
+            using (var path = Theme.Round(rc, 14))
             {
-                using (var b = new SolidBrush(Color.FromArgb((int)(240 * k), Theme.Card))) g.FillPath(b, path);
-                using (var pen = new Pen(Color.FromArgb((int)(255 * k), Theme.Green), Math.Max(1.5f, s * 0.6f))) g.DrawPath(pen, path);
+                using (var b = new SolidBrush(Color.FromArgb((int)(245 * k), Theme.Card))) g.FillPath(b, path);
+                using (var pen = new Pen(Color.FromArgb((int)(255 * k), Theme.Green), 2f)) g.DrawPath(pen, path);
             }
             if (k < 0.6f) return;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            using (var fb = new Font("Segoe UI", Math.Max(8f, 3.6f * s), FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var fs = new Font("Segoe UI", Math.Max(7f, 3.0f * s), FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var fName = new Font("Segoe UI", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fSub = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var fLab = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fPct = new Font("Segoe UI", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var ink = new SolidBrush(Theme.Ink)) using (var mut = new SolidBrush(Theme.Muted))
+            using (var right = new StringFormat { Alignment = StringAlignment.Far })
             {
-                float x = rc.X + 3 * s, y = rc.Y + 2.5f * s;
-                g.DrawString(p.Name, fb, ink, x, y);
-                g.DrawString(p.StageName + (p.Sick ? " · malade" : ""), fs, mut, x, y + 4.6f * s);
-                // rows: joy, food, clean, energy, coins
+                float x = rc.X + 12, y = rc.Y + 9;
+                g.DrawString(p.Name, fName, ink, x, y);
+                g.DrawString(p.StageName + (p.Sick ? " · malade" : ""), fSub, mut, x + 1, y + 21);
+                // what each gauge means, in words: happiness, belly, cleanliness, energy
                 var rows = new List<object[]> {
-                    new object[] { "heart", p.Joy, Color.FromArgb(232, 112, 122) }, new object[] { "btn_food", p.Food, Color.FromArgb(142, 209, 90) },
-                    new object[] { "drop", p.Clean, Color.FromArgb(110, 193, 240) }, new object[] { "bolt", p.Energy, Color.FromArgb(246, 213, 92) } };
-                float ry = y + 11 * s;
+                    new object[] { "g_joy", "Bonheur", p.Joy, Color.FromArgb(232, 112, 122) }, new object[] { "m_eat", "Ventre", p.Food, Color.FromArgb(142, 209, 90) },
+                    new object[] { "g_soap", "Propreté", p.Clean, Color.FromArgb(110, 193, 240) }, new object[] { "bolt", "Énergie", p.Energy, Color.FromArgb(240, 196, 60) } };
+                float ry = y + 46;
                 foreach (var row in rows)
                 {
-                    DrawIcon(g, (string)row[0], x, ry, 5.5f * s);
-                    var bar = new RectangleF(x + 7 * s, ry + 1.5f * s, rc.Width - 13 * s, 2.6f * s);
-                    using (var b = new SolidBrush(Color.FromArgb(230, 224, 200))) g.FillRectangle(b, bar);
-                    using (var b = new SolidBrush((Color)row[2])) g.FillRectangle(b, bar.X, bar.Y, bar.Width * (float)((double)row[1] / 100.0), bar.Height);
-                    using (var pen = new Pen(Theme.Ink, 1f)) g.DrawRectangle(pen, bar.X, bar.Y, bar.Width, bar.Height);
-                    ry += 7.2f * s;
+                    double v = (double)row[2];
+                    DrawIcon(g, (string)row[0], x, ry + 2, 22);
+                    g.DrawString((string)row[1], fLab, ink, x + 30, ry - 1);
+                    g.DrawString((int)Math.Round(v) + " %", fPct, v < 25 ? new SolidBrush(Color.FromArgb(200, 70, 60)) : mut, new RectangleF(x + 30, ry, rc.Right - 12 - (x + 30), 16), right);
+                    var bar = new RectangleF(x + 30, ry + 17, rc.Right - 12 - (x + 30), 9);
+                    using (var path = Theme.Round(bar, 4.5f)) using (var b = new SolidBrush(Color.FromArgb(232, 226, 204))) g.FillPath(b, path);
+                    if (v > 1) using (var path = Theme.Round(new RectangleF(bar.X, bar.Y, Math.Max(9, bar.Width * (float)(v / 100.0)), bar.Height), 4.5f)) using (var b = new SolidBrush((Color)row[3])) g.FillPath(b, path);
+                    ry += 36;
                 }
-                DrawIcon(g, "coin", x, ry, 5f * s);
-                g.DrawString(p.Coins + " petites pièces", fs, ink, x + 7 * s, ry - 0.3f * s);
+                DrawIcon(g, "coin", x + 2, ry + 3, 18);
+                g.DrawString(p.Coins + " petites pièces", fLab, ink, x + 30, ry + 1);
             }
         }
         void DrawIcon(Graphics g, string key, float x, float y, float size)

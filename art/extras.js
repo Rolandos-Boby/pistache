@@ -3,7 +3,7 @@
 // and the hat fills the dip between the two eyes.
 
 const NOTCH = (c) => '........o' + c.repeat(7) + 'o.......';
-const fill = (rows, c, n) => { const r = rows.slice(); while (r.length < n) r.push(NOTCH(c)); return r; };
+const fill = (rows) => { const r = rows.slice(); while (r.length && !/[^.]/.test(r[r.length - 1])) r.pop(); while (r.length && !/[^.]/.test(r[0])) r.shift(); return r; };   // no filling: the hat sits on top of her eyes
 
 const HATS = {
   santa: { name: 'Bonnet de Noël', pal: { X: 'D8343F', T: 'AE2B32', W: 'F4F4EE', G: 'C9D3DA' }, rows: fill([

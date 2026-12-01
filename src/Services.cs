@@ -25,7 +25,7 @@ namespace Pistache
         public string Repo = "Rolandos-Boby/pistache";
         public long LastUpdateCheck;
         public bool Trampoline, Hoop, HoopRight = true;
-        public int TrampX, TrampY, HoopX, HoopY;
+        public int TrampX, TrampY, HoopX, HoopY, TrampSize, HoopSize;
 
         static string FilePath { get { return Path.Combine(Program.DataDir, "settings.ini"); } }
 
@@ -66,6 +66,8 @@ namespace Pistache
                         case "hoopRight": s.HoopRight = v == "1"; break;
                         case "hoopX": s.HoopX = int.Parse(v); break;
                         case "hoopY": s.HoopY = int.Parse(v); break;
+                        case "trampSize": s.TrampSize = int.Parse(v); break;
+                        case "hoopSize": s.HoopSize = int.Parse(v); break;
                     }
                 }
             }
@@ -97,6 +99,7 @@ namespace Pistache
                 sb.Append("lastUpdateCheck=").Append(LastUpdateCheck).Append("\r\n");
                 sb.Append("trampoline=").Append(Trampoline ? 1 : 0).Append("\r\n").Append("trampX=").Append(TrampX).Append("\r\n").Append("trampY=").Append(TrampY).Append("\r\n");
                 sb.Append("hoop=").Append(Hoop ? 1 : 0).Append("\r\n").Append("hoopRight=").Append(HoopRight ? 1 : 0).Append("\r\n").Append("hoopX=").Append(HoopX).Append("\r\n").Append("hoopY=").Append(HoopY).Append("\r\n");
+                sb.Append("trampSize=").Append(TrampSize).Append("\r\n").Append("hoopSize=").Append(HoopSize).Append("\r\n");
                 File.WriteAllText(FilePath, sb.ToString());
             }
             catch { }

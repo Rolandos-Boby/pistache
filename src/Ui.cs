@@ -38,11 +38,11 @@ namespace Pistache
             using (var g = Graphics.FromImage(b))
             {
                 g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                Rectangle hr;
-                if (hat != null && spr.Hats.TryGetValue(hat, out hr))
-                    g.DrawImage(spr.HatSheet, new Rectangle((spr.HatAt.X - 3) * scale, (spr.HatAt.Y - 4 + TOP) * scale, hr.Width * scale, hr.Height * scale), hr, GraphicsUnit.Pixel);
                 var src = spr.FrameRect(frame);
                 g.DrawImage(sheet ?? spr.Sheets[0], new Rectangle(-3 * scale, (TOP - 4) * scale, src.Width * scale, src.Height * scale), src, GraphicsUnit.Pixel);
+                Rectangle hr;
+                if (hat != null && spr.Hats.TryGetValue(hat, out hr))
+                    g.DrawImage(spr.HatSheet, new Rectangle((spr.HatAt.X - 3) * scale, (spr.HatAt.Y - hr.Height - 4 + TOP) * scale, hr.Width * scale, hr.Height * scale), hr, GraphicsUnit.Pixel);
             }
             return b;
         }

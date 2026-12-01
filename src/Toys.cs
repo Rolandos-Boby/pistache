@@ -18,7 +18,8 @@ namespace Pistache
         long ballIdleUntil, ballMouthUntil, ballCooldownUntil, nextFetchHop, spitUntil, tugSimStart, tugSimUntil; double tugSimX, tugSimY;
         double tugSpin, tugShake, tugLastAng, tvx, tvy, prevAx, prevAy, avxS, avyS;
         double BallR { get { return 5 * scale; } }
-        double Reach { get { return 50 * scale; } }
+        double Reach { get { return 60 * scale; } }
+        int ballPlays;
 
         public void PlayBall()
         {
@@ -34,6 +35,7 @@ namespace Pistache
         {
             if (tugging) TugLetGo(Program.NowMs());
             ballOn = false; ballHeld = false; ballHand = false; ballInMouth = false; ballCaught = false;
+            if (ballPlays > 0) { heartsUntil = Program.NowMs() + 2600; ballPlays = 0; }      // happy after playing
             if (ballForm != null) ballForm.Hide();
         }
         public void BallGrab()
@@ -97,6 +99,7 @@ namespace Pistache
             bool onFloor = by >= floor - 0.5 && bvy == 0;
             if (onFloor) { bvx *= Math.Pow(0.3, dt); if (Math.Abs(bvx) < 4) bvx = 0; bOmega = bvx / r; }
             else bOmega *= Math.Pow(0.85, dt);
+            if (HoopCollide(ref bx, ref by, ref bvx, ref bvy, r)) bOmega = bvx / r;
             bAngle += bOmega * dt;
             HoopCheck(bx, prevY, by, bvy, true);
             // she wants it: catches it with her tongue, or hops closer when it is not too far
@@ -104,8 +107,8 @@ namespace Pistache
             double d = Distance(m, new Point((int)bx, (int)by)), sp = Math.Sqrt(bvx * bvx + bvy * bvy);
             if (FreeForBall(now) && grounded)
             {
-                if (d < Reach && sp < 1100) ShootAtBall(now);
-                else if (sp < 380 && Math.Abs(bx - CenterX) < 115 * scale && Math.Abs(by - (py + FeetOffset)) < 60 * scale && now > nextFetchHop)
+                if (d < Reach && sp < 2100) ShootAtBall(now);           // even quite fast, as soon as it passes in front of her
+                else if (sp < 380 && Math.Abs(bx - CenterX) < 210 * scale && Math.Abs(by - (py + FeetOffset)) < 60 * scale && now > nextFetchHop)
                 {
                     double dir = Math.Sign(bx - CenterX); if (dir == 0) dir = 1;
                     vx = dir * Clamp(Math.Abs(bx - CenterX) * 1.6, 160, 380); Hop(330); nextFetchHop = now + 650; lastActivity = now;
@@ -123,6 +126,7 @@ namespace Pistache
             ballCooldownUntil = now + 1400; ballIdleUntil = now + 60000; spitUntil = now + 220; happyUntil = now + 1300;
             defY = -0.25; defYv = 0;
             if (S.Tamagotchi) PetData.Played();
+            ballPlays++;
             ballForm.Place(bx, by, scale, Spr, bAngle); ballForm.Show();
         }
 
@@ -193,18 +197,20 @@ namespace Pistache
 
         // ---------------------------------------------------------- trampoline (moved where you want)
         PropForm trampForm; int trampScale; long trampPressUntil; bool trampPressed; int bounceCount;
-        const int TRAMP_W = 36, TRAMP_H = 17;
+        bool trampFun, upsideDown; double trampRotFrom, trampRotTo; long trampAirStart, trampAirDur; int trickDir = 1;
+        const int TRAMP_W = 70, TRAMP_H = 19;
         double TrampSurface { get { return S.TrampY + 5 * scale; } }
+        double TrampCenterX { get { return S.TrampX + TRAMP_W * scale / 2.0; } }
         public bool TrampolineOn { get { return S.Trampoline; } }
         public bool HoopOn { get { return S.Hoop; } }
         public void ToggleTrampoline()
         {
             S.Trampoline = !S.Trampoline;
-            if (S.Trampoline && S.TrampY == 0)
+            if (S.Trampoline && (S.TrampY == 0 || S.TrampSize != TRAMP_W))
             {
                 var wa = WorkArea(); double side = CenterX - wa.Left > wa.Right - CenterX ? -1 : 1;
                 S.TrampX = (int)Clamp(CenterX + side * 70 * scale - TRAMP_W * scale / 2, wa.Left, wa.Right - TRAMP_W * scale);
-                S.TrampY = wa.Bottom - TRAMP_H * scale;
+                S.TrampY = wa.Bottom - TRAMP_H * scale; S.TrampSize = TRAMP_W;
             }
             S.Save(); UpdateToys(Program.NowMs(), true);
         }
@@ -212,59 +218,139 @@ namespace Pistache
         {
             if (!S.Trampoline || trampForm == null || !trampForm.Visible || vyNow <= 0) return false;
             double surf = TrampSurface;
-            return prevBottom <= surf + 1 && bottom >= surf && x > S.TrampX + 4 * scale && x < S.TrampX + (TRAMP_W - 4) * scale;
+            return prevBottom <= surf + 1 && bottom >= surf && x > S.TrampX + 6 * scale && x < S.TrampX + (TRAMP_W - 6) * scale;
         }
         // called by Physics while she falls
         bool TrampolineBounce(double prevFeet, long now)
         {
             if (dragging || leaving || !TrampolineHit(CenterX, prevFeet, py + FeetOffset, vy)) return false;
             py = TrampSurface - FeetOffset; trampPressUntil = now + 140;
-            defY = Math.Max(defY, 0.35); defYv = 0;
+            defY = Math.Max(defY, 0.3); defYv = 0;
             bounceCount++;
-            double v = Math.Abs(vy) * 0.92;
-            if (bounceCount > 5 + rnd.Next(3) || v < 380)
-            {   // enough: hops off the side
-                var wa = WorkArea(); double dir = CenterX - wa.Left > wa.Right - CenterX ? -1 : 1;
-                vy = -560; vx = dir * 300; bounceCount = 0;
+            // dropped (almost) straight: she stays on it and bounces forever; with an angle she drifts off a side
+            bool straight = Math.Abs(vx) < Math.Abs(vy) * 0.3;
+            if (straight) { vx = Clamp((TrampCenterX - CenterX) * 1.5, -90, 90); vy = -Clamp(Math.Abs(vy) * 0.97, 1080, 2200); }
+            else { vx *= 0.95; vy = -Clamp(Math.Abs(vy) * 0.9, 900, 2200); }
+            trampFun = true; laughUntil = now + 1000; omega = 0; thrown = true; fallTopY = py; impactVy = 0; flipping = false;
+            // tricks: every third bounce a somersault, or a bounce on her head (back on her feet the next time)
+            double a0 = NormAngle(angle);
+            trampAirStart = now; trampAirDur = (long)(2 * Math.Abs(vy) / 2600 * 1000);
+            trampRotFrom = a0; trampRotTo = a0;
+            if (upsideDown) { trampRotTo = a0 + trickDir * 180; upsideDown = false; }
+            else if (bounceCount % 3 == 0)
+            {
+                trickDir = rnd.Next(2) == 0 ? -1 : 1;
+                if (rnd.Next(3) == 0) { trampRotTo = a0 + trickDir * 180; upsideDown = true; }
+                else trampRotTo = a0 + trickDir * 360;
             }
-            else { vy = -Math.Max(v, 700); vx *= 0.9; laughUntil = now + 700; }
-            angle = 0; omega *= 0.5; thrown = true; fallTopY = py; impactVy = 0;
+            else { trampRotFrom = 0; trampRotTo = 0; angle = 0; }
             if (S.Tamagotchi && bounceCount == 1) PetData.Bounced();
             return true;
         }
+        void UpdateTrampAir(long now)
+        {
+            if (!trampFun) return;
+            if (dragging || grounded || tugging || hangPhase > 0) { trampFun = false; upsideDown = false; trampAirDur = 0; bounceCount = 0; return; }
+            if (trampAirDur > 0)
+            {
+                double t = Clamp((now - trampAirStart) / (double)trampAirDur, 0, 1), e = t * t * (3 - 2 * t);
+                angle = trampRotFrom + (trampRotTo - trampRotFrom) * e;
+            }
+        }
 
-        // ---------------------------------------------------------- basket hoop (stuck on the left or right edge of a screen)
-        PropForm hoopForm; int hoopScale; bool hoopRightDrawn, hoopDragging; long scoreUntil, lastScore;
-        const int HOOP_W = 22, HOOP_H = 26;
+        // ---------------------------------------------------------- big basket hoop (stuck on the left or right edge of a screen)
+        PropForm hoopForm; HoopFront hoopFront; int hoopScale; bool hoopRightDrawn, hoopDragging; long scoreUntil, lastScore, nextToyZ, lastBonk;
+        List<Particle> hoopParts = new List<Particle>(); long hoopPartsLast;
+        const int HOOP_W = 64, HOOP_H = 56, HOOP_M = 30;      // HOOP_M: room around the front layer for the confetti
+        double HX(double x) { return S.HoopX + (S.HoopRight ? HOOP_W - x : x) * scale; }
+        double HY(double y) { return S.HoopY + y * scale; }
         public void ToggleHoop()
         {
             S.Hoop = !S.Hoop;
-            if (S.Hoop && S.HoopY == 0)
+            if (S.Hoop && (S.HoopY == 0 || S.HoopSize != HOOP_W))
             {
                 var wa = WorkArea(); S.HoopRight = CenterX < wa.Left + wa.Width / 2;
-                S.HoopX = S.HoopRight ? wa.Right - HOOP_W * scale : wa.Left; S.HoopY = wa.Top + wa.Height / 3;
+                S.HoopX = S.HoopRight ? wa.Right - HOOP_W * scale : wa.Left; S.HoopY = wa.Top + wa.Height / 4; S.HoopSize = HOOP_W;
             }
             S.Save(); UpdateToys(Program.NowMs(), true);
         }
-        // ring opening, in screen pixels
-        void HoopRing(out double x0, out double x1, out double y)
+        // real hits on the two ends of the ring and on the board; true when something was touched
+        bool HoopCollide(ref double cx, ref double cy, ref double vxr, ref double vyr, double rad)
         {
-            double l = S.HoopRight ? HOOP_W - 20.5 : 6.5, rr = S.HoopRight ? HOOP_W - 6.5 : 20.5;
-            x0 = S.HoopX + l * scale; x1 = S.HoopX + rr * scale; y = S.HoopY + 13 * scale;
+            if (!S.Hoop || hoopForm == null || !hoopForm.Visible || hoopDragging) return false;
+            bool hit = false;
+            foreach (double sx in new[] { 10.5, 61.5 })
+            {
+                double rx = HX(sx), ry = HY(31.5), dx = cx - rx, dy = cy - ry, d = Math.Sqrt(dx * dx + dy * dy), min = rad + 2.5 * scale;
+                if (d < min && d > 0.01)
+                {
+                    double nx = dx / d, ny = dy / d; cx = rx + nx * min; cy = ry + ny * min;
+                    double vn = vxr * nx + vyr * ny; if (vn < 0) { vxr -= 1.55 * vn * nx; vyr -= 1.55 * vn * ny; }
+                    hit = true;
+                }
+            }
+            double face = HX(6), wall = HX(0), top = HY(0), bot = HY(38);
+            if (cy > top - rad * 0.5 && cy < bot + rad * 0.5)
+            {
+                if (!S.HoopRight && cx - rad < face && cx > wall) { cx = face + rad; if (vxr < 0) vxr = -vxr * 0.55; hit = true; }
+                if (S.HoopRight && cx + rad > face && cx < wall) { cx = face - rad; if (vxr > 0) vxr = -vxr * 0.55; hit = true; }
+            }
+            return hit;
+        }
+        // she bumps into the hoop
+        void FrogHoop(long now)
+        {
+            double cx = px + (FX + 20) * scale, cy = py + (FY + 22) * scale;
+            if (!HoopCollide(ref cx, ref cy, ref vx, ref vy, 14 * scale)) return;
+            px = cx - (FX + 20) * scale; py = cy - (FY + 22) * scale;
+            omega = Clamp(omega + vx * 0.4, -900, 900); thrown = true;
+            if (now - lastBonk > 400) { lastBonk = now; Program.Log("hoop bonk"); defX = 0.25; defXv = 0; trampFun = false; }
         }
         void HoopCheck(double x, double prevY, double y, double vyNow, bool ball)
         {
             if (!S.Hoop || hoopForm == null || !hoopForm.Visible || hoopDragging || vyNow <= 0) return;
-            double x0, x1, ry; HoopRing(out x0, out x1, out ry);
-            if (prevY <= ry && y > ry && x > x0 && x < x1) Score(ball);
+            double a = HX(13), b = HX(59), ry = HY(31.5);
+            if (prevY <= ry && y > ry && x > Math.Min(a, b) && x < Math.Max(a, b)) Score(ball);
         }
         void Score(bool ball)
         {
-            long now = Program.NowMs(); if (now - lastScore < 800) return; lastScore = now;
-            scoreUntil = now + 1600; happyUntil = now + 2200; lastActivity = now;
+            long now = Program.NowMs(); if (now - lastScore < 800) return; lastScore = now; Program.Log("hoop score " + ball);
+            scoreUntil = now + 1600; happyUntil = now + 2200; heartsUntil = now + 2400; lastActivity = now;
             if (!ball) laughUntil = now + 900;
             if (S.Tamagotchi) PetData.Scored(ball);
             AddParticle("coin", FX + 18, FY - 2, 0, -9, 1300, 0);
+            // the hoop throws confetti all around it
+            double ox = HOOP_M + (S.HoopRight ? HOOP_W - 36 : 36), oy = HOOP_M + 32;
+            for (int i = 0; i < 46; i++)
+            {
+                double ang = rnd.NextDouble() * Math.PI * 2, sp = 25 + rnd.NextDouble() * 55;
+                var p = new Particle(); p.Kind = "conf" + (1 + rnd.Next(4)); p.X = ox + Math.Cos(ang) * 6; p.Y = oy + Math.Sin(ang) * 3;
+                p.VX = Math.Cos(ang) * sp; p.VY = Math.Sin(ang) * sp - 35; p.Grav = 70; p.Until = now + 1300 + rnd.Next(600);
+                hoopParts.Add(p);
+            }
+            hoopPartsLast = now;
+        }
+        void DrawHoopFront(long now)
+        {
+            int s = scale, W = (HOOP_W + HOOP_M * 2) * s, H = (HOOP_H + HOOP_M * 2) * s;
+            double dt = Math.Min(0.05, (now - hoopPartsLast) / 1000.0); hoopPartsLast = now;
+            for (int i = hoopParts.Count - 1; i >= 0; i--)
+            {
+                var p = hoopParts[i]; p.VY += p.Grav * dt; p.X += p.VX * dt; p.Y += p.VY * dt;
+                if (now > p.Until) hoopParts.RemoveAt(i);
+            }
+            using (var bmp = new Bitmap(W, H, PixelFormat.Format32bppArgb))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                using (var f = Spr.OverlayBitmap("hoop_front", s, S.HoopRight)) g.DrawImage(f, HOOP_M * s, HOOP_M * s);
+                foreach (var p in hoopParts)
+                {
+                    Rectangle r; if (!Spr.Overlays.TryGetValue(p.Kind, out r)) continue;
+                    g.DrawImage(Spr.Over, new Rectangle((int)p.X * s, (int)p.Y * s, r.Width * s, r.Height * s), r, GraphicsUnit.Pixel);
+                }
+                hoopFront.SetImage(bmp, S.HoopX - HOOP_M * s, S.HoopY - HOOP_M * s);
+            }
         }
 
         // ---------------------------------------------------------- toy windows
@@ -289,47 +375,70 @@ namespace Pistache
                 }
             }
             else if (trampForm != null && trampForm.Visible) trampForm.Hide();
-            // hoop
+            // hoop: the back layer (board, ring, net) behind her, the front of the ring and the net in front of her
             if (S.Hoop && visible)
             {
                 if (hoopForm == null)
                 {
-                    hoopForm = new PropForm();
+                    hoopForm = new PropForm(); hoopFront = new HoopFront();
                     hoopForm.Grabbed += delegate { hoopDragging = true; };
                     hoopForm.Dragged += delegate (Point p)
                     {
                         var scr = Screen.FromPoint(new Point(p.X + HOOP_W * scale / 2, p.Y)).Bounds;
-                        bool right = p.X + HOOP_W * scale / 2 > scr.Left + scr.Width / 2;
+                        S.HoopRight = p.X + HOOP_W * scale / 2 > scr.Left + scr.Width / 2;
                         S.HoopX = p.X; S.HoopY = p.Y;
-                        if (right != S.HoopRight) { S.HoopRight = right; hoopRightDrawn = !right; }
+                        Native.Move(hoopFront, p.X - HOOP_M * scale, p.Y - HOOP_M * scale);
                     };
                     hoopForm.Dropped += delegate (Point p)
                     {   // sticks to the nearest side of that screen, like on a wall
                         hoopDragging = false;
-                        var scr = Screen.FromPoint(new Point(p.X + HOOP_W * scale / 2, Math.Max(p.Y, 0)));
-                        var b = scr.WorkingArea;
+                        var b = Screen.FromPoint(new Point(p.X + HOOP_W * scale / 2, Math.Max(p.Y, 0))).WorkingArea;
                         S.HoopRight = p.X + HOOP_W * scale / 2 > b.Left + b.Width / 2;
                         S.HoopX = S.HoopRight ? b.Right - HOOP_W * scale : b.Left;
                         S.HoopY = (int)Clamp(p.Y, b.Top, b.Bottom - HOOP_H * scale - 40 * scale);
-                        S.Save(); hoopRightDrawn = !S.HoopRight; UpdateToys(Program.NowMs(), true);
+                        S.Save(); UpdateToys(Program.NowMs(), true);
                     };
                 }
                 if (force || !hoopForm.Visible || hoopRightDrawn != S.HoopRight || hoopScale != scale)
                 {
                     hoopRightDrawn = S.HoopRight; hoopScale = scale;
-                    using (var b = Spr.OverlayBitmap("hoop", scale, S.HoopRight)) hoopForm.SetImage(b, S.HoopX, S.HoopY);
+                    using (var b = Spr.OverlayBitmap("hoop_back", scale, S.HoopRight)) hoopForm.SetImage(b, S.HoopX, S.HoopY);
                     if (!hoopForm.Visible) hoopForm.Show();
+                    DrawHoopFront(now);
+                    if (!hoopFront.Visible) hoopFront.Show();
+                    nextToyZ = 0;
                 }
+                else if (hoopParts.Count > 0) DrawHoopFront(now);
             }
-            else if (hoopForm != null && hoopForm.Visible) hoopForm.Hide();
+            else
+            {
+                if (hoopForm != null && hoopForm.Visible) hoopForm.Hide();
+                if (hoopFront != null && hoopFront.Visible) hoopFront.Hide();
+            }
+            // keep the layers in order: trampoline and back of the hoop behind her, front of the hoop in front
+            if (now > nextToyZ)
+            {
+                nextToyZ = now + 300;
+                const uint F = 0x0001 | 0x0002 | 0x0010;
+                if (trampForm != null && trampForm.Visible) Native.SetWindowPos(trampForm.Handle, Handle, 0, 0, 0, 0, F);
+                if (hoopForm != null && hoopForm.Visible) Native.SetWindowPos(hoopForm.Handle, Handle, 0, 0, 0, 0, F);
+                if (hoopFront != null && hoopFront.Visible) Native.SetWindowPos(hoopFront.Handle, new IntPtr(-1), 0, 0, 0, 0, F);
+            }
         }
         void HideToys()
         {
             if (trampForm != null && trampForm.Visible) trampForm.Hide();
             if (hoopForm != null && hoopForm.Visible) hoopForm.Hide();
+            if (hoopFront != null && hoopFront.Visible) hoopFront.Hide();
             if (ballForm != null && ballForm.Visible) ballForm.Hide();
             if (showerForm != null && showerForm.Visible) showerForm.Hide();
         }
+    }
+
+    // front layer of the hoop (click-through): front of the ring, the net, confetti
+    class HoopFront : OverlayForm
+    {
+        public void SetImage(Bitmap b, int x, int y) { Native.Present(this, b, x, y); }
     }
 
     // ------------------------------------------------------------------ a toy you can pick up and move (trampoline, hoop)

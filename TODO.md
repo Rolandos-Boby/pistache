@@ -13,8 +13,12 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Douche (pommeau tenu par la souris) qui enlève les petites taches de saleté ; contente sous la douche
 - ✅ Balle (v0.9.0) : on l'a en main au départ, on la lâche ou on la lance ; elle roule et rebondit ; elle la voit dans un rayon de 2-3 fois sa taille, saute vers elle, la gobe et la recrache loin (avec un délai avant de la reprendre)
 - ✅ Balle tenue trop près : elle s'y accroche avec la langue → pendule au bout de la souris, vertige si on la fait tourner, elle lâche si on secoue trop
-- ✅ Trampoline rond K1 (2 pieds), déplaçable où on veut ; elle rebondit en rigolant puis saute à côté
-- ✅ Panier de basket activable, déplaçable, collé au bord gauche ou droit de l'écran (se retourne) ; panier marqué = confettis + pièces (balle ou grenouille)
+- ✅ Trampoline rond K1 (2 pieds, 2× plus large), déplaçable où on veut ; lâchée bien droite elle rebondit sans fin en rigolant, avec un angle elle part sur le côté ; un saut sur 3 : salto ou rebond sur la tête
+- ✅ Grand panier de basket activable, déplaçable, collé au bord gauche ou droit (se retourne) ; elle passe derrière le filet ; vraie physique (rebonds sur l'arceau et la planche) ; panier marqué = confettis autour du panier + pièces
+- ✅ Chapeaux simplement posés sur ses yeux (sans remplissage derrière) — esthétique à revoir plus tard peut-être
+- ✅ Jauges du menu plus grandes et nommées (Bonheur, Ventre, Propreté, Énergie), taille lisible même en x2
+- ✅ Petits cœurs quand elle est vraiment contente (nourrie par toi, après avoir joué, toute propre, panier)
+- ✅ Énergie : baisse moins vite et remonte pendant que le PC est éteint
 - ✅ Douche : pommeau rond, plein de petites gouttes séparées ; toute propre avec des brillances à la fin
 - ✅ Menu en arc : pastilles espacées sans contour vert, nouvelles icônes (manette = Jouer, canard = Soins), re-clic droit = referme
 - ✅ Malade si très négligée : thermomètre dans la bouche ; médicament dans Soins

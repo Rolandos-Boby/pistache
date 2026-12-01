@@ -21,6 +21,7 @@ namespace Pistache
         public double Food = 80, Joy = 80, Energy = 80, Clean = 90;
         public bool Sick; public double SickMinutes, LowMinutes;
         public int Coins = 20;
+        public long SavedAt;                  // last save: she rests while the PC is off
         public Dictionary<string, int> Items = new Dictionary<string, int>();
         public string Craving; public long CravingUntil, NextCraving;
         // look
@@ -53,7 +54,7 @@ namespace Pistache
             RunMinutes += m;
             Food = C(Food - 0.9 * m);
             Joy = C(Joy - (claudeBusy ? 0.15 : 0.35) * m);
-            Energy = C(Energy + (sleeping ? 2.2 : -0.3) * m);
+            Energy = C(Energy + (sleeping ? 2.5 : -0.15) * m);
             Clean = C(Clean - 0.2 * m);
             // growth: company time, faster when she is well looked after
             double care = (Food + Joy + Energy + Clean) / 400.0;
@@ -119,7 +120,7 @@ namespace Pistache
                 Action<string, object> w = delegate (string k, object v) { sb.Append(k).Append('=').Append(Convert.ToString(v, ci)).Append("\r\n"); };
                 w("name", Name.Replace("\r", "").Replace("\n", "")); w("created", Created ? 1 : 0); w("stage", Stage); w("xp", Xp); w("bornAt", BornAt); w("runMinutes", RunMinutes);
                 w("food", Food); w("joy", Joy); w("energy", Energy); w("clean", Clean); w("sick", Sick ? 1 : 0); w("sickMinutes", SickMinutes); w("lowMinutes", LowMinutes);
-                w("coins", Coins); w("skin", Skin); w("pattern", Pattern); w("patternColor", PatternColor); w("eyes", Eyes); w("belly", Belly);
+                w("savedAt", Program.NowMs()); w("coins", Coins); w("skin", Skin); w("pattern", Pattern); w("patternColor", PatternColor); w("eyes", Eyes); w("belly", Belly);
                 w("flies", Flies); w("files", Files); w("showers", Showers); w("balls", Balls); w("throws", Throws); w("tasks", Tasks); w("feeds", Feeds); w("hoops", Hoops); w("bounces", Bounces);
                 foreach (var kv in Items) w("item." + kv.Key, kv.Value);
                 w("badges", string.Join(",", Badges));
@@ -149,7 +150,7 @@ namespace Pistache
                             case "xp": p.Xp = D(); break; case "bornAt": p.BornAt = long.Parse(v, ci); break; case "runMinutes": p.RunMinutes = D(); break;
                             case "food": p.Food = D(); break; case "joy": p.Joy = D(); break; case "energy": p.Energy = D(); break; case "clean": p.Clean = D(); break;
                             case "sick": p.Sick = v == "1"; break; case "sickMinutes": p.SickMinutes = D(); break; case "lowMinutes": p.LowMinutes = D(); break;
-                            case "coins": p.Coins = I(); break; case "skin": p.Skin = I(); break; case "pattern": p.Pattern = I(); break;
+                            case "coins": p.Coins = I(); break; case "savedAt": p.SavedAt = long.Parse(v, ci); break; case "skin": p.Skin = I(); break; case "pattern": p.Pattern = I(); break;
                             case "patternColor": p.PatternColor = I(); break; case "eyes": p.Eyes = I(); break; case "belly": p.Belly = I(); break;
                             case "flies": p.Flies = I(); break; case "files": p.Files = I(); break; case "showers": p.Showers = I(); break;
                             case "balls": p.Balls = I(); break; case "throws": p.Throws = I(); break; case "tasks": p.Tasks = I(); break; case "feeds": p.Feeds = I(); break; case "hoops": p.Hoops = I(); break; case "bounces": p.Bounces = I(); break;
@@ -160,6 +161,8 @@ namespace Pistache
                 }
             }
             catch { }
+            // she slept while Pistache was closed: energy comes back (other needs stay as they were)
+            if (p.SavedAt > 0) { double hours = (Program.NowMs() - p.SavedAt) / 3600000.0; if (hours > 0.1) p.Energy = C(p.Energy + hours * 25); }
             return p;
         }
     }

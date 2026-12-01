@@ -83,7 +83,7 @@ namespace Pistache
         int preyType; bool preyFacingLeft; double preyGroundY, preyTx, preyTy; long preyHopAt;
         bool showerOn; long showerUntil, showerStart, lastWashHit, nextSplash; double washed;
         ShowerForm showerForm;
-        long cleanUntil, nextSpark;
+        long cleanUntil, nextSpark, heartsUntil, nextHeart2; bool preyByUser;
         // dev tool overrides
         string devMode, devFrame; long devUntil, devFrameUntil;
         List<KeyValuePair<long, string>> devQueue = new List<KeyValuePair<long, string>>();
@@ -235,8 +235,10 @@ namespace Pistache
                 case "tramp": ToggleTrampoline(); break;
                 case "tugsim": if (!ballOn) PlayBall(); tugSimStart = now; tugSimUntil = now + 9000; tugSimX = CenterX; tugSimY = MouthScreen().Y - 30 * scale; ballCooldownUntil = 0; break;
                 case "hoop": ToggleHoop(); break;
-                case "bounce": if (S.Trampoline) { platform = IntPtr.Zero; px = S.TrampX + 18 * scale - (FX + 20) * scale; py = S.TrampY - 260; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
+                case "bounce": if (S.Trampoline) { platform = IntPtr.Zero; px = TrampCenterX - (FX + 20) * scale; py = S.TrampY - 260; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
                 case "clean": cleanUntil = now + 2400; break;
+                case "dunk": if (S.Hoop) { platform = IntPtr.Zero; px = HX(36) - (FX + 20) * scale; py = HY(31.5) - (FY + 22) * scale - 60 * scale; trampFun = false; angle = 0; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
+                case "bonk": if (S.Hoop) { platform = IntPtr.Zero; px = HX(61.5) - (FX + 20) * scale + 4 * scale; py = HY(31.5) - (FY + 22) * scale - 60 * scale; trampFun = false; angle = 0; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
                 case "dirty": PetData.Clean = 20; lastKey = ""; break;
                 case "sick": PetData.Sick = true; break;
                 case "hungry": PetData.Food = 10; break;
@@ -521,6 +523,7 @@ namespace Pistache
             if (dragging && hangPhase == 0 && now - dragStartAt > 2600) StartHang(now);   // held too long: she grabs something with her tongue
             if (hangPhase > 0) UpdateHang(now, dt);
             Physics(now, dt, wa);
+            UpdateTrampAir(now);
             if (S.Tamagotchi)
             {   // needs evolve only while she is here
                 petAcc += dt;
@@ -581,6 +584,7 @@ namespace Pistache
             else if (swallowUntil > now) next = "swallow";
             else if (chompUntil > now) next = "chomp";
             else if (rolling) next = "roll";
+            else if (trampFun && !grounded) next = "laugh";
             else if (!grounded && thrown) next = "fall";
             else if (landUntil > now) next = "land";
             else if (tonguePhase > 0) next = tongueForFly ? "snap" : "attack";
@@ -851,6 +855,7 @@ namespace Pistache
                 vy += 2600 * dt; px += vx * dt; py += vy * dt;
                 if (thrown) { angle += omega * dt; omega *= Math.Pow(0.8, dt); }
                 if (py < fallTopY) fallTopY = py;
+                FrogHoop(now);
                 HoopCheck(CenterX, prevFeet - FeetOffset + (FY + 20) * scale, py + (FY + 20) * scale, vy, false);
                 if (TrampolineBounce(prevFeet, now)) return;
                 if (!leaving && (px < leftLimit || px > rightLimit))
@@ -1000,13 +1005,14 @@ namespace Pistache
             if (flyActive && !flyCaught) EndFly(Program.NowMs(), false);
             Wake();
             SpawnPrey(type, WorkArea());
+            preyByUser = true;
         }
         void UpdateFly(long now, double dt, Rectangle wa)
         {
             if (!flyActive)
             {
                 if (!S.Flies || now < nextFlyAt || dragging || !grounded) return;
-                SpawnPrey(0, wa);                   // a fly comes by on its own now and then
+                SpawnPrey(0, wa); preyByUser = false;   // a fly comes by on its own now and then
             }
             if (!S.Flies && preyType == 0 && !flyCaught) { EndFly(now, false); return; }
             if (flyCaught) { flyX = tipPos.X; flyY = tipPos.Y; }
@@ -1073,6 +1079,8 @@ namespace Pistache
             flyActive = false; flyCaught = false; flyLeaving = false;
             if (flyForm != null) flyForm.Hide();
             if (eaten && S.Tamagotchi) PetData.Feed(preyType);
+            if (eaten && preyByUser) heartsUntil = now + 450 + 2600;      // you fed her yourself: thank you!
+            preyByUser = false;
             nextFlyAt = now + (S.Tamagotchi ? 360000 + rnd.Next(360000) : 90000 + rnd.Next(120000));
         }
 
@@ -1088,7 +1096,7 @@ namespace Pistache
         void EndShower()
         {
             showerOn = false; if (showerForm != null) showerForm.Hide();
-            if (washed > 10) { if (S.Tamagotchi) PetData.ShowerDone(); cleanUntil = Program.NowMs() + 2400; }
+            if (washed > 10) { if (S.Tamagotchi) PetData.ShowerDone(); cleanUntil = Program.NowMs() + 2400; heartsUntil = Program.NowMs() + 2400; }
         }
         void UpdateShower(long now, double dt, Point cur)
         {
@@ -1205,6 +1213,7 @@ namespace Pistache
             if (mode != "sleep") parts.RemoveAll(p => p.Kind == "z" || p.Kind == "Z");
             if (mode != "think" && mode != "intense" && mode != "cry") parts.RemoveAll(p => p.Kind == "drop" || p.Kind == "steam");
             if (mode == "shower" && now > nextConfetti) { nextConfetti = now + 600; SpawnHeart(); }
+            if (heartsUntil > now && now > nextHeart2) { SpawnHeart(); nextHeart2 = now + 330; }
             if (cleanUntil > now && now > nextSpark)
             {   // all clean: little sparkles around her
                 nextSpark = now + 120;
@@ -1411,13 +1420,6 @@ namespace Pistache
                 if (Math.Abs(sqY) > 0.01) { g.TranslateTransform(cx, feetY); g.ScaleTransform(1 + sqY * 0.7f, 1 - sqY); g.TranslateTransform(-cx, -feetY); }
                 if (Math.Abs(sqX) > 0.01) { float ax = (wallSide < 0 ? FX + 2 : FX + 38) * scale; g.TranslateTransform(ax, cy); g.ScaleTransform(1 - sqX, 1 + sqX * 0.5f); g.TranslateTransform(-ax, -cy); }
                 if (rot != 0) { g.TranslateTransform(cx, cy); g.RotateTransform(rot); g.TranslateTransform(-cx, -cy); }
-                // hat behind the head (the eye bumps hide its brim and it fills the dip between the eyes)
-                Rectangle hr;
-                if (hat != null && Spr.Hats.TryGetValue(hat, out hr))
-                {
-                    int sh; Spr.Shifts.TryGetValue(frame, out sh);
-                    g.DrawImage(Spr.HatSheet, new Rectangle((FX + Spr.HatAt.X) * scale, (FY + Spr.HatAt.Y + sh) * scale, hr.Width * scale, hr.Height * scale), hr, GraphicsUnit.Pixel);
-                }
                 var src = Spr.FrameRect(frame);
                 var dst = new Rectangle(FX * scale, FY * scale, Spr.FW * scale, Spr.FH * scale);
                 if (IsCompanion)
@@ -1432,6 +1434,13 @@ namespace Pistache
                     if (fracQ > 0) DrawAlpha(g, Spr.Sheets[h0 + 1], dst, src, fracQ / 20f);
                 }
                 if (S.Tamagotchi && PetData.Dirt > 0) DrawMud(g, src, PetData.Dirt);
+                // hat simply resting on top of her two eyes
+                Rectangle hr;
+                if (hat != null && Spr.Hats.TryGetValue(hat, out hr))
+                {
+                    int sh; Spr.Shifts.TryGetValue(frame, out sh);
+                    g.DrawImage(Spr.HatSheet, new Rectangle((FX + Spr.HatAt.X) * scale, (FY + Spr.HatAt.Y - hr.Height + sh) * scale, hr.Width * scale, hr.Height * scale), hr, GraphicsUnit.Pixel);
+                }
                 g.ResetTransform();
                 foreach (var o in overlays) DrawOverlay(g, o.Key, o.Value.X, o.Value.Y);
                 foreach (var p in parts) DrawOverlay(g, p.Kind == "dropf" ? "drop" : p.Kind, (int)p.X, (int)p.Y);

@@ -239,8 +239,8 @@ let ox=0; const strip=Array.from({length:Math.max(16,...ovs.map(([,g])=>g.length
 for(const [k,gq] of ovs){ gq.forEach((r,y)=>r.forEach((v,x)=>{ if(v) strip[y][ox+x]=v; })); manifest.overlays[k]=[ox,0,gq[0].length,gq.length]; ox+=gq[0].length+1; }
 // hats strip (drawn behind the frog at frame position manifest.hatAt)
 const hatKeys=Object.keys(HATS); const hatStrip=Array.from({length:22},()=>Array(hatKeys.length*25).fill(''));
-manifest.hats={}; manifest.hatAt=[8,-6];
-hatKeys.forEach((k,i)=>{ const hg=exGrid(HATS[k].rows.map(r=>r.padEnd(24,'.').slice(0,24)),HATS[k].pal); hg.forEach((r,y)=>r.forEach((v,x)=>{ if(v) hatStrip[y][i*25+x]=v; })); manifest.hats[k]=[i*25,0,24,22,HATS[k].name]; });
+manifest.hats={}; manifest.hatAt=[8,8];   // x, and y of the bottom of the brim (sits on the top of the eyes)
+hatKeys.forEach((k,i)=>{ const hg=exGrid(HATS[k].rows.map(r=>r.padEnd(24,'.').slice(0,24)),HATS[k].pal); hg.forEach((r,y)=>r.forEach((v,x)=>{ if(v) hatStrip[y][i*25+x]=v; })); manifest.hats[k]=[i*25,0,24,hg.length,HATS[k].name]; });
 // companion frogs: same art, other colours (greens -> blue, pink, gold, purple)
 const COMP=[205,335,45,275]; manifest.companions=COMP.length;
 const compSheets=COMP.map(()=>Array.from({length:rows*H},()=>Array(cols*W).fill('')));

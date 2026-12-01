@@ -685,71 +685,89 @@
   "tramp": [
    557,
    0,
-   36,
-   17
+   70,
+   19
   ],
   "tramp_press": [
-   594,
+   628,
    0,
-   36,
-   17
+   70,
+   19
   ],
-  "hoop": [
-   631,
+  "hoop_back": [
+   699,
    0,
-   22,
-   26
+   64,
+   56
+  ],
+  "hoop_front": [
+   764,
+   0,
+   64,
+   56
   ],
   "wdot": [
-   654,
+   829,
    0,
    1,
    1
   ],
   "wdot2": [
-   656,
+   831,
    0,
    1,
    2
   ],
   "spark": [
-   658,
+   833,
    0,
    5,
    5
   ],
   "spark2": [
-   664,
+   839,
    0,
    3,
    3
   ],
   "m_tramp": [
-   668,
+   843,
    0,
    11,
    7
   ],
   "m_hoop": [
-   680,
+   855,
    0,
    11,
    7
   ],
+  "g_joy": [
+   867,
+   0,
+   9,
+   8
+  ],
+  "g_soap": [
+   877,
+   0,
+   9,
+   9
+  ],
   "alt_dice": [
-   692,
+   887,
    0,
    9,
    9
   ],
   "alt_soap": [
-   702,
+   897,
    0,
    11,
    11
   ],
   "alt_heart": [
-   714,
+   909,
    0,
    11,
    10
@@ -766,83 +784,83 @@
    0,
    0,
    24,
-   22,
+   15,
    "Bonnet de Noël"
   ],
   "witch": [
    25,
    0,
    24,
-   22,
+   14,
    "Chapeau de sorcière"
   ],
   "crown": [
    50,
    0,
    24,
-   22,
+   10,
    "Couronne"
   ],
   "tophat": [
    75,
    0,
    24,
-   22,
+   13,
    "Haut-de-forme"
   ],
   "cowboy": [
    100,
    0,
    24,
-   22,
+   12,
    "Chapeau de cowboy"
   ],
   "beanie": [
    125,
    0,
    24,
-   22,
+   14,
    "Bonnet de laine"
   ],
   "party": [
    150,
    0,
    24,
-   22,
+   14,
    "Chapeau de fête"
   ],
   "lilypad": [
    175,
    0,
    24,
-   22,
+   12,
    "Nénuphar"
   ],
   "straw": [
    200,
    0,
    24,
-   22,
+   11,
    "Chapeau de paille"
   ],
   "propeller": [
    225,
    0,
    24,
-   22,
+   12,
    "Casquette à hélice"
   ],
   "chef": [
    250,
    0,
    24,
-   22,
+   13,
    "Toque de chef"
   ]
  },
  "hatAt": [
   8,
-  -6
+  8
  ],
  "companions": 4
 }
