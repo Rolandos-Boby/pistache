@@ -12,6 +12,7 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Envies précises (bulle « sauterelle ? ») → bonus si on lui fait plaisir
 - ✅ Douche (pommeau tenu par la souris) qui enlève les petites taches de saleté ; contente sous la douche
 - ✅ Balle (v0.9.0) : on l'a en main au départ, on la lâche ou on la lance ; elle roule et rebondit ; elle la voit dans un rayon de 2-3 fois sa taille, saute vers elle, la gobe et la recrache loin (avec un délai avant de la reprendre)
+- ✅ Balle loin d'elle : après 3-4 s elle y va toute seule en petits sauts (pour arrêter de jouer, on range la balle)
 - ✅ Balle tenue trop près : elle s'y accroche avec la langue → pendule au bout de la souris, vertige si on la fait tourner, elle lâche si on secoue trop
 - ✅ Trampoline rond K1 (2 pieds, 2× plus large), déplaçable où on veut ; lâchée bien droite elle rebondit sans fin en rigolant, avec un angle elle part sur le côté ; un saut sur 3 : salto ou rebond sur la tête
 - ✅ Grand panier de basket activable, déplaçable, collé au bord gauche ou droit (se retourne) ; elle passe derrière le filet ; vraie physique (rebonds sur l'arceau et la planche) ; panier marqué = confettis autour du panier + pièces

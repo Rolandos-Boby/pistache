@@ -1,0 +1,142 @@
+# Pistache : état du projet et reprise
+
+Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
+
+Version actuelle : **0.9.2** (décembre 2026).
+
+---
+
+## 1. Reprendre sur un nouvel ordinateur
+
+1. Installer [Git](https://git-scm.com), [Node.js](https://nodejs.org) (pour générer les sprites) et, pour publier, [GitHub CLI](https://cli.github.com) (`gh auth login`, compte `Rolandos-Boby`).
+2. Cloner :
+
+   ```powershell
+   git clone https://github.com/Rolandos-Boby/pistache.git
+   ```
+
+3. Construire (le compilateur C# est fourni avec Windows, rien d'autre à installer) :
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File build.ps1
+   ```
+
+   → `dist\Pistache.exe` (l'appli, un seul fichier) et `dist\PistacheSetup.exe` (l'installateur, qui contient l'appli).
+4. Pour tester la version compilée : quitter la Pistache installée (une seule instance à la fois), lancer `dist\Pistache.exe`, puis relancer celle installée (`%LOCALAPPDATA%\Programs\Pistache\Pistache.exe`).
+5. Pour reprendre avec Claude Code : ouvrir le dossier du dépôt et lui demander de lire `docs/ETAT_DU_PROJET.md` et `TODO.md`.
+
+---
+
+## 2. Ce que fait Pistache aujourd'hui
+
+### Sur le bureau
+- Grenouille en pixel art (« Pistache XL », palette « vert prairie ») posée sur la barre des tâches au-dessus de l'heure ; tailles ×1 à ×5.
+- Physique : on la prend, on la lance (rotation, rebonds, roulade pour se relever, déformation à l'impact), elle boude si on la jette trop fort. Elle traverse tous les écrans.
+- Elle s'assoit sur le haut des fenêtres et les suit ; fenêtre secouée → mal de mer, puis elle tombe (tout de suite si la fenêtre est agrandie / plein écran).
+- Lâchée sous la barre des tâches : elle glisse hors de l'écran et revient par le haut, grognonne.
+- Tenue en l'air 2-3 s : elle s'accroche avec la langue (au haut d'une fenêtre ou de l'écran), se balance, remonte ou redescend grognonne.
+- Yeux qui suivent la souris, clignements, dodo après un délai réglable (30 s par défaut).
+- Câlins (souris sur le ventre) : cœurs après un petit moment, fou rire, salto.
+- Trop embêtée : rouge, puis sa langue attrape le curseur (Échap pour le libérer).
+- Mouches qui passent ; elle les gobe.
+- On lui « donne à manger » un fichier en le glissant sur elle : énorme bouche, elle l'avale et le fichier est joint dans Claude (presse-papiers + Ctrl+V, jamais envoyé).
+- Danse quand le PC joue du son, bulle batterie faible, se cache en plein écran (jeux, vidéos).
+- Chapeaux (11 + « selon la saison » : Noël, sorcière, fête, paille), simplement posés sur ses yeux.
+
+### Avec Claude Code (hooks)
+- Claude travaille → elle réfléchit (bulle avec l'icône de l'outil en cours : terminal, fichier, recherche, édition, web, tâche), sueur, puis rougit si ça dure.
+- Claude a fini → saut de joie (danse + confettis après une longue tâche).
+- Claude attend une permission → elle toque à la vitre (« toc toc »).
+- Commande échouée → panique ; tests ratés → pleure (grosses larmes) ; tests réussis → applaudit.
+- Tu tapes ou dictes dans Claude → elle t'écoute (lettres / notes de musique).
+- Clic sur elle → ouvre Claude.
+
+### Mode Tamagotchi (désactivable)
+- Création au premier lancement : nom, peau (8 couleurs), motif (taches, rayures, points, poison) + couleur, yeux, ventre. Modifiable ensuite (Réglages › Apparence). La recoloration se fait à la volée dans l'appli.
+- 4 jauges : Bonheur, Ventre, Propreté, Énergie. Elles ne bougent que quand Pistache tourne ; l'énergie remonte pendant que le PC est éteint. Elle ne meurt jamais : négligée elle devient grise et grognonne ; très négligée elle tombe malade (thermomètre) → médicament.
+- « Petites pièces » : gagnées quand Claude finit une tâche, en jouant, en marquant des paniers, avec la libellule dorée, en satisfaisant ses envies. Boutique (sauterelle, libellule, libellule dorée, médicament). Carnet de santé (jauges, souvenirs, badges).
+- Nourriture : mouche (vole), sauterelle (sautille), libellule (fonce puis plane), libellule dorée (rare). Mouches automatiques de temps en temps ; envies ponctuelles (bulle).
+- Douche : pommeau rond tenu par la souris, petites gouttes ; les taches de saleté partent ; brillances et cœurs à la fin.
+- Balle : en main au départ (on la lâche ou on la lance), elle roule et rebondit. Pistache la repère de loin, saute vers elle (même très loin après 3-4 s), la gobe et la recrache loin. Balle tenue trop près : elle s'y accroche avec la langue → pendule au bout de la souris, vertige, elle lâche si on secoue trop. On range la balle depuis le menu (ou Échap).
+- Trampoline (déplaçable) : rebonds sans fin si lâchée droite, sinon elle part sur le côté ; saltos et rebonds sur la tête.
+- Grand panier de basket (déplaçable, collé au bord gauche ou droit de l'écran) : elle passe derrière le filet, rebondit sur l'arceau et la planche ; panier = confettis autour du panier + pièces.
+- Petits cœurs quand elle est vraiment contente (nourrie par toi, après avoir joué, toute propre, panier).
+
+### Interface
+- Clic droit : menu en arc (Manger, Jouer, Soins, Habillage, Réglages, avec sous-menus) + panneau des jauges, lisible même en ×2. Un second clic droit referme.
+- Icône dans la zone de notification : menu, activer/désactiver, réglages.
+- Réglages en onglets : Général, Comportement, Apparence, Tamagotchi, Claude, Mises à jour, Atelier (outil de test de toutes les animations).
+- Mises à jour automatiques depuis les releases GitHub (une fois par jour ou bouton « Vérifier »).
+- Installateur graphique (dossier au choix, droits admin seulement si nécessaire, icône bureau, menu Démarrer, lancement avec Windows, connexion Claude). Désinstallation propre depuis « Applications installées ».
+
+---
+
+## 3. Organisation du code
+
+| Fichier | Rôle |
+|---|---|
+| `build.ps1` | Génère les sprites (Node), compile `Pistache.exe` puis `PistacheSetup.exe` avec `csc.exe` (.NET Framework 4). |
+| `src/Pistache.cs` | `Program` (version, options en ligne de commande, désinstallation, outils de test), hooks Claude (`--hook`), appels Windows (`Native`), chargement des sprites (`Sprites`, recoloration `ApplyLook`), état de Claude (`ClaudeState`), micro / son (`Mic`, `Listener`), fenêtres superposées (langue, mouche). |
+| `src/Frog.cs` | La grenouille : boucle principale (`Tick`), physique, comportements, choix de l'animation, rendu, langue, proies, douche. Classe `partial`. |
+| `src/Toys.cs` | Suite de `FrogForm` : balle (et pendule), trampoline, panier de basket ; fenêtres `PropForm`, `BallForm`, `HoopFront`. |
+| `src/Pet.cs` | Modèle Tamagotchi (jauges, pièces, objets, badges, croissance), sauvegardé dans `pet.ini`. |
+| `src/TamaUi.cs` | Couleurs (`Looks`), pommeau de douche, carnet de santé, boutique, fenêtre d'apparence / création. |
+| `src/Radial.cs` | Menu en arc du clic droit + panneau des jauges ; atelier d'animations (outil de dev). |
+| `src/Ui.cs` | Thème, contrôles « mignons », icône de notification, menu popup, choix du chapeau, fenêtre Réglages. |
+| `src/Services.cs` | Réglages (`settings.ini`), lancement avec Windows, raccourcis, connexion des hooks Claude, mises à jour. |
+| `setup/Setup.cs` | Installateur graphique (contient `Pistache.exe` en ressource). |
+| `art/gen3.js` | Génère toutes les images (corps, yeux, bouches, 133 images × 5 niveaux de rougeur), l'icône et `assets/manifest.json`. |
+| `art/extras.js` | Chapeaux et petites images (bulles, icônes, confettis…). |
+| `art/props.js` | Jouets et icônes du menu (trampoline, panier, pommeau, manette, canard, jauges…). |
+| `art/expressions.js` | Expressions ajoutées (toc toc, pleure, applaudit, yeux de chiot, mal de mer, fatiguée, douche, malade, toute propre). |
+| `art/proposals*.js` → `proposals/` | Planches de propositions visuelles envoyées pour validation (croissance, peaux, motifs, jouets, derniers âges…). |
+| `assets/` | Images générées (embarquées dans l'exe). Ne pas modifier à la main : relancer `build.ps1`. |
+
+Données utilisateur : `%LOCALAPPDATA%\Pistache\` (`settings.ini`, `pet.ini`, `sessions\` pour les hooks, `debug.log` si `PISTACHE_DEBUG=1`).
+
+### Points techniques à connaître
+- C# 5 seulement (compilateur de Windows) : pas d'interpolation `$""`, pas de `?.`, pas de membres `=>`.
+- Toutes les fenêtres sont « layered » (transparence par pixel, `Native.Present`). L'ordre devant/derrière (trampoline et arrière du panier derrière elle, avant du panier devant) est réaffirmé toutes les 300 ms.
+- Les scripts PowerShell 5.1 lisent les fichiers sans BOM comme de l'ANSI : écrire les textes accentués avec Node, ou vérifier les accents après coup.
+- Une seule instance (mutex `Local\PistacheFrogDesktopPet`).
+
+---
+
+## 4. Outils de test
+
+- `Pistache.exe --render-ui <dossier>` : enregistre des images de toutes les fenêtres (réglages par onglet, boutique, carnet, apparence, chapeaux…).
+- `Pistache.exe --diag <fichier>` : ce que Pistache voit (micro, fenêtre au premier plan, projets Claude).
+- Variable `PISTACHE_DEVCMD` : joue des actions à des instants donnés, par ex. `PISTACHE_DEVCMD="tramp@1500;bounce@2500;radial@9000"`.
+  Actions : `think intense done victory knock fail testfail testok listen voice sleep love laugh salto annoyed angry grumpy panic seasick battery music eat gulp fly hop drag gold shower ball balldrop ballfar tugsim tramp hoop bounce dunk bonk clean dirty sick hungry drop hang tongue idle`, plus `radial settings workshop shop carnet look`.
+- `PISTACHE_DEBUG=1` : journal des changements d'animation dans `debug.log`.
+- `PISTACHE_NO_AUTOCONNECT=1` : ne touche pas aux hooks Claude au démarrage.
+- Réglages › Atelier : déclencher chaque animation ou afficher n'importe quelle image.
+
+---
+
+## 5. Publier une version
+
+1. Changer la version dans `src/Pistache.cs` (`Version` + les 3 attributs `Assembly…Version`).
+2. `build.ps1`, tester.
+3. Commit + push, puis :
+
+   ```powershell
+   gh release create v0.X.Y dist/Pistache.exe dist/PistacheSetup.exe --title "Pistache 0.X.Y" --notes "…"
+   ```
+
+Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherchent `Pistache.exe` dans la dernière release).
+
+---
+
+## 6. Historique rapide
+
+- 0.6.x : appli de bureau, physique, hooks Claude, langue, mouches, chapeaux, mises à jour, gobe les fichiers.
+- 0.7.0 : installateur graphique, menu en arc, atelier d'animations, toc toc, pleure / applaudit, plein écran, multi-écrans, batterie, musique, mal de mer, s'accrocher avec la langue.
+- 0.8.0 : mode Tamagotchi (jauges, pièces, nourriture, douche, balle, boutique, carnet), création et apparence, réglages en onglets.
+- 0.9.0 : balle en main + pendule, trampoline, panier, nouvelle douche, menu plus aéré.
+- 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
+- 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
+
+## 7. Prochaine grosse étape
+
+Les **âges dans le jeu** : têtard (A1, queue entière et vert plus foncé) → têtard à pattes (A2) → grenouillette (A3) → ado (A4) → adulte (A5) → mûre (J0) → ancienne longue barbe (J1) → barbe ronde + moustache (J2) → canne et mèche (J3). Dessins validés dans `proposals/propositions.html` (A) et `proposals/propositions2.html` (J). Vitesse de croissance à décider (idée : quelques jours à une semaine jusqu'au grand âge). Voir `TODO.md` pour le reste.

@@ -233,6 +233,7 @@ namespace Pistache
                 case "ball": PlayBall(); break;
                 case "balldrop": if (ballOn) { ballHand = false; ballHeld = false; bx = CenterX + 90 * scale; by = py; bvx = -200; bvy = 0; } break;
                 case "tramp": ToggleTrampoline(); break;
+                case "ballfar": if (ballOn) { ballHand = false; ballHeld = false; var vsb = SystemInformation.VirtualScreen; bx = Math.Max(vsb.Left + 40, CenterX - 450 * scale); by = py; bvx = 0; bvy = 0; } break;
                 case "tugsim": if (!ballOn) PlayBall(); tugSimStart = now; tugSimUntil = now + 9000; tugSimX = CenterX; tugSimY = MouthScreen().Y - 30 * scale; ballCooldownUntil = 0; break;
                 case "hoop": ToggleHoop(); break;
                 case "bounce": if (S.Trampoline) { platform = IntPtr.Zero; px = TrampCenterX - (FX + 20) * scale; py = S.TrampY - 260; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;

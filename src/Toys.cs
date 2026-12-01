@@ -19,7 +19,7 @@ namespace Pistache
         double tugSpin, tugShake, tugLastAng, tvx, tvy, prevAx, prevAy, avxS, avyS;
         double BallR { get { return 5 * scale; } }
         double Reach { get { return 60 * scale; } }
-        int ballPlays;
+        int ballPlays; long ballFarSince;
 
         public void PlayBall()
         {
@@ -108,7 +108,11 @@ namespace Pistache
             if (FreeForBall(now) && grounded)
             {
                 if (d < Reach && sp < 2100) ShootAtBall(now);           // even quite fast, as soon as it passes in front of her
-                else if (sp < 380 && Math.Abs(bx - CenterX) < 210 * scale && Math.Abs(by - (py + FeetOffset)) < 60 * scale && now > nextFetchHop)
+                // nearby she goes at once; far away, after 3-4 seconds she hops all the way to it
+                bool near = Math.Abs(bx - CenterX) < 210 * scale && Math.Abs(by - (py + FeetOffset)) < 60 * scale;
+                if (near || sp >= 380) ballFarSince = 0; else if (ballFarSince == 0) ballFarSince = now + rnd.Next(1000);
+                bool wants = near || (ballFarSince > 0 && now - ballFarSince > 3000);
+                if (d >= Reach && sp < 380 && wants && now > nextFetchHop)
                 {
                     double dir = Math.Sign(bx - CenterX); if (dir == 0) dir = 1;
                     vx = dir * Clamp(Math.Abs(bx - CenterX) * 1.6, 160, 380); Hop(330); nextFetchHop = now + 650; lastActivity = now;
@@ -123,7 +127,7 @@ namespace Pistache
             var wa = WorkArea(); double left = CenterX - wa.Left, right = wa.Right - CenterX;
             double dir = right > left ? 1 : -1; if (rnd.Next(4) == 0 && Math.Min(left, right) > 400) dir = -dir;
             bvx = dir * (560 + rnd.Next(320)); bvy = -(420 + rnd.Next(260)); bOmega = bvx / BallR;
-            ballCooldownUntil = now + 1400; ballIdleUntil = now + 60000; spitUntil = now + 220; happyUntil = now + 1300;
+            ballCooldownUntil = now + 1400; ballIdleUntil = now + 60000; spitUntil = now + 220; ballFarSince = 0; happyUntil = now + 1300;
             defY = -0.25; defYv = 0;
             if (S.Tamagotchi) PetData.Played();
             ballPlays++;

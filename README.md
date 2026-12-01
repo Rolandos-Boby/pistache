@@ -13,6 +13,8 @@ Et pour jouer avec elle : on peut la prendre, la lancer (elle tourne, rebondit, 
 
 **Mode Tamagotchi** (activé par défaut, désactivable) : au premier lancement on lui donne un nom et une apparence (peau, motif, yeux, ventre). Elle a quatre jauges (bonheur, ventre, propreté, énergie) qui ne baissent que quand Pistache tourne. On la nourrit (mouche, sauterelle, libellule, libellule dorée), on la douche (les petites taches partent), on joue à la balle, on la soigne si elle tombe malade. Elle ne meurt jamais : négligée, elle devient juste grise et grognonne. Les « petites pièces » gagnées (quand Claude finit une tâche, en jouant…) se dépensent dans la boutique ; le carnet de santé garde ses souvenirs et ses badges.
 
+> 📘 Pour reprendre le développement (sur un autre ordinateur, avec ou sans Claude Code) : [docs/ETAT_DU_PROJET.md](docs/ETAT_DU_PROJET.md). Ce qui reste à faire : [TODO.md](TODO.md).
+
 ## Installation
 
 1. Télécharge **PistacheSetup.exe** depuis la [dernière version](../../releases/latest).
