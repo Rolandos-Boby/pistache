@@ -32,6 +32,7 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ⏳ Taches de saleté : remplacer les petites croix par des taches rondes (L4/L5) — à confirmer
 
 ## À rediscuter / reprendre plus tard
+- 💭 Toutes les idées proposées (travail, Tamagotchi, technique) et l'ordre conseillé : voir `docs/IDEES.md`
 - 💭 Vitesse de croissance : idée actuelle = rapide (2-3 jours… une semaine jusqu'au grand âge). À régler plus tard.
 - ⏳ Derniers âges validés : J0 (mûre) → J1 (longue barbe) → J2 (barbe ronde + moustache) → J3 (canne et mèche), à la suite de A1-A5
 - 💭 Décoration au sol sur la barre des tâches (≤ 1/3 de sa taille, placée sur une grille) — garder en tête, pas maintenant

@@ -112,3 +112,33 @@ P.alt_soap = { pal: { W: 'FFFFFF', P: 'F7B6CF', p: 'E07FA6' }, rows: ['.....oo..
 P.alt_heart = { pal: { R: 'E0574A', W: 'FFFFFF' }, rows: ['.ooo...ooo.', 'oRRRo.oRRRo', 'oRRRRoRRRRo', 'oRRRRWRRRRo', 'oRRRWWWRRRo', '.oRRRWRRRo.', '..oRRRRRo..', '...oRRRo...', '....oRo....', '.....o.....'] };
 
 module.exports = P;
+
+// ---- mouse cursors: open hand (to take / pet) and closed hand (holding) ----
+(function () {
+  function hand(closed) {
+    const W = 18, H = 18, g = Array.from({ length: H }, () => Array(W).fill('.'));
+    const on = (x, y) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y][x] = 'W'; };
+    const rect = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) on(x, y); };
+    if (!closed) {
+      rect(3, 5, 4, 10); rect(6, 2, 7, 10); rect(9, 2, 10, 10); rect(12, 5, 13, 10);   // four fingers
+      rect(1, 9, 2, 11); on(2, 12);                                                     // thumb
+      rect(3, 10, 13, 14); rect(4, 15, 12, 15);                                         // palm
+    } else {
+      rect(4, 6, 13, 14); rect(5, 15, 12, 15);                                          // fist
+      rect(4, 5, 5, 5); rect(7, 5, 8, 5); rect(10, 5, 11, 5); rect(13, 6, 13, 6);       // knuckles
+      rect(2, 9, 3, 11);                                                                // thumb
+    }
+    // outline around the white
+    const out = g.map(r => r.slice());
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (g[y][x] !== '.') continue;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy] && g[y + dy][x + dx] === 'W')) out[y][x] = 'o';
+    }
+    if (closed) for (const x of [6, 9, 12]) out[6][x] = 'o';                            // lines between the folded fingers
+    // a bit of shade on the right / bottom
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (out[y][x] === 'W' && (out[y][x + 1] === 'o' || (out[y + 1] && out[y + 1][x] === 'o')) && y > 8) out[y][x] = 'G';
+    return { pal: { W: 'FFFFFF', G: 'D9DEE4' }, rows: out.map(r => r.join('')) };
+  }
+  P.cur_open = hand(false);
+  P.cur_grab = hand(true);
+})();

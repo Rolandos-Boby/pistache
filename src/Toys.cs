@@ -29,7 +29,7 @@ namespace Pistache
             var c = Cursor.Position; bx = c.X + 3 * scale; by = c.Y + 3 * scale; bvx = 0; bvy = 0; bAngle = 0; bOmega = 0;
             ballIdleUntil = now + 60000; ballCooldownUntil = now + 900; Wake();
             if (ballForm == null) ballForm = new BallForm(this);
-            ballForm.Place(bx, by, scale, Spr, bAngle); ballForm.Show();
+            ballForm.Place(bx, by, scale, Spr, bAngle); ballForm.Show(); ballForm.SetHeld(true);
         }
         void EndBall()
         {
@@ -60,6 +60,7 @@ namespace Pistache
         void UpdateBall(long now, double dt)
         {
             if (!ballOn) return;
+            ballForm.SetHeld(ballHeld);
             if ((Native.GetAsyncKeyState(0x1B) & 0x8000) != 0) { EndBall(); return; }
             if (!ballHeld && now > ballIdleUntil) { EndBall(); return; }
             if (ballHand)
@@ -366,7 +367,7 @@ namespace Pistache
             {
                 if (trampForm == null)
                 {
-                    trampForm = new PropForm();
+                    trampForm = new PropForm(Spr);
                     trampForm.Dragged += delegate (Point p) { S.TrampX = p.X; S.TrampY = p.Y; };
                     trampForm.Dropped += delegate (Point p) { S.TrampX = p.X; S.TrampY = p.Y; S.Save(); };
                 }
@@ -384,7 +385,7 @@ namespace Pistache
             {
                 if (hoopForm == null)
                 {
-                    hoopForm = new PropForm(); hoopFront = new HoopFront();
+                    hoopForm = new PropForm(Spr); hoopFront = new HoopFront();
                     hoopForm.Grabbed += delegate { hoopDragging = true; };
                     hoopForm.Dragged += delegate (Point p)
                     {
@@ -449,22 +450,23 @@ namespace Pistache
     class PropForm : Form
     {
         public event Action<Point> Dragged, Dropped; public event Action Grabbed;
-        bool down; Point grab;
-        public PropForm() { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; Cursor = Cursors.Hand; }
+        bool down; Point grabAt;
+        Cursor open, grab;
+        public PropForm(Sprites spr) { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; open = spr.OpenHand; grab = spr.GrabHand; Cursor = open; }
         protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST; return cp; } }
         protected override bool ShowWithoutActivation { get { return true; } }
         public void SetImage(Bitmap b, int x, int y) { Native.Present(this, b, x, y); if (Width != b.Width || Height != b.Height) Size = b.Size; }
-        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; down = true; grab = e.Location; if (Grabbed != null) Grabbed(); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; down = true; grabAt = e.Location; Cursor = grab; if (Grabbed != null) Grabbed(); }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             if (!down) return;
-            var c = Cursor.Position; var p = new Point(c.X - grab.X, c.Y - grab.Y);
+            var c = Cursor.Position; var p = new Point(c.X - grabAt.X, c.Y - grabAt.Y);
             Native.Move(this, p.X, p.Y); if (Dragged != null) Dragged(p);
         }
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            if (!down) return; down = false;
-            var c = Cursor.Position; if (Dropped != null) Dropped(new Point(c.X - grab.X, c.Y - grab.Y));
+            if (!down) return; down = false; Cursor = open;
+            var c = Cursor.Position; if (Dropped != null) Dropped(new Point(c.X - grabAt.X, c.Y - grabAt.Y));
         }
     }
 
@@ -474,7 +476,10 @@ namespace Pistache
         FrogForm frog; bool down; Point grab; Queue<KeyValuePair<long, Point>> trail = new Queue<KeyValuePair<long, Point>>();
         int s = -1, step = -1;
         Dictionary<int, Bitmap> cache = new Dictionary<int, Bitmap>();
-        public BallForm(FrogForm f) { frog = f; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; Cursor = Cursors.Hand; }
+        bool inHand;
+        public BallForm(FrogForm f) { frog = f; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; Cursor = f.Spr.OpenHand; }
+        // closed hand while the ball is held (in your hand, or being dragged), open hand otherwise
+        public void SetHeld(bool held) { if (held == inHand) return; inHand = held; Cursor = held ? frog.Spr.GrabHand : frog.Spr.OpenHand; }
         protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST; return cp; } }
         protected override bool ShowWithoutActivation { get { return true; } }
         // the ball sprite turned by a 16th of a turn at a time, pixel by pixel (keeps the pixel art look)

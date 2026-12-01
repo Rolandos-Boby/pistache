@@ -101,10 +101,11 @@ namespace Pistache
         {
             Project = project; Color = color;
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
-            Text = "Pistache"; Cursor = Cursors.Hand;      // the little hand when hovering her
+            Text = "Pistache";
             if (SharedSprites == null) SharedSprites = new Sprites();
             if (SharedSettings == null) SharedSettings = Settings.Load();
             Spr = SharedSprites; S = SharedSettings;
+            Cursor = Spr.OpenHand;                     // open hand on her: you can take her or pet her
             if (SharedPet == null) { SharedPet = Pet.Load(); SharedSprites.ApplyLook(SharedPet); }
             try { AppIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             scale = S.Scale;
@@ -418,6 +419,7 @@ namespace Pistache
             base.OnMouseDown(e);
             if (e.Button != MouseButtons.Left || tonguePhase > 0 || leaving) return;
             mouseDown = true; downScreen = Cursor.Position; downAt = Program.NowMs();
+            Cursor = Spr.GrabHand;
             dragOffset = new Point(Cursor.Position.X - (int)px, Cursor.Position.Y - (int)py);
             dragTrail.Clear();
         }
@@ -444,7 +446,7 @@ namespace Pistache
             base.OnMouseUp(e);
             if (e.Button == MouseButtons.Right) { RadialMenu.Toggle(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale); return; }
             if (e.Button != MouseButtons.Left || !mouseDown) return;
-            mouseDown = false;
+            mouseDown = false; Cursor = Spr.OpenHand;
             long now = Program.NowMs();
             if (!dragging)
             {
@@ -1091,7 +1093,7 @@ namespace Pistache
             if (showerOn) { EndShower(); return; }
             long now = Program.NowMs();
             showerOn = true; showerStart = now; showerUntil = now + 30000; washed = 0; Wake();
-            if (showerForm == null) showerForm = new ShowerForm();
+            if (showerForm == null) showerForm = new ShowerForm(Spr);
             showerForm.Show();
         }
         void EndShower()

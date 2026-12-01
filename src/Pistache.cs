@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.9.3.0")]
-[assembly: AssemblyFileVersion("0.9.3.0")]
-[assembly: AssemblyInformationalVersion("0.9.3")]
+[assembly: AssemblyVersion("0.9.4.0")]
+[assembly: AssemblyFileVersion("0.9.4.0")]
+[assembly: AssemblyInformationalVersion("0.9.4")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.9.3";   // keep in sync with the assembly attributes above
+        public const string Version = "0.9.4";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -79,6 +79,7 @@ namespace Pistache
                 using (var h = new HatPicker(frog)) { h.ShowInTaskbar = false; h.StartPosition = FormStartPosition.Manual; h.Location = new Point(-4000, -4000); h.Show(); Application.DoEvents(); using (var b = new Bitmap(h.Width, h.Height)) { h.DrawToBitmap(b, new Rectangle(0, 0, h.Width, h.Height)); b.Save(Path.Combine(dir, "ui_hats.png")); } }
             }
             finally { frog.DisposeTray(); }
+            using (var cb = new Bitmap(96, 48)) { using (var g = Graphics.FromImage(cb)) { g.Clear(Color.FromArgb(60, 120, 80)); frog.Spr.OpenHand.Draw(g, new Rectangle(4, 8, 32, 32)); frog.Spr.GrabHand.Draw(g, new Rectangle(52, 8, 32, 32)); } cb.Save(Path.Combine(dir, "ui_cursors.png")); }
             Snap(new CarnetForm(frog), Path.Combine(dir, "ui_carnet.png"));
             Snap(new ShopForm(frog), Path.Combine(dir, "ui_shop.png"));
             Snap(new CustomizeForm(frog, true), Path.Combine(dir, "ui_look.png"));
@@ -197,6 +198,19 @@ namespace Pistache
         [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr hdc);
         [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr hDC, IntPtr hObject);
         [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr hObject);
+        [StructLayout(LayoutKind.Sequential)] public struct ICONINFO { public bool fIcon; public int xHotspot, yHotspot; public IntPtr hbmMask, hbmColor; }
+        [DllImport("user32.dll")] public static extern IntPtr CreateIconIndirect(ref ICONINFO info);
+        [DllImport("user32.dll")] public static extern bool GetIconInfo(IntPtr hIcon, ref ICONINFO info);
+        [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr hIcon);
+        // a real mouse cursor (with its hot spot) from a picture with transparency
+        public static Cursor MakeCursor(Bitmap bmp, int hx, int hy)
+        {
+            IntPtr icon = bmp.GetHicon(); var ii = new ICONINFO(); GetIconInfo(icon, ref ii);
+            ii.fIcon = false; ii.xHotspot = hx; ii.yHotspot = hy;
+            IntPtr cur = CreateIconIndirect(ref ii);
+            DeleteObject(ii.hbmMask); DeleteObject(ii.hbmColor); DestroyIcon(icon);
+            return new Cursor(cur);
+        }
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
@@ -268,6 +282,15 @@ namespace Pistache
         public Point Mouth, HatAt;
         public Dictionary<string, int> Shifts = new Dictionary<string, int>();
         public Bitmap Base; Bitmap[] original; public int[] ShiftByIndex = new int[0];
+        // mouse cursors: open hand (something you can take or pet), closed hand (holding it)
+        Cursor openHand, grabHand;
+        public Cursor OpenHand { get { if (openHand == null) openHand = HandCursor("cur_open"); return openHand; } }
+        public Cursor GrabHand { get { if (grabHand == null) grabHand = HandCursor("cur_grab"); return grabHand; } }
+        Cursor HandCursor(string key)
+        {
+            try { using (var b = OverlayBitmap(key, 2, false)) using (var c = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb)) { using (var g = Graphics.FromImage(c)) g.DrawImage(b, -2, -2); return Native.MakeCursor(c, 14, 15); } }
+            catch { return Cursors.Hand; }
+        }
 
         public Sprites()
         {

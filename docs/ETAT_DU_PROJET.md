@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.9.3** (décembre 2026).
+Version actuelle : **0.9.4** (décembre 2026).
 
 ---
 
@@ -137,7 +137,8 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.9.4 : curseurs main ouverte / main fermée (Pistache, jouets, balle, douche) ; idées pour la suite dans `docs/IDEES.md`.
 
 ## 7. Prochaine grosse étape
 
-Les **âges dans le jeu** : têtard (A1, queue entière et vert plus foncé) → têtard à pattes (A2) → grenouillette (A3) → ado (A4) → adulte (A5) → mûre (J0) → ancienne longue barbe (J1) → barbe ronde + moustache (J2) → canne et mèche (J3). Dessins validés dans `proposals/propositions.html` (A) et `proposals/propositions2.html` (J). Vitesse de croissance à décider (idée : quelques jours à une semaine jusqu'au grand âge). Voir `TODO.md` pour le reste.
+Les **âges dans le jeu** : têtard (A1, queue entière et vert plus foncé) → têtard à pattes (A2) → grenouillette (A3) → ado (A4) → adulte (A5) → mûre (J0) → ancienne longue barbe (J1) → barbe ronde + moustache (J2) → canne et mèche (J3). Dessins validés dans `proposals/propositions.html` (A) et `proposals/propositions2.html` (J). Vitesse de croissance à décider (idée : quelques jours à une semaine jusqu'au grand âge). Voir `TODO.md` pour le reste et `docs/IDEES.md` pour toutes les idées proposées.

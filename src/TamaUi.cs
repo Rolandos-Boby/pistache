@@ -127,8 +127,11 @@ namespace Pistache
     }
 
     // ------------------------------------------------------------------ shower head following the cursor
-    class ShowerForm : OverlayForm
+    class ShowerForm : Form
     {
+        public ShowerForm(Sprites spr) { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; Cursor = spr.GrabHand; }
+        protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST; return cp; } }
+        protected override bool ShowWithoutActivation { get { return true; } }
         // round shower head held by its handle (the cursor), lots of separate little drops falling in a cone
         public void Draw(Sprites spr, Point cur, int s, long now)
         {
@@ -149,6 +152,8 @@ namespace Pistache
                     g.DrawImage(spr.Over, new Rectangle((int)x * s, (int)y * s, dr.Width * s, dr.Height * s), dr, GraphicsUnit.Pixel);
                 }
                 g.DrawImage(spr.Over, new Rectangle(HX * s, HY * s, hd.Width * s, hd.Height * s), hd, GraphicsUnit.Pixel);
+                // invisible area around the handle, so the cursor stays the closed hand even when moving fast
+                using (var b = new SolidBrush(Color.FromArgb(1, 0, 0, 0))) g.FillEllipse(b, (HX + 14 - 7) * s, 0, 14 * s, 14 * s);
                 Native.Present(this, bmp, cur.X - (HX + 14) * s, cur.Y - (HY + 1) * s);
             }
         }

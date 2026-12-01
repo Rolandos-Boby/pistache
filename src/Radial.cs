@@ -128,7 +128,7 @@ namespace Pistache
             for (int i = 0; i < btns.Count; i++) { var q = Pos(i, now); if (Math.Pow(p.X - q.X, 2) + Math.Pow(p.Y - q.Y, 2) <= r * r * 1.2) return i; }
             return -1;
         }
-        protected override void OnMouseMove(MouseEventArgs e) { int h = At(e.Location); if (h != hover) { hover = h; dirty = true; } Cursor = hover >= 0 && btns[hover].Off ? Cursors.Default : Cursors.Hand; }
+        protected override void OnMouseMove(MouseEventArgs e) { int h = At(e.Location); if (h != hover) { hover = h; dirty = true; } Cursor = hover >= 0 && !btns[hover].Off ? Cursors.Hand : Cursors.Default; /* pointing finger only on what can be clicked */ }
         protected override void OnMouseLeave(EventArgs e) { hover = -1; dirty = true; }
         protected override void OnMouseUp(MouseEventArgs e)
         {
