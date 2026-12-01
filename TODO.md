@@ -59,8 +59,9 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Pouf : elle s'enfonce dedans et s'endort ; à partir de l'heure du coucher (mode Tamagotchi) elle sort de l'écran, revient avec son pouf et son bonnet de nuit, et dort dedans (le pouf repart le matin)
 - ✅ Bulles de savon (elle les éclate avec la langue) et frisbee (gauche-droite, rebondit sur les bords, elle le recrache d'un côté puis de l'autre)
 
-## À faire ensuite
-- ⏳ Visiteurs rares (escargot, coccinelle, papillon, grillon) ; yeux en étoiles pour la libellule dorée ; réactions par insecte
+## Fait en 0.12.1
+- ✅ Visiteurs rares (1 à 2 par jour) : escargot, coccinelle, papillon, grillon ; elle les regarde passer ; un clic = un petit cadeau
+- ✅ Réactions par insecte : sauterelle (mâche en sautillant), libellule (pirouette), libellule dorée (yeux en étoiles + brillances)
 
 ## Anciennes propositions (proposals/propositions5.html)
 - ⏳ Tenues sur tout le bas du corps (smoking, salopette, collier de fleurs arrondi, masque, cape)

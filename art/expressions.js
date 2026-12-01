@@ -63,6 +63,8 @@ function make(frame, P, mix) {
   for (const b of [0, 1]) out['please_' + b] = frame({ lid: 'sparkle', look: [b ? 1 : -1, -1], mouth: 'smile', blush: 'K', squash: b ? 1 : 0 });
   // grumbling a little before calming down (cross face, mouth opening and closing)
   for (const b of [0, 1]) out['grumble_' + b] = frame({ lid: 'angry', look: [0, 0], mouth: b ? 'o' : 'frown', blush: 'K' });
+  // golden dragonfly: stars in her eyes
+  { const ST = G(['..Y..', '.YYY.', 'YYYYY', '.YYY.', '.Y.Y.'], { Y: 'F6D55C' }); for (const b of [0, 1]) { const g = frame({ lid: 'sparkle', look: [0, -1], mouth: 'grin', blush: 'K', squash: b }); stamp(g, ST, Math.round(eyeL - 2), Math.round(P.ey - 3)); stamp(g, ST, Math.round(eyeR - 2), Math.round(P.ey - 3)); out['stars_' + b] = keepShift(g, g); } }
   return out;
 }
 module.exports = { make };

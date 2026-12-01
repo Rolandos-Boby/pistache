@@ -220,6 +220,16 @@ P.spop = { pal: { B: 'BFE6F7' }, rows: ['B.B.B', '.....', 'B...B', '.....', 'B.B
 P.frisbee0 = { pal: { P: 'B38CE0', W: 'D9C8F2' }, rows: ['...oooooo...', '.ooPPPPPPoo.', 'oPPPWWWWPPPo', '.ooPPPPPPoo.', '...oooooo...'] };
 P.frisbee1 = { pal: { P: 'B38CE0', W: 'D9C8F2' }, rows: ['............', '..oooooooo..', 'ooPPWWWWPPoo', '..oooooooo..', '............'] };
 
+// ---- rare visitors (validated board R), 2 frames each ----
+P.vis_snail0 = { pal: { S: 'C28E5C', s: 'E6BD5D', B: 'D9C7A7' }, rows: ['....ooo....', '...oSSSo...', '..oSsSSSo..', '..oSSsSSo..', 'o.oSSSSSo..', 'oo.ooooo...', 'oBBBBBBBBo.', '.oooooooo..'] };
+P.vis_snail1 = { pal: { S: 'C28E5C', s: 'E6BD5D', B: 'D9C7A7' }, rows: ['....ooo....', '...oSSSo...', '..oSSsSSo..', '..oSsSSSo..', '.o.oSSSSSo.', '.oo.ooooo..', '.oBBBBBBBBo', '..oooooooo.'] };
+P.vis_lady0 = { pal: { R: 'D8343F', K: '2A2A33' }, rows: ['..ooooo..', '.oRRKRRo.', 'oRKRKRKRo', 'oRRRKRRRo', '.ooooooo.', 'o.o...o.o'] };
+P.vis_lady1 = { pal: { R: 'D8343F', K: '2A2A33' }, rows: ['..ooooo..', '.oRRKRRo.', 'oRKRKRKRo', 'oRRRKRRRo', '.ooooooo.', '.o.o.o.o.'] };
+P.vis_butter0 = { pal: { P: 'B38CE0', Y: 'F6D55C' }, rows: ['oo.....oo', 'oPPo.oPPo', 'oPYPoPYPo', '.oPPoPPo.', '..oPoPo..', '...ooo...'] };
+P.vis_butter1 = { pal: { P: 'B38CE0', Y: 'F6D55C' }, rows: ['.........', '..o...o..', '.oPPoPPo.', 'oPYPoPYPo', '.oPPoPPo.', '...ooo...'] };
+P.vis_cricket0 = { pal: { g: '6E8F3A', G: '8EAF4A' }, rows: ['.........oo', '..ooooooogo', '.oggggggggo', 'oggGGGGGgo.', '.oooooooooo', 'o.o.....o.o'] };
+P.vis_cricket1 = { pal: { g: '6E8F3A', G: '8EAF4A' }, rows: ['..........o', '..oooooooo.', '.oggggggggo', 'oggGGGGGgo.', '.oooooooooo', '.o.o...o.o.'] };
+
 module.exports = P;
 
 // ---- mouse cursors: open hand (to take / pet) and closed hand (holding) ----

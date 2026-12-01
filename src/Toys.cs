@@ -479,6 +479,7 @@ namespace Pistache
             if (sbubForm != null && sbubForm.Visible) sbubForm.Hide();
             if (wandForm != null && wandForm.Visible) wandForm.Hide();
             if (frisForm != null && frisForm.Visible) frisForm.Hide();
+            if (visForm != null && visForm.Visible) visForm.Hide();
         }
     }
 

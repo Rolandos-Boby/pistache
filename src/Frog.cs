@@ -93,7 +93,7 @@ namespace Pistache
         // newer behaviours
         long cryUntil, clapUntil, seasickUntil, lastLoudStart, lastLoudEnd, nextBatteryCheck, nextFullCheck, lastTestOkSeen, lastTestFailSeen, dragStartAt;
         bool batteryLow, music, hiddenFull;
-        long grumbleUntil;
+        long grumbleUntil, chewUntil, starsUntil;
         double shake;
         // hanging from the tongue
         int hangPhase; long hangT; Point anchor; double ropeLen, hvx, hvy; IntPtr anchorWin;
@@ -216,6 +216,7 @@ namespace Pistache
             if (ballOn) EndBall();
             if (showerOn) EndShower();
             if (jetOn) EndJet();
+            starsUntil = chewUntil = 0; if (visOn) EndVisitor();
             bubblesOn = false; sbubs.Clear(); if (wandForm != null) wandForm.Hide(); if (frisOn) EndFrisbee(); nightForce = false; nightPhase = 0;
             evolveFrom = -1; trampFun = false; upsideDown = false; bounceCount = 0; angle = 0; omega = 0; rolling = false;
             bits.Clear(); parts.Clear(); lastActivity = now; lastKey = "";
@@ -289,6 +290,13 @@ namespace Pistache
                 case "grumble": grumbleUntil = now + 900; redness = 0.8; break;
                 case "jet": StartJet(); break;
                 case "bubbles": StartBubbles(); break;
+                case "vis_snail": StartVisitor("snail"); break;
+                case "vis_lady": StartVisitor("lady"); break;
+                case "vis_butter": StartVisitor("butter"); break;
+                case "vis_cricket": StartVisitor("cricket"); break;
+                case "stars": starsUntil = now + 2600; cleanUntil = now + 2400; break;
+                case "chew": chewUntil = now + 1600; break;
+                case "twirl": flipping = true; flipStart = now; flipDir = 1; vy = -520; grounded = false; py -= 1; platform = IntPtr.Zero; break;
                 case "frisbee": PlayFrisbee(); break;
                 case "bedtime": DevBedtime(); break;
                 case "nightcap": dev("nightcap", 5000); break;
@@ -604,7 +612,7 @@ namespace Pistache
             UpdateShower(now, dt, cur);
             UpdateBall(now, dt);
             UpdateToys(now, false);
-            if (!IsCompanion) { UpdateWellbeing(now); UpdateAge(now); UpdateConfetti(now); UpdateJet(now, dt, cur); UpdateDecos(now, false); UpdateNight(now); UpdateBubbles(now, dt, cur); UpdateFrisbee(now, dt); }
+            if (!IsCompanion) { UpdateWellbeing(now); UpdateAge(now); UpdateConfetti(now); UpdateJet(now, dt, cur); UpdateDecos(now, false); UpdateNight(now); UpdateBubbles(now, dt, cur); UpdateFrisbee(now, dt); UpdateVisitor(now, dt); }
             if (leaving && (px < wa.Left - Width || px > wa.Right || py > wa.Bottom + 50)) { Close(); return; }
 
             // --- cursor: annoyance, belly rubs
@@ -661,6 +669,8 @@ namespace Pistache
             else if (landUntil > now) next = "land";
             else if (tonguePhase > 0) next = tongueForFly ? "snap" : "attack";
             else if (gulpUntil > now) next = "gulp";
+            else if (starsUntil > now) next = "stars";
+            else if (chewUntil > now) next = "chewhop";
             else if (grumpyUntil > now) next = "grumpy";
             else if (angryUntil > now) next = "angry";
             else if (panicUntil > now) next = "panic";
@@ -739,6 +749,7 @@ namespace Pistache
                 else if (mode == "alert") { Hop(300); nextHop = now + 2200; }
                 else if (mode == "water") { Hop(220); nextHop = now + 2600; }
                 else if (mode == "wantplay") { Hop(170); nextHop = now + 1300; }
+                else if (mode == "chewhop") { Hop(150); nextHop = now + 420; }
                 else if (mode == "laugh" && !flipping) { Hop(140); nextHop = now + 450; }
                 else if (mode == "clap") { Hop(170); nextHop = now + 650; }
             }
@@ -1171,6 +1182,9 @@ namespace Pistache
             if (flyForm != null) flyForm.Hide();
             if (eaten && S.Tamagotchi) PetData.Feed(preyType);
             if (eaten && preyByUser) heartsUntil = now + 450 + 2600;      // you fed her yourself: thank you!
+            if (eaten && preyType == 1) chewUntil = now + 450 + 1600;                     // grasshopper: chews while hopping
+            if (eaten && preyType == 2) { flipping = true; flipStart = now; flipDir = rnd.Next(2) == 0 ? -1 : 1; vy = -520; grounded = false; py -= 1; platform = IntPtr.Zero; }   // dragonfly: a twirl
+            if (eaten && preyType == 3) { starsUntil = now + 450 + 2600; cleanUntil = now + 450 + 2400; }   // golden dragonfly: stars in her eyes
             preyByUser = false;
             nextFlyAt = now + (S.Tamagotchi ? 360000 + rnd.Next(360000) : 90000 + rnd.Next(120000));
         }
@@ -1497,7 +1511,7 @@ namespace Pistache
         {
             int breath = (now / 900) % 2 == 0 ? 0 : 1;
             int jitter = (int)((now / 90) % 2);
-            Point lookAt = flyActive && !flyCaught ? new Point((int)flyX, (int)flyY) : cur;
+            Point lookAt = flyActive && !flyCaught ? new Point((int)flyX, (int)flyY) : visOn ? new Point((int)visX, (int)visY) : cur;
             string frame;
             var overlays = new List<KeyValuePair<string, Point>>();
             float knockZoom = 0;
@@ -1561,6 +1575,8 @@ namespace Pistache
                 case "music": frame = "dance_" + ((now / 380) % 2); break;
                 case "hang": frame = "attack"; break;
                 case "grumble": frame = "grumble_" + ((now / 120) % 2); break;
+                case "stars": frame = "stars_" + ((now / 300) % 2); break;
+                case "chewhop": frame = (now / 180) % 2 == 0 ? "chomp" : "happy_0"; break;
                 case "evolve": frame = "idle_0_0_0"; break;
                 case "jetface": frame = now - jetHitStart < 700 ? "grumble_1" : "laugh_" + ((now / 130) % 2); break;
                 case "tug": frame = "attack"; break;
