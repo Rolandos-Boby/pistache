@@ -19,7 +19,7 @@ namespace Pistache
     {
         public int Scale = 3;
         public int X;
-        public bool Enabled = true, Listen = true, Tongue = true, Flies = true, AutoUpdate = true, AutoConnect = true, Seasonal = true;
+        public bool Enabled = true, Listen = true, Tongue = true, Flies = true, AutoUpdate = true, AutoConnect = true, Seasonal = true, Dance = true, HideFullscreen = true;
         public int SleepAfter = 30, FliesEaten, FilesEaten;
         public string Hat = "auto";
         public string Repo = "Rolandos-Boby/pistache";
@@ -49,6 +49,8 @@ namespace Pistache
                         case "autoConnect": s.AutoConnect = v == "1"; break;
                         case "seasonal": s.Seasonal = v == "1"; break;
                         case "hat": s.Hat = v; break;
+                        case "dance": s.Dance = v == "1"; break;
+                        case "hideFullscreen": s.HideFullscreen = v == "1"; break;
                         case "fliesEaten": s.FliesEaten = int.Parse(v); break;
                         case "filesEaten": s.FilesEaten = int.Parse(v); break;
                         case "sleepAfter": s.SleepAfter = Math.Max(10, Math.Min(600, int.Parse(v))); break;
@@ -75,6 +77,8 @@ namespace Pistache
                 sb.Append("autoConnect=").Append(AutoConnect ? 1 : 0).Append("\r\n");
                 sb.Append("seasonal=").Append(Seasonal ? 1 : 0).Append("\r\n");
                 sb.Append("hat=").Append(Hat).Append("\r\n");
+                sb.Append("dance=").Append(Dance ? 1 : 0).Append("\r\n");
+                sb.Append("hideFullscreen=").Append(HideFullscreen ? 1 : 0).Append("\r\n");
                 sb.Append("fliesEaten=").Append(FliesEaten).Append("\r\n");
                 sb.Append("filesEaten=").Append(FilesEaten).Append("\r\n");
                 sb.Append("sleepAfter=").Append(SleepAfter).Append("\r\n");
@@ -111,10 +115,36 @@ namespace Pistache
         }
     }
 
+    // ------------------------------------------------------------------ desktop / start menu shortcuts
+    static class Shortcuts
+    {
+        public static string DesktopPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Pistache.lnk"); } }
+        public static string StartMenuPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Pistache.lnk"); } }
+        public static bool Exists(string lnk) { return File.Exists(lnk); }
+        public static void Remove(string lnk) { try { if (File.Exists(lnk)) File.Delete(lnk); } catch { } }
+        public static void Create(string lnk)
+        {
+            try
+            {
+                string exe = Application.ExecutablePath;
+                var t = Type.GetTypeFromProgID("WScript.Shell");
+                object shell = Activator.CreateInstance(t);
+                object sc = t.InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
+                var st = sc.GetType();
+                st.InvokeMember("TargetPath", System.Reflection.BindingFlags.SetProperty, null, sc, new object[] { exe });
+                st.InvokeMember("WorkingDirectory", System.Reflection.BindingFlags.SetProperty, null, sc, new object[] { Path.GetDirectoryName(exe) });
+                st.InvokeMember("Description", System.Reflection.BindingFlags.SetProperty, null, sc, new object[] { "Pistache, la grenouille de Claude" });
+                st.InvokeMember("IconLocation", System.Reflection.BindingFlags.SetProperty, null, sc, new object[] { exe + ",0" });
+                st.InvokeMember("Save", System.Reflection.BindingFlags.InvokeMethod, null, sc, null);
+            }
+            catch { }
+        }
+    }
+
     // ------------------------------------------------------------------ Claude Code hooks in %USERPROFILE%\.claude\settings.json
     static class ClaudeHooks
     {
-        public static readonly string[] Events = { "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUseFailure", "Notification", "Stop", "StopFailure", "SessionEnd" };
+        public static readonly string[] Events = { "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Notification", "Stop", "StopFailure", "SessionEnd" };
         public static string SettingsPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json"); } }
         static string Command { get { return "\"" + Application.ExecutablePath.Replace('\\', '/') + "\" --hook"; } }
 
@@ -158,6 +188,24 @@ namespace Pistache
             return false;
         }
 
+        public static bool HasAllEvents()
+        {
+            try
+            {
+                var d = Read();
+                var hooks = d.ContainsKey("hooks") ? d["hooks"] as Dictionary<string, object> : null;
+                if (hooks == null) return false;
+                foreach (string ev in Events)
+                {
+                    if (!hooks.ContainsKey(ev) || !(hooks[ev] is IEnumerable)) return false;
+                    bool ours = false; foreach (object o in (IEnumerable)hooks[ev]) if (IsOurs(o)) ours = true;
+                    if (!ours) return false;
+                }
+                return true;
+            }
+            catch { return false; }
+        }
+
         public static void Connect()
         {
             var d = Read();
@@ -169,6 +217,7 @@ namespace Pistache
                 var cmd = new Dictionary<string, object>(); cmd["type"] = "command"; cmd["command"] = Command; cmd["timeout"] = 5;
                 var entry = new Dictionary<string, object>();
                 if (ev == "PreToolUse") entry["matcher"] = "*";
+                if (ev == "PostToolUse") entry["matcher"] = "Bash";
                 entry["hooks"] = new object[] { cmd };
                 list.Add(entry);
                 hooks[ev] = list.ToArray();

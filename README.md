@@ -13,16 +13,15 @@ Et pour jouer avec elle : on peut la prendre, la lancer (elle tourne, rebondit, 
 
 ## Installation
 
-1. Télécharge le zip de la [dernière version](../../releases/latest) et décompresse-le.
-2. Double-clique sur **`Installer Pistache.cmd`**.
+1. Télécharge **PistacheSetup.exe** depuis la [dernière version](../../releases/latest).
+2. Lance-le : choisis le dossier d'installation, l'icône sur le bureau, le menu Démarrer, le lancement avec Windows et la connexion à Claude Code.
 
-L'installation (sans droits administrateur) copie l'appli dans `%LOCALAPPDATA%\Programs\Pistache`, la lance avec Windows, et la connecte à **Claude Code** (des *hooks* sont ajoutés à `%USERPROFILE%\.claude\settings.json`, une sauvegarde `.pistache.bak` est faite avant). Ouvre ensuite une nouvelle session Claude Code.
-
-Pour tout retirer : `uninstall.ps1` dans le dossier d'installation.
+Sans droits administrateur dans le dossier proposé par défaut. Pistache apparaît ensuite dans *Paramètres → Applications installées*, d'où on peut la désinstaller proprement (hooks Claude retirés, raccourcis supprimés). La connexion à Claude Code ajoute des *hooks* à `%USERPROFILE%\.claude\settings.json` (sauvegarde `.pistache.bak` avant). Ouvre ensuite une nouvelle session Claude Code.
 
 ## Utilisation
 
-- **Clic** sur Pistache → ouvre Claude.
+- **Clic** sur Pistache → ouvre Claude (petit saut de joie).
+- **Clic droit** sur Pistache → menu en arc au-dessus d'elle (Claude, mouche, dodo, chapeaux, réglages).
 - **Icône à côté de l'heure** (icônes cachées) : clic gauche pour le menu, clic droit pour activer/désactiver ou ouvrir les réglages.
 - **Réglages** : taille (×1 à ×5), lancement avec Windows, écoute, langue, mouches, délai de sommeil, accessoires de saison, connexion à Claude, mises à jour.
 
@@ -33,7 +32,7 @@ Pistache vérifie (une fois par jour, ou via *Réglages → Vérifier*) la derni
 **Publier une nouvelle version :** changer `Version` dans `src/Pistache.cs`, lancer `build.ps1`, puis :
 
 ```
-gh release create v0.X.Y dist/Pistache.exe dist/Pistache-0.X.Y.zip --title "Pistache 0.X.Y"
+gh release create v0.X.Y dist/Pistache.exe dist/PistacheSetup.exe --title "Pistache 0.X.Y"
 ```
 
 ## Construire

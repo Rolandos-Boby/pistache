@@ -27,3 +27,14 @@ Get-Item "$dist\Pistache.exe" | Select-Object Name, Length
 # 3. package: exe + installer in dist\
 Copy-Item (Join-Path $root 'installer\*') $dist -Force
 Get-ChildItem $dist | Select-Object Name, Length
+
+# 4. graphical installer with Pistache.exe embedded
+& $csc /nologo /target:winexe /optimize+ /platform:anycpu `
+  "/out:$dist\PistacheSetup.exe" `
+  "/win32icon:$assets\pistache.ico" `
+  "/resource:$dist\Pistache.exe,Pistache.exe" `
+  "/resource:$assets\frog_portrait.png,frog.png" `
+  /reference:System.Windows.Forms.dll /reference:System.Drawing.dll `
+  (Join-Path $root 'setup\Setup.cs')
+if ($LASTEXITCODE -ne 0) { throw 'setup compilation failed' }
+Get-Item "$dist\PistacheSetup.exe" | Select-Object Name, Length

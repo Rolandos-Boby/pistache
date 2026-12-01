@@ -14,11 +14,17 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
+[assembly: AssemblyTitle("Pistache")]
+[assembly: AssemblyProduct("Pistache")]
+[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: AssemblyFileVersion("0.7.0.0")]
+[assembly: AssemblyInformationalVersion("0.7.0")]
+
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.6.2";
+        public const string Version = "0.7.0";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -26,6 +32,9 @@ namespace Pistache
             if (args.Length > 0 && args[0] == "--hook") { Hook.Run(args); return; }
             if (args.Length > 1 && args[0] == "--render-ui") { RenderUi(args[1]); return; }
             if (args.Length > 1 && args[0] == "--diag") { Diag(args[1]); return; }
+            if (args.Length > 0 && args[0] == "--connect") { try { ClaudeHooks.Connect(); var s = Settings.Load(); s.AutoConnect = true; s.Save(); } catch { } return; }
+            if (args.Length > 0 && args[0] == "--no-autoconnect") { var s = Settings.Load(); s.AutoConnect = false; s.Save(); return; }
+            if (args.Length > 0 && args[0] == "--uninstall") { Uninstall(); return; }
             bool created;
             using (var mutex = new Mutex(true, "Local\\PistacheFrogDesktopPet", out created))
             {
@@ -37,6 +46,26 @@ namespace Pistache
             }
         }
 
+        // full uninstall (from Windows "Installed apps"): hooks, start-up, shortcuts, files
+        static void Uninstall()
+        {
+            Application.EnableVisualStyles();
+            if (MessageBox.Show("Désinstaller Pistache ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            bool wipe = MessageBox.Show("Supprimer aussi ses réglages et ses souvenirs (nom, âge, mouches…) ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+            int me = Process.GetCurrentProcess().Id;
+            foreach (var p in Process.GetProcessesByName("Pistache")) if (p.Id != me) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
+            try { ClaudeHooks.Disconnect(); } catch { }
+            Startup.Set(false);
+            Shortcuts.Remove(Shortcuts.DesktopPath); Shortcuts.Remove(Shortcuts.StartMenuPath);
+            try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Pistache", false); } catch { }
+            try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Pistache", false); } catch { }
+            string dir = Path.GetDirectoryName(Application.ExecutablePath);
+            string cmd = "/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"" + dir + "\"" + (wipe ? " & rmdir /s /q \"" + DataDir + "\"" : "");
+            var psi = new ProcessStartInfo("cmd.exe", cmd); psi.CreateNoWindow = true; psi.UseShellExecute = false; psi.WorkingDirectory = Path.GetTempPath();
+            Process.Start(psi);
+            MessageBox.Show("Pistache est désinstallée. À bientôt ! 🐸", "Pistache");
+        }
+
         // dev helper: draws the pop-up menu and the settings window into PNG files (nothing shown on screen)
         static void RenderUi(string dir)
         {
@@ -46,6 +75,7 @@ namespace Pistache
             {
                 using (var p = new PopupMenu(frog, null)) { p.CreateControl(); using (var b = new Bitmap(p.Width, p.Height)) { p.DrawToBitmap(b, new Rectangle(0, 0, p.Width, p.Height)); b.Save(Path.Combine(dir, "ui_popup.png")); } }
                 using (var s = new SettingsForm(frog, null)) { s.ShowInTaskbar = false; s.StartPosition = FormStartPosition.Manual; s.Location = new Point(-4000, -4000); s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(0, 0, s.Width, s.Height)); b.Save(Path.Combine(dir, "ui_settings.png")); } }
+                using (var w = new Workshop(frog)) { w.ShowInTaskbar = false; w.StartPosition = FormStartPosition.Manual; w.Location = new Point(-4000, -4000); w.Show(); Application.DoEvents(); using (var b = new Bitmap(w.Width, w.Height)) { w.DrawToBitmap(b, new Rectangle(0, 0, w.Width, w.Height)); b.Save(Path.Combine(dir, "ui_workshop.png")); } }
                 using (var h = new HatPicker(frog)) { h.ShowInTaskbar = false; h.StartPosition = FormStartPosition.Manual; h.Location = new Point(-4000, -4000); h.Show(); Application.DoEvents(); using (var b = new Bitmap(h.Width, h.Height)) { h.DrawToBitmap(b, new Rectangle(0, 0, h.Width, h.Height)); b.Save(Path.Combine(dir, "ui_hats.png")); } }
             }
             finally { frog.DisposeTray(); }
@@ -118,6 +148,13 @@ namespace Pistache
                 if (ev == "UserPromptSubmit") { st["promptAt"] = now; st["tools"] = 0; }
                 if (ev == "PreToolUse") { st["tools"] = ToLong(st, "tools") + 1; st["tool"] = Str(d, "tool_name"); }
                 if (ev == "PostToolUseFailure" || ev == "StopFailure") st["failAt"] = now;
+                if ((ev == "PostToolUse" || ev == "PostToolUseFailure") && Str(d, "tool_name") == "Bash")
+                {
+                    var ti = d.ContainsKey("tool_input") ? d["tool_input"] as Dictionary<string, object> : null;
+                    string cmd = ti != null && ti.ContainsKey("command") ? Convert.ToString(ti["command"]) : "";
+                    if (System.Text.RegularExpressions.Regex.IsMatch(cmd, @"\b(test|tests|pytest|jest|vitest|mocha|rspec|phpunit|ctest|build|compile|tsc|msbuild|csc|gradle|mvn|cargo|dotnet|make|build\.ps1)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                        st[ev == "PostToolUse" ? "testOkAt" : "testFailAt"] = now;
+                }
                 st["cwd"] = Str(d, "cwd");
                 // the project = the folder the session started in (cwd changes when Claude cds around)
                 if (!st.ContainsKey("root") || ev == "SessionStart") st["root"] = Str(d, "cwd");
@@ -274,12 +311,12 @@ namespace Pistache
     }
 
     // ------------------------------------------------------------------ claude state (from hook files)
-    class SessionInfo { public string Id, Cwd, Event, Tool; public long T, PromptAt, FailAt; }
+    class SessionInfo { public string Id, Cwd, Event, Tool; public long T, PromptAt, FailAt, TestOkAt, TestFailAt; }
 
     class ClaudeState
     {
         public bool Busy, Attention;
-        public long BusySinceMs, LastStopMs, LastStopPromptAt, LastFailMs, LastPromptMs, LastToolT;
+        public long BusySinceMs, LastStopMs, LastStopPromptAt, LastFailMs, LastPromptMs, LastToolT, LastTestOkMs, LastTestFailMs;
         public string Tool;
 
         public static string ProjectKey(string cwd) { return (cwd ?? "").Replace('\\', '/').TrimEnd('/').ToLowerInvariant(); }
@@ -304,6 +341,7 @@ namespace Pistache
                     s.Tool = d.ContainsKey("tool") ? Convert.ToString(d["tool"]) : "";
                     s.Cwd = ProjectKey(d.ContainsKey("root") ? Convert.ToString(d["root"]) : (d.ContainsKey("cwd") ? Convert.ToString(d["cwd"]) : ""));
                     s.T = Hook.ToLong(d, "t"); s.PromptAt = Hook.ToLong(d, "promptAt"); s.FailAt = Hook.ToLong(d, "failAt");
+                    s.TestOkAt = Hook.ToLong(d, "testOkAt"); s.TestFailAt = Hook.ToLong(d, "testFailAt");
                     list.Add(s);
                 }
                 catch { }
@@ -329,7 +367,7 @@ namespace Pistache
 
         public void Refresh(Func<string, bool> include)
         {
-            Busy = false; Attention = false; BusySinceMs = 0; LastStopMs = 0; LastStopPromptAt = 0; LastFailMs = 0; LastPromptMs = 0; LastToolT = 0; Tool = null;
+            Busy = false; Attention = false; BusySinceMs = 0; LastStopMs = 0; LastStopPromptAt = 0; LastFailMs = 0; LastPromptMs = 0; LastToolT = 0; Tool = null; LastTestOkMs = 0; LastTestFailMs = 0;
             long now = Program.NowMs();
             foreach (var s in ReadAll())
             {
@@ -346,6 +384,8 @@ namespace Pistache
                 if (fresh && ev == "Notification") Attention = true;
                 if (ev == "Stop" && s.T > LastStopMs) { LastStopMs = s.T; LastStopPromptAt = s.PromptAt; }
                 if (s.FailAt > LastFailMs) LastFailMs = s.FailAt;
+                if (s.TestOkAt > LastTestOkMs) LastTestOkMs = s.TestOkAt;
+                if (s.TestFailAt > LastTestFailMs) LastTestFailMs = s.TestFailAt;
                 if (s.PromptAt > LastPromptMs) LastPromptMs = s.PromptAt;
             }
         }
@@ -400,6 +440,28 @@ namespace Pistache
             [PreserveSig] int GetSessionIdentifier(out IntPtr s);
             [PreserveSig] int GetSessionInstanceIdentifier(out IntPtr s);
             [PreserveSig] int GetProcessId(out uint pid);
+        }
+
+        [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioMeterInformation { [PreserveSig] int GetPeakValue(out float peak); }
+        static IAudioMeterInformation meter;
+        // current peak level (0..1) of what the speakers play
+        public static float OutputPeak()
+        {
+            try
+            {
+                if (meter == null)
+                {
+                    var en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+                    IMMDevice dev; if (en.GetDefaultAudioEndpoint(0 /*render*/, 1 /*multimedia*/, out dev) != 0 || dev == null) return 0;
+                    Guid iid = typeof(IAudioMeterInformation).GUID; object o;
+                    if (dev.Activate(ref iid, 23, IntPtr.Zero, out o) != 0 || o == null) return 0;
+                    meter = (IAudioMeterInformation)o;
+                }
+                float p; if (meter.GetPeakValue(out p) != 0) { meter = null; return 0; }
+                return p;
+            }
+            catch { meter = null; return 0; }
         }
 
         // returns 0 = mic idle, 1 = in use by some app, 2 = in use by Claude
@@ -467,6 +529,7 @@ namespace Pistache
         long nextFgCheck, nextMicCheck;
         public long LastKeyMs;
         public bool MicActive, MicByClaude;
+        public float OutputPeak; long nextPeak;
         public Point ClaudeCenter;
         public bool ClaudeForeground { get { return fgIsClaude; } }
 
@@ -494,6 +557,7 @@ namespace Pistache
                 Native.RECT r;
                 if (fgIsClaude && Native.GetWindowRect(fg, out r)) ClaudeCenter = new Point((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
             }
+            if (now > nextPeak) { nextPeak = now + 100; OutputPeak = Mic.OutputPeak(); }
             if (now > nextMicCheck)
             {
                 nextMicCheck = now + 500;

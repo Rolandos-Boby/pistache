@@ -255,6 +255,7 @@ fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(manifest,null,1))
   const head=Buffer.alloc(6); head.writeUInt16LE(0,0); head.writeUInt16LE(1,2); head.writeUInt16LE(imgs.length,4);
   let off=6+16*imgs.length; const dirs=imgs.map((im,i)=>{const e=Buffer.alloc(16); const s=sizes[i]; e[0]=s>=256?0:s; e[1]=s>=256?0:s; e[2]=0; e[3]=0; e.writeUInt16LE(1,4); e.writeUInt16LE(32,6); e.writeUInt32LE(im.length,8); e.writeUInt32LE(off,12); off+=im.length; return e;});
   fs.writeFileSync(path.join(out,'pistache.ico'),Buffer.concat([head,...dirs,...imgs]));
+  fs.writeFileSync(path.join(out,'frog_portrait.png'),png(frames['happy_0'].slice(3,37).map(r=>r.slice(3,37))));
 }
 if(process.argv[3]==='preview'){
   const pick=[];

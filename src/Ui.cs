@@ -148,6 +148,12 @@ namespace Pistache
             if (settings == null || settings.IsDisposed) settings = new SettingsForm(frog, this);
             settings.Show(); settings.WindowState = FormWindowState.Normal; settings.Activate();
         }
+        Workshop workshop;
+        public void ShowWorkshop()
+        {
+            if (workshop == null || workshop.IsDisposed) workshop = new Workshop(frog);
+            workshop.Show(); workshop.Activate();
+        }
         public void ShowHats()
         {
             if (hats == null || hats.IsDisposed) hats = new HatPicker(frog);
@@ -360,17 +366,20 @@ namespace Pistache
             Controls.Add(head);
             y = 98;
 
-            var c1 = Card("Général", 3);
+            var c1 = Card("Général", 4);
             AddToggle(c1, 0, "Lancer avec Windows", "Pistache arrive toute seule au démarrage", Startup.IsEnabled(), delegate (bool v) { Startup.Set(v); });
-            AddSize(c1, 1);
-            AddToggle(c1, 2, "Pistache est visible", "Désactive-la sans quitter l'appli", frog.Active, delegate (bool v) { frog.SetActive(v); });
+            AddToggle(c1, 1, "Icône sur le bureau", "Pour la relancer facilement", Shortcuts.Exists(Shortcuts.DesktopPath), delegate (bool v) { if (v) Shortcuts.Create(Shortcuts.DesktopPath); else Shortcuts.Remove(Shortcuts.DesktopPath); });
+            AddSize(c1, 2);
+            AddToggle(c1, 3, "Pistache est visible", "Désactive-la sans quitter l'appli", frog.Active, delegate (bool v) { frog.SetActive(v); });
 
-            var c2 = Card("Comportement", 5);
+            var c2 = Card("Comportement", 7);
             AddToggle(c2, 0, "M'écouter quand je parle à Claude", "Réagit quand tu tapes ou dictes dans Claude", frog.S.Listen, delegate (bool v) { frog.S.Listen = v; frog.S.Save(); });
             AddToggle(c2, 1, "Attraper la souris avec sa langue", "Quand on l'embête trop", frog.S.Tongue, delegate (bool v) { frog.S.Tongue = v; frog.S.Save(); });
             AddToggle(c2, 2, "Mouches", "Une mouche passe de temps en temps", frog.S.Flies, delegate (bool v) { frog.S.Flies = v; frog.S.Save(); });
             AddSleep(c2, 3);
             AddHat(c2, 4);
+            AddToggle(c2, 5, "Danser sur la musique", "Quand ton ordinateur joue du son", frog.S.Dance, delegate (bool v) { frog.S.Dance = v; frog.S.Save(); });
+            AddToggle(c2, 6, "Se cacher en plein écran", "Pendant un jeu ou une vidéo en plein écran", frog.S.HideFullscreen, delegate (bool v) { frog.S.HideFullscreen = v; frog.S.Save(); });
 
             var c3 = Card("Claude", 1);
             hookStatus = new Label { AutoSize = false, Location = new Point(16, 40), Size = new Size(270, 44), ForeColor = Theme.Muted, BackColor = Color.Transparent };
@@ -387,6 +396,12 @@ namespace Pistache
             installBtn.Click += delegate { installBtn.Enabled = false; updateStatus.Text = "Téléchargement…"; Updater.DownloadAndRestart(updateUrl, this, delegate (string m) { updateStatus.Text = m; }); };
             c4.Controls.Add(updateStatus); c4.Controls.Add(updateBtn); c4.Controls.Add(installBtn);
             AddToggle(c4, 1, "Vérifier au démarrage", "Une fois par jour, sur GitHub (" + frog.S.Repo + ")", frog.S.AutoUpdate, delegate (bool v) { frog.S.AutoUpdate = v; frog.S.Save(); });
+
+            var c5 = Card("Outils de développement", 1);
+            c5.Controls.Add(new Label { Text = "Teste toutes les animations et images de Pistache.", AutoSize = false, Location = new Point(16, 44), Size = new Size(260, 36), ForeColor = Theme.Muted, BackColor = Color.Transparent });
+            var ws = new CuteButton("Atelier", true) { Location = new Point(c5.Width - 136, 42), Width = 120 };
+            ws.Click += delegate { if (tray != null) tray.ShowWorkshop(); };
+            c5.Controls.Add(ws); ws.BringToFront();
 
             var reset = new CuteButton("Remettre au-dessus de l'heure", false) { Location = new Point(18, y + 4), Width = 230 };
             reset.Click += delegate { frog.ResetPosition(); };
@@ -420,7 +435,8 @@ namespace Pistache
             int top = 36 + row * 54;
             var a = new Label { Text = title, AutoSize = false, Location = new Point(16, top + 4), Size = new Size(width, 22), Font = Theme.Font(10f, true), ForeColor = Theme.Ink, BackColor = Color.Transparent };
             var b = new Label { Text = sub, AutoSize = false, Location = new Point(16, top + 25), Size = new Size(width, 20), Font = Theme.Font(8.5f, false), ForeColor = Theme.Muted, BackColor = Color.Transparent };
-            card.Controls.Add(a); card.Controls.Add(b); a.SendToBack(); b.SendToBack();
+            card.Controls.Add(a); a.SendToBack();
+            if (sub.Length > 0) { card.Controls.Add(b); b.SendToBack(); }
         }
         void AddToggle(Panel card, int row, string title, string sub, bool value, Action<bool> changed)
         {

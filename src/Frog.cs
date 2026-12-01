@@ -51,7 +51,7 @@ namespace Pistache
         long downAt;
         Queue<KeyValuePair<long, Point>> dragTrail = new Queue<KeyValuePair<long, Point>>();
         // platform: the top edge of another window she is sitting on
-        IntPtr platform; Rectangle platformRect; long nextPlatformCheck, nextWinScan;
+        IntPtr platform; Rectangle platformRect; long nextWinScan;
         List<KeyValuePair<IntPtr, Rectangle>> windows = new List<KeyValuePair<IntPtr, Rectangle>>();
 
         // behaviour
@@ -76,6 +76,15 @@ namespace Pistache
         // render cache
         string lastKey = ""; int lastX = int.MinValue, lastY = int.MinValue;
         bool hover;
+        // dev tool overrides
+        string devMode, devFrame; long devUntil, devFrameUntil;
+        List<KeyValuePair<long, string>> devQueue = new List<KeyValuePair<long, string>>();
+        // newer behaviours
+        long cryUntil, clapUntil, seasickUntil, lastLoudStart, lastLoudEnd, nextBatteryCheck, nextFullCheck, lastTestOkSeen, lastTestFailSeen, dragStartAt;
+        bool batteryLow, music, hiddenFull;
+        double shake;
+        // hanging from the tongue
+        int hangPhase; long hangT; Point anchor; double ropeLen, hvx, hvy; IntPtr anchorWin;
 
         class Particle { public string Kind; public double X, Y, VX, VY, Grav; public long Until; }
 
@@ -169,6 +178,45 @@ namespace Pistache
         public void DisposeTray() { timer.Stop(); if (tray != null) tray.Dispose(); }
         public void ShowSettings() { var m = Main; if (m != null && m.tray != null) m.tray.ShowSettings(); }
         public void ShowHats() { var m = Main; if (m != null && m.tray != null) m.tray.ShowHats(); }
+        public void ShowWorkshop() { var m = Main; if (m != null && m.tray != null) m.tray.ShowWorkshop(); }
+        public void DevShowFrame(string f) { devFrame = f; devFrameUntil = Program.NowMs() + 4000; lastKey = ""; }
+        // animation workshop: trigger any behaviour for a few seconds
+        public void DevTrigger(string k)
+        {
+            long now = Program.NowMs(); Wake(); devUntil = 0; devFrameUntil = 0;
+            Action<string, long> dev = delegate (string m, long ms) { devMode = m; devUntil = now + ms; };
+            switch (k)
+            {
+                case "think": dev("think", 6000); break;
+                case "intense": dev("intense", 6000); break;
+                case "done": joyUntil = now + 8000; doneUntil = now + 2500; nextHop = 0; break;
+                case "victory": danceUntil = now + 4500; doneUntil = now + 4500; break;
+                case "knock": dev("knock", 5000); break;
+                case "fail": panicUntil = now + 1800; nextHop = 0; break;
+                case "testfail": cryUntil = now + 3000; break;
+                case "testok": clapUntil = now + 2500; nextHop = 0; break;
+                case "listen": dev("listen", 5000); break;
+                case "voice": dev("voice", 5000); break;
+                case "sleep": forceSleep = true; break;
+                case "love": dev("love", 3500); break;
+                case "laugh": laughUntil = now + 3000; break;
+                case "salto": if (grounded) { flipping = true; flipStart = now; flipDir = rnd.Next(2) == 0 ? -1 : 1; platform = IntPtr.Zero; vy = -760; vx = flipDir * 300; grounded = false; py -= 1; laughUntil = now + 5000; } break;
+                case "annoyed": dev("annoyed", 3500); break;
+                case "angry": angryUntil = now + 4500; break;
+                case "grumpy": grumpyUntil = now + 2000; break;
+                case "panic": panicUntil = now + 2500; nextHop = 0; break;
+                case "seasick": seasickUntil = now + 4000; break;
+                case "battery": dev("battery", 5000); break;
+                case "music": dev("music", 6000); break;
+                case "eat": dev("eat", 5000); break;
+                case "gulp": dropAt = now; dropPt = new Point(CenterX + 20 * scale, (int)py + 20 * scale); swallowUntil = now + 170; chompUntil = now + 420; gulpUntil = now + 900; happyUntil = now + 2700; break;
+                case "fly": CallFly(); break;
+                case "drop": platform = IntPtr.Zero; py -= 300; fallTopY = py; vy = 0; vx = 0; grounded = false; thrown = true; impactVy = 0; throwSpeed = 0; break;
+                case "hang": if (hangPhase == 0) StartHang(now); break;
+                case "tongue": if (tonguePhase == 0) StartTongue(Cursor.Position, false, now); break;
+                case "idle": cryUntil = clapUntil = seasickUntil = panicUntil = angryUntil = grumpyUntil = laughUntil = joyUntil = doneUntil = danceUntil = happyUntil = 0; forceSleep = false; agitation = 0; redness = 0; cooling = false; break;
+            }
+        }
         public void SetScale(int s)
         {
             foreach (var f in All) f.ApplyScale(s);
@@ -213,7 +261,13 @@ namespace Pistache
                     case "think": return "Réfléchit avec Claude…";
                     case "intense": return "Réfléchit très fort !";
                     case "listen": return "T'écoute attentivement";
-                    case "alert": return "Claude attend ta réponse";
+                    case "alert": case "knock": return "Toc toc ! Claude t'attend";
+                    case "cry": return "Les tests ont raté…";
+                    case "clap": return "Tests réussis, bravo !";
+                    case "seasick": return "A le mal de mer";
+                    case "battery": return "Batterie faible… fatiguée";
+                    case "music": return "Danse sur ta musique";
+                    case "hang": return "Accrochée par la langue";
                     case "joy": return "Claude a fini, youpi !";
                     case "dance": return "Danse de la victoire !";
                     case "love": return "Adore les gratouilles";
@@ -335,10 +389,11 @@ namespace Pistache
             if (!mouseDown) return;
             Point cur = Cursor.Position;
             if (!dragging && (Math.Abs(cur.X - downScreen.X) > 4 || Math.Abs(cur.Y - downScreen.Y) > 4))
-            { dragging = true; platform = IntPtr.Zero; flipping = false; rolling = false; angle = 0; omega = 0; Wake(); joyUntil = 0; danceUntil = 0; }
+            { dragging = true; platform = IntPtr.Zero; flipping = false; rolling = false; angle = 0; omega = 0; Wake(); joyUntil = 0; danceUntil = 0; dragStartAt = Program.NowMs(); if (hangPhase > 0) EndHang(); }
             if (dragging)
             {
                 px = cur.X - dragOffset.X; py = cur.Y - dragOffset.Y; vx = vy = 0;
+                if (hangPhase >= 2) ConstrainToRope();
                 long now = Program.NowMs();
                 dragTrail.Enqueue(new KeyValuePair<long, Point>(now, cur));
                 while (dragTrail.Count > 0 && now - dragTrail.Peek().Key > 80) dragTrail.Dequeue();
@@ -349,16 +404,17 @@ namespace Pistache
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (e.Button == MouseButtons.Right) { var m = Main; if (m != null && m.tray != null) m.tray.ShowPopup(this); return; }
+            if (e.Button == MouseButtons.Right) { new RadialMenu(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale).Open(); return; }
             if (e.Button != MouseButtons.Left || !mouseDown) return;
             mouseDown = false;
             long now = Program.NowMs();
             if (!dragging)
             {
                 Wake();
-                if (now - downAt < 600) { OpenClaude(); joyUntil = 0; danceUntil = 0; happyUntil = now + 1200; }
+                if (now - downAt < 600) { OpenClaude(); joyUntil = 0; danceUntil = 0; happyUntil = now + 1200; Hop(170); }
                 return;
             }
+            if (hangPhase > 0) { dragging = false; ReleaseHang(now); return; }
             dragging = false; grounded = false; thrown = true; fallTopY = py; impactVy = 0;
             if (dragTrail.Count >= 2)
             {
@@ -381,7 +437,14 @@ namespace Pistache
             Point cur = Cursor.Position;
             Rectangle wa = WorkArea();
 
-            if (firstTick) { firstTick = false; if (!IsCompanion) { AutoUpdateCheck(); AutoConnect(); } }
+            if (firstTick)
+            {
+                firstTick = false; if (!IsCompanion) { AutoUpdateCheck(); AutoConnect(); }
+                // test mode: PISTACHE_DEVCMD="knock@1500;cry@7000;radial@12000" plays animations at given times
+                string dc = Environment.GetEnvironmentVariable("PISTACHE_DEVCMD");
+                if (!string.IsNullOrEmpty(dc)) foreach (string part in dc.Split(';')) { var kv = part.Split('@'); long at; if (kv.Length == 2 && long.TryParse(kv[1], out at)) devQueue.Add(new KeyValuePair<long, string>(now + at, kv[0])); }
+            }
+            for (int qi = devQueue.Count - 1; qi >= 0; qi--) if (now >= devQueue[qi].Key) { string c = devQueue[qi].Value; devQueue.RemoveAt(qi); if (c == "radial") new RadialMenu(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale).Open(); else if (c == "settings") ShowSettings(); else if (c == "workshop") ShowWorkshop(); else DevTrigger(c); }
 
             // --- claude events
             if (now - lastRefresh > 400) { lastRefresh = now; claude.Refresh(null); }
@@ -397,11 +460,16 @@ namespace Pistache
             }
             if (claude.LastPromptMs > lastPromptSeen) { lastPromptSeen = claude.LastPromptMs; joyUntil = 0; danceUntil = 0; }
             if (claude.LastFailMs > lastFailSeen) { lastFailSeen = claude.LastFailMs; if (now - lastFailSeen < 10000) { panicUntil = now + 1800; nextHop = 0; lastActivity = now; } }
+            if (claude.LastTestFailMs > lastTestFailSeen) { lastTestFailSeen = claude.LastTestFailMs; if (now - lastTestFailSeen < 10000) { cryUntil = now + 3000; panicUntil = 0; lastActivity = now; } }
+            if (claude.LastTestOkMs > lastTestOkSeen) { lastTestOkSeen = claude.LastTestOkMs; if (now - lastTestOkSeen < 10000) { clapUntil = now + 2200; nextHop = 0; lastActivity = now; } }
             if (claude.Busy || claude.Attention) lastActivity = now;
 
             // --- is the user typing / talking to Claude?
             listener.Update(now, cur);
-            bool voice = listener.MicByClaude || (listener.MicActive && listener.ClaudeForeground);
+            if (devUntil > now && devMode == "listen" && (now / 180) % 2 == 0) listener.LastKeyMs = now;
+            UpdateEnvironment(now);
+            shake *= Math.Pow(0.4, dt);
+            bool voice = listener.MicByClaude || (listener.MicActive && listener.ClaudeForeground) || (devUntil > now && devMode == "voice");
             bool listening = S.Listen && (voice || (listener.ClaudeForeground && now - listener.LastKeyMs < 1600));
             if (listening) lastActivity = now;
 
@@ -412,6 +480,8 @@ namespace Pistache
                 if (now - b.Key > 100) dragSpeed = 0;
             }
 
+            if (dragging && hangPhase == 0 && now - dragStartAt > 2600) StartHang(now);   // held too long: she grabs something with her tongue
+            if (hangPhase > 0) UpdateHang(now, dt);
             Physics(now, dt, wa);
             if (leaving && (px < wa.Left - Width || px > wa.Right || py > wa.Bottom + 50)) { Close(); return; }
 
@@ -441,7 +511,7 @@ namespace Pistache
                 vy = -760; vx = flipDir * (260 + rnd.Next(200)); grounded = false; py -= 1;
                 rubTime = 0; laughStart = 0; laughUntil = now + 5000;
             }
-            if (loving && now > nextHeart) { SpawnHeart(); nextHeart = now + 420; }
+            if ((loving || mode == "love") && now > nextHeart) { SpawnHeart(); nextHeart = now + 420; }
             if (laughUntil > now && now > nextHa) { SpawnHa(); nextHa = now + 380; }
             if (agitation > ANNOY_AT) { lastActivity = now; forceSleep = false; }
 
@@ -457,7 +527,8 @@ namespace Pistache
 
             // --- choose what to show
             string next;
-            if (dragging) next = "drag";
+            if (dragging) next = hangPhase > 0 ? "hang" : "drag";
+            else if (hangPhase >= 1) next = "hang";
             else if (eating) next = "eat";
             else if (swallowUntil > now) next = "swallow";
             else if (chompUntil > now) next = "chomp";
@@ -469,6 +540,9 @@ namespace Pistache
             else if (grumpyUntil > now) next = "grumpy";
             else if (angryUntil > now) next = "angry";
             else if (panicUntil > now) next = "panic";
+            else if (cryUntil > now) next = "cry";
+            else if (clapUntil > now) next = "clap";
+            else if (seasickUntil > now) next = "seasick";
             else if (laughUntil > now || flipping) next = "laugh";
             else if (loving) next = "love";
             else if (agitation > ANNOY_AT) next = "annoyed";
@@ -476,13 +550,16 @@ namespace Pistache
             else if (forceSleep) next = "sleep";                          // "Faire dodo" wins until she is woken up
             else if (listening) next = "listen";
             else if (doneUntil > now) next = danceUntil > now ? "dance" : "joy";
-            else if (claude.Attention) next = "alert";
+            else if (claude.Attention) next = "knock";
             else if (claude.Busy) next = (now - claude.BusySinceMs) > 20000 ? "intense" : "think";
             else if (danceUntil > now) next = "dance";
             else if (joyUntil > now || happyUntil > now) next = "joy";
+            else if (music) next = "music";
+            else if (batteryLow) next = "battery";
             else if (now - lastActivity > S.SleepAfter * 1000L) next = "sleep";
             else next = "idle";
             if (leaving) next = "joy";
+            if (devUntil > now && !dragging && hangPhase == 0) next = devMode == "voice" ? "listen" : devMode;
             if (next != mode)
             {
                 Program.Log(ProjectName + ": " + mode + " -> " + next);
@@ -497,10 +574,12 @@ namespace Pistache
             if (!lb) { lbDown = false; lbDragging = false; }
             if (lbDown && !lbDragging && Distance(cur, lbDownPos) > 12) lbDragging = true;
             if (!eating) gapeTarget = 0;
+            if (devUntil > now && devMode == "eat") gapeTarget = 0.5 + 0.5 * Math.Sin(now / 400.0);
+            if (music || mode == "music") lastActivity = now;
 
             // --- colour: warms up fast, stays angry a while, cools down over ~2 s
             double target = 0;
-            if (mode == "annoyed") target = 0.85;
+            if (devUntil > now && devMode == "intense") target = 1; else if (mode == "annoyed") target = 0.85;
             else if (mode == "angry" || mode == "attack" || mode == "grumpy") target = 1;
             else if (mode == "intense") { int lv = IntenseLevel(now); target = lv == 3 ? 1 : lv == 2 ? 0.75 : lv == 1 ? 0.45 : 0; }
             if (mode == "annoyed" || mode == "angry" || mode == "attack" || mode == "grumpy") cooling = true;
@@ -515,6 +594,7 @@ namespace Pistache
                 else if (mode == "panic") { Hop(240); nextHop = now + 550; }
                 else if (mode == "alert") { Hop(300); nextHop = now + 2200; }
                 else if (mode == "laugh" && !flipping) { Hop(140); nextHop = now + 450; }
+                else if (mode == "clap") { Hop(170); nextHop = now + 650; }
             }
 
             UpdateParticles(now, dt);
@@ -543,13 +623,141 @@ namespace Pistache
                 return true;
             }, IntPtr.Zero);
         }
-        bool PlatformStillThere()
+        void PlatformUpdate(long now)
         {
-            if (!Native.IsWindow(platform) || !Native.IsWindowVisible(platform) || Native.IsIconic(platform)) return false;
-            Rectangle r;
-            if (!Native.VisibleRect(platform, out r)) return false;
-            if (r != platformRect) return false;                    // the window moved / resized: she falls
-            return CenterX > r.Left + 4 * scale && CenterX < r.Right - 4 * scale;
+            Rectangle r = Rectangle.Empty;
+            bool gone = !Native.IsWindow(platform) || !Native.IsWindowVisible(platform) || Native.IsIconic(platform) || !Native.VisibleRect(platform, out r);
+            if (!gone)
+            {
+                var wa2 = Screen.FromRectangle(r).WorkingArea;
+                bool full = r.Width >= wa2.Width - 4 && r.Top <= wa2.Top + 4;          // maximized / full screen: no more room on top
+                int dx = r.Left - platformRect.Left, dy = r.Top - platformRect.Top;
+                if (dx != 0 || dy != 0) { px += dx; py += dy; shake += Math.Abs(dx) + Math.Abs(dy); }
+                platformRect = r;
+                bool outside = CenterX < r.Left + 4 * scale || CenterX > r.Right - 4 * scale;
+                if (shake > 300 * scale && !full) seasickUntil = now + 1200;
+                if (full || outside || shake > 1200 * scale) gone = true;
+            }
+            if (gone) { platform = IntPtr.Zero; grounded = false; thrown = true; fallTopY = py; impactVy = 0; throwSpeed = 0; vy = 0; shake = 0; }
+        }
+
+        // ---------------------------------------------------------- hanging from the tongue (held too long)
+        Point MouthOff { get { return new Point((FX + Spr.Mouth.X) * scale, (FY + Spr.Mouth.Y) * scale); } }
+        void StartHang(long now)
+        {
+            nextWinScan = 0; ScanWindows(now);
+            var mo = MouthOff; int mx = (int)px + mo.X, my = (int)py + mo.Y;
+            var scr = Screen.FromPoint(new Point(mx, Math.Max(my, 0)));
+            anchorWin = IntPtr.Zero; int best = scr.Bounds.Top;
+            foreach (var w in windows)
+            {   // the top edge of a window above her, with enough room on top of it for her to sit
+                var r = w.Value;
+                if (r.Top >= my - 20 * scale || r.Top <= best) continue;
+                if (mx < r.Left + 10 * scale || mx > r.Right - 10 * scale) continue;
+                if (r.Top - scr.WorkingArea.Top < (FY + 34) * scale) continue;
+                best = r.Top; anchorWin = w.Key;
+            }
+            anchor = new Point(mx, best);
+            hangPhase = 1; hangT = now; mode = "hang";
+            if (tongue == null) tongue = new TongueForm();
+            tongue.Show();
+            Native.SetWindowPos(tongue.Handle, Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);   // behind her
+        }
+        void ConstrainToRope()
+        {
+            var mo = MouthOff; double mx = px + mo.X, my = py + mo.Y, dx = mx - anchor.X, dy = my - anchor.Y, d = Math.Sqrt(dx * dx + dy * dy);
+            if (d > ropeLen && d > 0) { px = anchor.X + dx / d * ropeLen - mo.X; py = anchor.Y + dy / d * ropeLen - mo.Y; }
+        }
+        void ReleaseHang(long now)
+        {
+            var mo = MouthOff;
+            if (hangPhase < 2) ropeLen = Distance(new Point((int)px + mo.X, (int)py + mo.Y), anchor);
+            hvx = 0; hvy = 0;
+            if (dragTrail.Count >= 2) { var arr = dragTrail.ToArray(); var a = arr[0]; var b = arr[arr.Length - 1]; double t = Math.Max(1, b.Key - a.Key) / 1000.0; hvx = Clamp((b.Value.X - a.Value.X) / t, -1500, 1500); hvy = Clamp((b.Value.Y - a.Value.Y) / t, -1500, 1500); }
+            hangPhase = 3; hangT = now; grounded = false; thrown = false; rolling = false; platform = IntPtr.Zero;
+        }
+        void EndHang() { hangPhase = 0; if (tongue != null && tonguePhase == 0) tongue.Hide(); vx = 0; vy = 0; thrown = false; }
+        void UpdateHang(long now, double dt)
+        {
+            var mo = MouthOff;
+            Point mouth = new Point((int)px + mo.X, (int)py + mo.Y);
+            if (hangPhase == 1)
+            {   // tongue shooting up
+                double k = Math.Min(1, (now - hangT) / 180.0);
+                tongue.Draw(mouth, Lerp(mouth, anchor, k), scale);
+                if (k >= 1) { hangPhase = 2; ropeLen = Math.Max(10, Distance(mouth, anchor)); if (!dragging) ReleaseHang(now); }
+                return;
+            }
+            if (hangPhase == 2) { tongue.Draw(mouth, anchor, scale); return; }     // still held: can't be pulled further
+            // 3: swinging, then 4: climbing up onto the window, or 5: lowering herself to the floor
+            double t = (now - hangT) / 1000.0;
+            if (hangPhase == 3 && t > 1.8) hangPhase = anchorWin != IntPtr.Zero ? 4 : 5;
+            if (hangPhase == 4 && !Native.IsWindow(anchorWin)) hangPhase = 5;
+            if (hangPhase == 4) ropeLen = Math.Max(4 * scale, ropeLen - 55 * scale * dt);
+            if (hangPhase == 5) ropeLen += 60 * scale * dt;
+            double mx = px + mo.X, my = py + mo.Y;
+            hvy += 2200 * dt; hvx *= Math.Pow(0.6, dt); hvy *= Math.Pow(0.6, dt);
+            mx += hvx * dt; my += hvy * dt;
+            double ddx = mx - anchor.X, ddy = my - anchor.Y, d = Math.Sqrt(ddx * ddx + ddy * ddy);
+            if (d > ropeLen && d > 0)
+            {
+                double ux = ddx / d, uy = ddy / d;
+                mx = anchor.X + ux * ropeLen; my = anchor.Y + uy * ropeLen;
+                double radial = hvx * ux + hvy * uy; if (radial > 0) { hvx -= radial * ux; hvy -= radial * uy; }
+            }
+            px = mx - mo.X; py = my - mo.Y;
+            int ground = TaskbarGround(Screen.FromPoint(new Point(CenterX, Math.Max(0, (int)py))).WorkingArea);
+            if (hangPhase == 5 && py >= ground) { py = ground; EndHang(); grounded = true; grumpyUntil = now + 2200; defY = 0.3; return; }
+            if (hangPhase == 4 && ropeLen <= 4 * scale + 0.5)
+            {   // climbed up: sits on top of the window
+                Rectangle r;
+                EndHang();
+                if (Native.VisibleRect(anchorWin, out r)) { platform = anchorWin; platformRect = r; py = r.Top - FeetOffset; px = Clamp(px, r.Left - FX * scale, r.Right - Width + FX * scale); grounded = true; vy = 0; happyUntil = now + 1500; defY = 0.25; }
+                return;
+            }
+            tongue.Draw(new Point((int)px + mo.X, (int)py + mo.Y), anchor, scale);
+        }
+
+        // ---------------------------------------------------------- environment: battery, music, full screen apps
+        void UpdateEnvironment(long now)
+        {
+            if (now > nextBatteryCheck)
+            {
+                nextBatteryCheck = now + 5000;
+                var ps = SystemInformation.PowerStatus;
+                batteryLow = (ps.BatteryChargeStatus & (BatteryChargeStatus.NoSystemBattery | BatteryChargeStatus.Unknown)) == 0 && ps.BatteryLifePercent <= 0.2f && ps.PowerLineStatus != PowerLineStatus.Online;
+            }
+            if (devUntil > now && devMode == "battery") batteryLow = true;
+            if (S.Dance)
+            {   // something has been playing for a little while
+                if (listener.OutputPeak > 0.03f) { if (lastLoudStart == 0) lastLoudStart = now; lastLoudEnd = now; }
+                else if (now - lastLoudEnd > 2500) lastLoudStart = 0;
+                music = lastLoudStart > 0 && now - lastLoudStart > 1500;
+            }
+            else music = false;
+            if (devUntil > now && devMode == "music") music = true;
+            if (now > nextFullCheck)
+            {
+                nextFullCheck = now + 500;
+                bool full = S.HideFullscreen && ForegroundFullscreen();
+                if (full != hiddenFull)
+                {
+                    hiddenFull = full;
+                    if (full) { Hide(); if (flyForm != null) flyForm.Hide(); }
+                    else if (allowShow) { Show(); lastKey = ""; if (flyActive && flyForm != null) flyForm.Show(); }
+                }
+            }
+        }
+        bool ForegroundFullscreen()
+        {
+            IntPtr h = Native.GetForegroundWindow(); if (h == IntPtr.Zero) return false;
+            uint pid; Native.GetWindowThreadProcessId(h, out pid); if (pid == Process.GetCurrentProcess().Id) return false;
+            var sb = new System.Text.StringBuilder(64); Native.GetClassName(h, sb, 64); string cls = sb.ToString();
+            if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd") return false;
+            Native.RECT r; if (!Native.GetWindowRect(h, out r)) return false;
+            var scr = Screen.FromHandle(h).Bounds;
+            if (!scr.Contains(new Point(CenterX, Math.Max(scr.Top, (int)py + FeetOffset - 4)))) return false;   // only when it covers her screen
+            return r.Left <= scr.Left && r.Top <= scr.Top && r.Right >= scr.Right && r.Bottom >= scr.Bottom;
         }
 
         void Physics(long now, double dt, Rectangle wa)
@@ -560,16 +768,13 @@ namespace Pistache
                 defYv += (-560 * defY - 11 * defYv) * h; defY += defYv * h;
                 defXv += (-560 * defX - 11 * defXv) * h; defX += defXv * h;
             }
-            if (dragging) return;
+            if (dragging || hangPhase >= 3) return;
 
-            // sitting on a window: fall as soon as it moves, closes or minimizes
-            if (platform != IntPtr.Zero && now > nextPlatformCheck)
-            {
-                nextPlatformCheck = now + 80;
-                if (!PlatformStillThere()) { platform = IntPtr.Zero; grounded = false; thrown = true; fallTopY = py; impactVy = 0; throwSpeed = 0; }
-            }
+            // sitting on a window: follows it (seasick if shaken a lot), falls if it closes, minimizes or goes full screen
+            if (platform != IntPtr.Zero) PlatformUpdate(now);
             int ground = GroundY(wa);
-            double leftLimit = wa.Left - FX * scale, rightLimit = wa.Right - Width + FX * scale;
+            var vs = SystemInformation.VirtualScreen;          // she can travel across all the screens
+            double leftLimit = vs.Left - FX * scale, rightLimit = vs.Right - Width + FX * scale;
 
             if (py < ground || vy < 0)
             {
@@ -654,6 +859,7 @@ namespace Pistache
             tonguePhase = 1; tongueT = now; tongueTarget = target; tipPos = MouthScreen(); tongueForFly = forFly;
             if (tongue == null) tongue = new TongueForm();
             tongue.Show();
+            Native.SetWindowPos(tongue.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);   // on top of everything
         }
         void UpdateTongue(Point cur, long now)
         {
@@ -751,7 +957,7 @@ namespace Pistache
         void AutoConnect()
         {
             if (!S.AutoConnect || Environment.GetEnvironmentVariable("PISTACHE_NO_AUTOCONNECT") == "1") return;
-            if (ClaudeHooks.IsConnectedHere()) return;
+            if (ClaudeHooks.IsConnectedHere() && ClaudeHooks.HasAllEvents()) return;
             try
             {
                 ClaudeHooks.Connect();
@@ -811,6 +1017,10 @@ namespace Pistache
                     AddParticle("note", towardLeft ? FX - 2 : FX + 36, FY + 4 + rnd.Next(6), towardLeft ? -4 : 4, -7, 1100, 0);
                 }
             }
+            if (mode == "cry" && now > nextDrop)
+            {   bool l = rnd.Next(2) == 0; AddParticle("drop", l ? FX + 8 : FX + 28, FY + 16, l ? -6 : 6, -4, 1100, 40); nextDrop = now + 160; }
+            if (mode == "music" && now > nextNote)
+            {   nextNote = now + 500; bool l = rnd.Next(2) == 0; AddParticle("note", l ? FX - 2 : FX + 36, FY + 2 + rnd.Next(8), l ? -4 : 4, -8, 1300, 0); }
             if (mode == "dance" && now > nextConfetti)
             {
                 nextConfetti = now + 60;
@@ -823,7 +1033,7 @@ namespace Pistache
                 if (now > p.Until || p.Y < -6 || p.Y > CH) parts.RemoveAt(i);
             }
             if (mode != "sleep") parts.RemoveAll(p => p.Kind == "z" || p.Kind == "Z");
-            if (mode != "think" && mode != "intense") parts.RemoveAll(p => p.Kind == "drop" || p.Kind == "steam");
+            if (mode != "think" && mode != "intense" && mode != "cry") parts.RemoveAll(p => p.Kind == "drop" || p.Kind == "steam");
         }
         int IntenseLevel(long now)
         {
@@ -866,6 +1076,7 @@ namespace Pistache
             Point lookAt = flyActive && !flyCaught ? new Point((int)flyX, (int)flyY) : cur;
             string frame;
             var overlays = new List<KeyValuePair<string, Point>>();
+            float knockZoom = 0;
             switch (mode)
             {
                 case "drag": frame = (dragSpeed > 900 ? "dscream_" : "drag_") + jitter; break;
@@ -908,6 +1119,26 @@ namespace Pistache
                         }
                         break;
                     }
+                case "knock":
+                    {   // comes close to the glass and knocks: toc toc
+                        frame = "alert";
+                        long ph = (now - modeSince) % 900;
+                        knockZoom = ph < 120 ? 0.12f * ph / 120f : (ph < 260 ? 0.12f : 0f);
+                        if (ph < 420) overlays.Add(new KeyValuePair<string, Point>("toc", new Point(FX + 29, FY + 1)));
+                        break;
+                    }
+                case "cry": frame = "panic_" + jitter; break;
+                case "clap": frame = "happy_" + ((now / 150) % 2); break;
+                case "seasick": frame = "roll_" + jitter; break;
+                case "battery":
+                    frame = "sleep_peek";
+                    overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 30, FY + 1)));
+                    overlays.Add(new KeyValuePair<string, Point>("trail1", new Point(FX + 32, FY - 4)));
+                    overlays.Add(new KeyValuePair<string, Point>("bubble", new Point(FX + 35, FY - 14)));
+                    overlays.Add(new KeyValuePair<string, Point>("ic_batt", new Point(FX + 38, FY - 12)));
+                    break;
+                case "music": frame = "dance_" + ((now / 380) % 2); break;
+                case "hang": frame = "snap"; break;
                 case "alert":
                     frame = "alert";
                     if ((now / 350) % 2 == 0) overlays.Add(new KeyValuePair<string, Point>("bang", new Point(FX + 34, FY - 2)));
@@ -916,11 +1147,14 @@ namespace Pistache
                 case "intense":
                     {
                         frame = mode == "intense" ? "intense_" + breath : ((now / 2600) % 2 == 0 ? "think_" : "thinkL_") + breath;
-                        string icon = ToolIcon(claude.Tool);
-                        if (icon != null && now - claude.LastToolT < 20000)
-                        {   // thought bubble showing what Claude is doing
-                            overlays.Add(new KeyValuePair<string, Point>("bubble", new Point(FX + 31, FY - 19)));
-                            overlays.Add(new KeyValuePair<string, Point>(icon, new Point(FX + 34, FY - 16)));
+                        string icon = devUntil > now && devMode == "think" ? new[] { "ic_term", "ic_doc", "ic_search", "ic_edit", "ic_web", "ic_task" }[(int)((now / 1200) % 6)] : ToolIcon(claude.Tool);
+                        if (icon != null && (now - claude.LastToolT < 20000 || devUntil > now))
+                        {   // thought bubble right next to her head, showing what Claude is doing
+                            overlays.Add(new KeyValuePair<string, Point>("trail2", new Point(FX + 30, FY + 1)));
+                            overlays.Add(new KeyValuePair<string, Point>("trail1", new Point(FX + 32, FY - 4)));
+                            overlays.Add(new KeyValuePair<string, Point>("bubble", new Point(FX + 35, FY - 14)));
+                            Rectangle ir; Spr.Overlays.TryGetValue(icon, out ir);
+                            overlays.Add(new KeyValuePair<string, Point>(icon, new Point(FX + 35 + (15 - ir.Width) / 2, FY - 14 + (11 - ir.Height) / 2)));
                         }
                         else
                             for (int i = 0; i < (int)((now / (mode == "intense" ? 300 : 450)) % 4); i++) overlays.Add(new KeyValuePair<string, Point>("dot", new Point(FX + 28 + i * 6, FY - 2 - i * 4)));
@@ -938,6 +1172,7 @@ namespace Pistache
                     else frame = LookFrame("idle", lookAt, breath);
                     break;
             }
+            if (devFrameUntil > now) frame = devFrame;
             if (mode == "sleep" && now - modeSince < 50) nextPeek = now + 8000;
 
             float rot = flipping ? (float)(flipDir * 360.0 * Math.Min(1.0, (now - flipStart) / 580.0)) : (float)NormAngle(angle);
@@ -955,7 +1190,7 @@ namespace Pistache
             int fracQ = (int)(frac * 20), redQ = (int)(redness * 20);
 
             var key = new System.Text.StringBuilder(frame).Append('|').Append(scale).Append('|').Append(h0).Append(':').Append(fracQ).Append(':').Append(redQ)
-                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag).Append(halo);
+                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag).Append(halo).Append((int)(knockZoom * 100));
             foreach (var o in overlays) key.Append(o.Key).Append(o.Value.X).Append(',').Append(o.Value.Y).Append(';');
             foreach (var p in parts) key.Append(p.Kind).Append((int)p.X).Append(',').Append((int)p.Y).Append(';');
             string k = key.ToString();
@@ -973,6 +1208,7 @@ namespace Pistache
                 g.PixelOffsetMode = PixelOffsetMode.Half;
                 g.CompositingQuality = CompositingQuality.HighSpeed;
                 float cx = (FX + 20) * scale, cy = (FY + 20) * scale, feetY = (FY + 38) * scale;
+                if (knockZoom > 0) { g.TranslateTransform(cx, feetY); g.ScaleTransform(1 + knockZoom, 1 + knockZoom); g.TranslateTransform(-cx, -feetY); }
                 if (rot != 0 && rolling && grounded) g.TranslateTransform(0, -(float)(Math.Abs(Math.Sin(rot * Math.PI / 90)) * 5 * scale));
                 if (Math.Abs(sqY) > 0.01) { g.TranslateTransform(cx, feetY); g.ScaleTransform(1 + sqY * 0.7f, 1 - sqY); g.TranslateTransform(-cx, -feetY); }
                 if (Math.Abs(sqX) > 0.01) { float ax = (wallSide < 0 ? FX + 2 : FX + 38) * scale; g.TranslateTransform(ax, cy); g.ScaleTransform(1 - sqX, 1 + sqX * 0.5f); g.TranslateTransform(-ax, -cy); }

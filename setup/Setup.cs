@@ -1,0 +1,164 @@
+// PistacheSetup.exe : graphical installer (per-user, no admin rights needed for the default folder).
+// Pistache.exe is embedded as a resource; everything else (hooks, uninstall) is done by Pistache.exe itself.
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace PistacheSetup
+{
+    static class Program
+    {
+        [STAThread]
+        static void Main(string[] args)
+        {
+            Application.EnableVisualStyles();
+            if (args.Length > 1 && args[0] == "--render")
+            {   // dev helper: draw the window into a PNG
+                var f = new SetupForm(); f.ShowInTaskbar = false; f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-4000, -4000); f.Show(); Application.DoEvents();
+                using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(0, 0, f.Width, f.Height)); b.Save(args[1]); }
+                return;
+            }
+            Application.Run(new SetupForm());
+        }
+    }
+
+    class SetupForm : Form
+    {
+        static readonly Color Cream = Color.FromArgb(251, 247, 231), Card = Color.FromArgb(255, 253, 244), Green = Color.FromArgb(123, 192, 67),
+            GreenDark = Color.FromArgb(47, 107, 58), GreenLight = Color.FromArgb(232, 245, 214), Ink = Color.FromArgb(52, 51, 44), Muted = Color.FromArgb(128, 124, 104), Line = Color.FromArgb(230, 222, 190);
+        TextBox dir;
+        CheckBox desktop, startMenu, autostart, claude, launch;
+        Button install, browse;
+        Label status;
+        Bitmap frog;
+
+        static Font F(float s, bool b) { return new Font("Segoe UI", s, b ? FontStyle.Bold : FontStyle.Regular); }
+
+        public SetupForm()
+        {
+            Text = "Installer Pistache";
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Cream; Font = F(9.5f, false); ForeColor = Ink; AutoScaleMode = AutoScaleMode.None;
+            ClientSize = new Size(480, 470);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try { using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("frog.png")) frog = new Bitmap(s); } catch { }
+
+            var head = new Panel { Location = new Point(0, 0), Size = new Size(480, 96), BackColor = Green };
+            head.Paint += delegate (object o, PaintEventArgs e)
+            {
+                var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var b = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) { g.FillEllipse(b, 350, -40, 170, 120); g.FillEllipse(b, 270, 60, 60, 40); }
+                if (frog != null) { g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(frog, 18, 96 - frog.Height * 2, frog.Width * 2, frog.Height * 2); g.PixelOffsetMode = PixelOffsetMode.Default; }
+                TextRenderer.DrawText(g, "Installer Pistache", F(17f, true), new Point(110, 18), Color.White);
+                TextRenderer.DrawText(g, "Ta grenouille de bureau qui suit Claude", F(9.5f, false), new Point(113, 56), GreenLight);
+            };
+            Controls.Add(head);
+
+            int y = 112;
+            Controls.Add(new Label { Text = "Dossier d'installation", Location = new Point(22, y), AutoSize = true, Font = F(10f, true) });
+            dir = new TextBox { Location = new Point(24, y + 26), Width = 330, Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Pistache") };
+            browse = new Button { Text = "Parcourir…", Location = new Point(362, y + 24), Width = 96, Height = 27, FlatStyle = FlatStyle.Flat, BackColor = Card };
+            browse.FlatAppearance.BorderColor = Line;
+            browse.Click += delegate
+            {
+                using (var d = new FolderBrowserDialog { Description = "Où installer Pistache ? (un dossier « Pistache » sera utilisé)", SelectedPath = dir.Text })
+                    if (d.ShowDialog(this) == DialogResult.OK) dir.Text = d.SelectedPath.EndsWith("Pistache", StringComparison.OrdinalIgnoreCase) ? d.SelectedPath : Path.Combine(d.SelectedPath, "Pistache");
+            };
+            Controls.Add(dir); Controls.Add(browse);
+            Controls.Add(new Label { Text = "Le dossier par défaut ne demande pas de droits administrateur.", Location = new Point(22, y + 56), AutoSize = true, ForeColor = Muted, Font = F(8.5f, false) });
+
+            y = 200;
+            desktop = Check("Icône sur le bureau", y, true);
+            startMenu = Check("Raccourci dans le menu Démarrer", y + 30, true);
+            autostart = Check("Lancer Pistache au démarrage de Windows", y + 60, true);
+            claude = Check("Connecter Pistache à Claude Code (elle réagit quand Claude travaille)", y + 90, true);
+            launch = Check("Lancer Pistache à la fin", y + 120, true);
+
+            status = new Label { Location = new Point(22, 362), Size = new Size(436, 44), ForeColor = Muted };
+            Controls.Add(status);
+            install = new Button { Text = "Installer", Location = new Point(338, 414), Size = new Size(120, 36), FlatStyle = FlatStyle.Flat, BackColor = Green, ForeColor = Color.White, Font = F(10f, true) };
+            install.FlatAppearance.BorderSize = 0;
+            install.Click += delegate { DoInstall(); };
+            var cancel = new Button { Text = "Annuler", Location = new Point(222, 414), Size = new Size(106, 36), FlatStyle = FlatStyle.Flat, BackColor = Card, ForeColor = GreenDark };
+            cancel.FlatAppearance.BorderColor = Line;
+            cancel.Click += delegate { Close(); };
+            Controls.Add(install); Controls.Add(cancel);
+            AcceptButton = install;
+        }
+        CheckBox Check(string text, int y, bool on)
+        {
+            var c = new CheckBox { Text = text, Checked = on, Location = new Point(24, y), AutoSize = true, BackColor = Color.Transparent };
+            Controls.Add(c); return c;
+        }
+
+        void DoInstall()
+        {
+            install.Enabled = false; browse.Enabled = false;
+            try
+            {
+                string target = dir.Text.Trim();
+                string exe = Path.Combine(target, "Pistache.exe");
+                status.Text = "Arrêt de Pistache si elle tourne…"; status.Refresh();
+                foreach (var p in Process.GetProcessesByName("Pistache")) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
+                Thread.Sleep(300);
+                status.Text = "Copie des fichiers…"; status.Refresh();
+                Directory.CreateDirectory(target);
+                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Pistache.exe"))
+                using (var f = File.Create(exe)) s.CopyTo(f);
+
+                if (desktop.Checked) Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Pistache.lnk"), exe);
+                if (startMenu.Checked) Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Pistache.lnk"), exe);
+                using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+                { if (autostart.Checked) k.SetValue("Pistache", "\"" + exe + "\""); else k.DeleteValue("Pistache", false); }
+                // listed in Windows "Installed apps" with a proper uninstaller
+                using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Pistache"))
+                {
+                    k.SetValue("DisplayName", "Pistache");
+                    k.SetValue("DisplayIcon", exe);
+                    k.SetValue("Publisher", "Pistache");
+                    k.SetValue("DisplayVersion", FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? "");
+                    k.SetValue("InstallLocation", target);
+                    k.SetValue("UninstallString", "\"" + exe + "\" --uninstall");
+                    k.SetValue("NoModify", 1, RegistryValueKind.DWord); k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                }
+                using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Pistache")) k.SetValue("InstallDir", target);
+                if (claude.Checked) RunAndWait(exe, "--connect"); else RunAndWait(exe, "--no-autoconnect");
+                status.Text = "Pistache est installée dans " + target + " 🐸"; status.ForeColor = GreenDark;
+                if (launch.Checked) Process.Start(exe);
+                install.Text = "Terminé"; install.Enabled = true;
+                install.Click += delegate { Close(); };
+            }
+            catch (UnauthorizedAccessException)
+            {
+                status.Text = "Impossible d'écrire dans ce dossier (droits administrateur nécessaires). Choisis un autre dossier, par exemple celui proposé par défaut.";
+                status.ForeColor = Color.FromArgb(190, 60, 50); install.Enabled = true; browse.Enabled = true;
+            }
+            catch (Exception e)
+            {
+                status.Text = "Erreur : " + e.Message; status.ForeColor = Color.FromArgb(190, 60, 50); install.Enabled = true; browse.Enabled = true;
+            }
+        }
+        static void RunAndWait(string exe, string args)
+        {
+            try { var p = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false }); p.WaitForExit(10000); } catch { }
+        }
+        static void Shortcut(string lnk, string exe)
+        {
+            var t = Type.GetTypeFromProgID("WScript.Shell");
+            object shell = Activator.CreateInstance(t);
+            object sc = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
+            var st = sc.GetType();
+            st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { exe });
+            st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { Path.GetDirectoryName(exe) });
+            st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "Pistache, la grenouille de Claude" });
+            st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { exe + ",0" });
+            st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+        }
+    }
+}
