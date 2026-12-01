@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.11.0.0")]
-[assembly: AssemblyFileVersion("0.11.0.0")]
-[assembly: AssemblyInformationalVersion("0.11.0")]
+[assembly: AssemblyVersion("0.12.0.0")]
+[assembly: AssemblyFileVersion("0.12.0.0")]
+[assembly: AssemblyInformationalVersion("0.12.0")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.11.0";   // keep in sync with the assembly attributes above
+        public const string Version = "0.12.0";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -87,9 +87,10 @@ namespace Pistache
                     for (int st = 0; st < 9; st++) { frog.Spr.ApplyLook(frog.PetData, st); for (int i = 0; i < fr.Length; i++) g.DrawImage(frog.Spr.Sheets[0], new Rectangle(i * 84 + 2, st * 84 + 2, 80, 80), frog.Spr.FrameRect(fr[i]), GraphicsUnit.Pixel); } }
                     ab.Save(Path.Combine(dir, "ui_ages.png")); }
                 frog.Spr.ApplyLook(frog.PetData, 4);
+                using (var ob = new Bitmap(4 * 84, 84)) { using (var g = Graphics.FromImage(ob)) { g.Clear(Color.FromArgb(244, 241, 234)); g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half; string[][] fits = { new[] { "tux", "" }, new[] { "overalls", "" }, new[] { "lei", "" }, new[] { "", "hero" } }; for (int i = 0; i < 4; i++) using (var pb = frog.OutfitPreview(fits[i][0], fits[i][1])) g.DrawImage(pb, new Rectangle(i * 84 + 2, 2, 80, 80)); } ob.Save(Path.Combine(dir, "ui_outfits.png")); }
             }
             Snap(new CarnetForm(frog), Path.Combine(dir, "ui_carnet.png"));
-            for (int ct = 0; ct < 5; ct += 3) Snap(new PixelShop(frog, ct), Path.Combine(dir, "ui_pshop" + ct + ".png"));
+            foreach (int ct in new[] { 1, 3, 5 }) Snap(new PixelShop(frog, ct), Path.Combine(dir, "ui_pshop" + ct + ".png"));
             Snap(new CustomizeForm(frog, true), Path.Combine(dir, "ui_look.png"));
             var pet = frog.PetData; int s0 = pet.Skin, p0 = pet.Pattern, c0 = pet.PatternColor, e0 = pet.Eyes, b0 = pet.Belly;
             pet.Skin = 2; pet.Pattern = 4; pet.PatternColor = 3; pet.Eyes = 2; pet.Belly = 1;
@@ -264,6 +265,7 @@ namespace Pistache
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder sb, int max);
         [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int index);
+        [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int index, int value);
         [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT r, int size);
         [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int v, int size);
         [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);

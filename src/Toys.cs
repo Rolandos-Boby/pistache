@@ -475,6 +475,10 @@ namespace Pistache
             if (showerForm != null && showerForm.Visible) showerForm.Hide();
             if (jetForm != null && jetForm.Visible) jetForm.Hide();
             if (confForm != null && confForm.Visible) confForm.Hide();
+            HideDecos();
+            if (sbubForm != null && sbubForm.Visible) sbubForm.Hide();
+            if (wandForm != null && wandForm.Visible) wandForm.Hide();
+            if (frisForm != null && frisForm.Visible) frisForm.Hide();
         }
     }
 
@@ -553,6 +557,20 @@ namespace Pistache
         int s = -1, step = -1; string skinKey = "";
         Dictionary<int, Bitmap> cache = new Dictionary<int, Bitmap>();
         bool inHand;
+        public string Sprite;                                       // "frisbee": a flat spinning frisbee instead of the ball
+        public event Action Grabbed; public event Action<Point> Moved; public event Action<double, double> Released;
+        int fstep = -1;
+        public void PlaceSprite(double cx, double cy, int scale, Sprites spr, long now)
+        {
+            int f = (int)((now / 90) % 2);
+            if (f != fstep || !Visible || scale != s)
+            {
+                fstep = f; s = scale; Rectangle r = spr.Overlays[Sprite + f];
+                using (var b = new Bitmap(r.Width * scale, r.Height * scale, PixelFormat.Format32bppArgb))
+                using (var g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(spr.Over, new Rectangle(0, 0, b.Width, b.Height), r, GraphicsUnit.Pixel); Native.Present(this, b, (int)cx - b.Width / 2, (int)cy - b.Height / 2); if (Width != b.Width) Size = b.Size; }
+            }
+            else if (!down) Native.Move(this, (int)cx - Width / 2, (int)cy - Height / 2);
+        }
         public BallForm(FrogForm f) { frog = f; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; Cursor = f.Spr.OpenHand; }
         // closed hand while the ball is held (in your hand, or being dragged), open hand otherwise
         public void SetHeld(bool held) { if (held == inHand) return; inHand = held; Cursor = held ? frog.Spr.GrabHand : frog.Spr.OpenHand; }
@@ -612,13 +630,13 @@ namespace Pistache
             }
             else if (!down) Native.Move(this, (int)cx - Width / 2, (int)cy - Height / 2);
         }
-        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; down = true; grab = e.Location; trail.Clear(); frog.BallGrab(); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; down = true; grab = e.Location; trail.Clear(); if (Grabbed != null) Grabbed(); else frog.BallGrab(); }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             if (!down) return;
             var p = Cursor.Position; var c = new Point(p.X - grab.X + Width / 2, p.Y - grab.Y + Height / 2);
             long now = Program.NowMs(); trail.Enqueue(new KeyValuePair<long, Point>(now, c)); while (trail.Count > 0 && now - trail.Peek().Key > 80) trail.Dequeue();
-            frog.BallMove(c); Native.Move(this, c.X - Width / 2, c.Y - Height / 2);
+            if (Moved != null) Moved(c); else frog.BallMove(c); Native.Move(this, c.X - Width / 2, c.Y - Height / 2);
         }
         protected override void OnMouseUp(MouseEventArgs e)
         {
@@ -626,7 +644,7 @@ namespace Pistache
             double vx = 0, vy = 0;
             if (trail.Count >= 2 && Program.NowMs() - trail.ToArray()[trail.Count - 1].Key < 90)
             { var a = trail.ToArray(); var f = a[0]; var l = a[a.Length - 1]; double dt = Math.Max(1, l.Key - f.Key) / 1000.0; vx = (l.Value.X - f.Value.X) / dt; vy = (l.Value.Y - f.Value.Y) / dt; }
-            frog.BallRelease(vx, vy);
+            if (Released != null) Released(vx, vy); else frog.BallRelease(vx, vy);
         }
     }
 }

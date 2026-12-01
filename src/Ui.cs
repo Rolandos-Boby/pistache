@@ -292,7 +292,7 @@ namespace Pistache
             Text = "Pistache - Chapeaux"; Icon = f.AppIcon;
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
             BackColor = Theme.Cream; DoubleBuffered = true; AutoScaleMode = AutoScaleMode.None;
-            keys.Add("auto"); keys.Add("none"); foreach (var hk in f.Spr.HatOrder) if (f.PetData.Count("own:hat_" + hk) > 0 || f.S.Hat == hk || !f.S.Tamagotchi) keys.Add(hk);
+            keys.Add("auto"); keys.Add("none"); foreach (var hk in f.Spr.HatOrder) if (hk != "nightcap" && f.PetData.Count("own:hat_" + hk) > 0 || f.S.Hat == hk || !f.S.Tamagotchi) keys.Add(hk);
             foreach (var k in keys)
             {
                 string hat = k == "auto" ? Sprites.ResolveHat("auto") : (k == "none" ? null : k);

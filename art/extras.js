@@ -242,5 +242,7 @@ function grid(rows, pal) {
     return pal[c] || (() => { throw new Error('extra palette ' + c); })();
   }));
 }
+HATS.nightcap = { name: 'Bonnet de nuit', pal: Object.assign({}, HATS.santa.pal, { X: '4F6FB8', T: '3A5596' }), rows: HATS.santa.rows.map((r, y) => y === 6 || y === 9 ? r.replace(/X(X)X/, 'X$1Y') : r) };
+HATS.nightcap.pal.Y = 'F6D55C';
 Object.assign(EXTRA_OVER, require("./props.js"));
 module.exports = { HATS, EXTRA_OVER, grid };

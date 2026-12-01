@@ -76,6 +76,8 @@ namespace Pistache
                 case "play":
                     Add("m_back", delegate { Go("root"); });
                     Add("ball", delegate { Close(); frog.PlayBall(); });
+                    if (frog.HasFrisbee) Add("frisbee0", delegate { Close(); frog.PlayFrisbee(); });
+                    if (frog.HasBubbles) Add("wand", delegate { Close(); frog.StartBubbles(); });
                     Add("m_tramp", delegate { frog.ToggleTrampoline(); Go("play"); }).On = frog.TrampolineOn;
                     Add("m_hoop", delegate { frog.ToggleHoop(); Go("play"); }).On = frog.HoopOn;
                     break;
@@ -256,7 +258,7 @@ namespace Pistache
             new[] { "#Besoins (Tamagotchi)" }, new[] { "hungry1", "Petit creux (yeux mignons)" }, new[] { "hungry2", "Très faim (triste)" }, new[] { "hungry3", "Affamée (fâchée)" },
             new[] { "wantplay", "Joue avec moi !" }, new[] { "cravefood", "Envie : sauterelle" }, new[] { "cravedrag", "Envie : libellule" }, new[] { "cravecalin", "Envie : câlin" },
             new[] { "sickface", "Malade" }, new[] { "evolve", "Évolution (grandit)" }, new[] { "grumble", "Râle (après colère)" }, new[] { "neglected", "Délaissée (grise)" }, new[] { "dirty", "Sale (vraiment)" }, new[] { "grow", "Fête : nouvel âge" },
-            new[] { "#Bien-être" }, new[] { "water", "Boire de l'eau" }, new[] { "bed", "Aller dormir" }, new[] { "bed2", "Aller dormir (+1 h, fâchée)" },
+            new[] { "#Bien-être" }, new[] { "water", "Boire de l'eau" }, new[] { "bed", "Aller dormir" }, new[] { "bed2", "Aller dormir (+1 h, fâchée)" }, new[] { "bedtime", "Coucher sur le pouf" }, new[] { "nightcap", "Bonnet de nuit" },
             new[] { "battery", "Batterie faible" }, new[] { "music", "Danse (musique)" }, new[] { "sleep", "Dodo" },
             new[] { "#Humeurs" }, new[] { "love", "Câlin" }, new[] { "laugh", "Fou rire" }, new[] { "salto", "Salto" }, new[] { "annoyed", "Agacée" },
             new[] { "angry", "En colère" }, new[] { "grumpy", "Vexée (chute)" }, new[] { "panic", "Panique" }, new[] { "seasick", "Mal de mer" },
@@ -264,7 +266,7 @@ namespace Pistache
             new[] { "eat", "Bouche grande ouverte" }, new[] { "gulp", "Gobe un fichier" },
             new[] { "#Jouets et soins" }, new[] { "ball", "Balle en main" }, new[] { "balldrop", "Lâcher la balle" }, new[] { "ballfar", "Balle loin" }, new[] { "tugsim", "Pendule (langue)" },
             new[] { "tramp", "Trampoline on/off" }, new[] { "bounce", "Tomber sur le trampoline" }, new[] { "hoop", "Panier on/off" }, new[] { "dunk", "Panier marqué" },
-            new[] { "bonk", "Rebond sur l'arceau" }, new[] { "shower", "Douche" }, new[] { "jet", "Jet d'eau" }, new[] { "showerface", "Tête sous la douche" }, new[] { "clean", "Toute propre" },
+            new[] { "bonk", "Rebond sur l'arceau" }, new[] { "shower", "Douche" }, new[] { "jet", "Jet d'eau" }, new[] { "bubbles", "Bulles de savon" }, new[] { "frisbee", "Frisbee" }, new[] { "pouf", "Poser un pouf" }, new[] { "decoedit", "Mode déco" }, new[] { "showerface", "Tête sous la douche" }, new[] { "clean", "Toute propre" },
             new[] { "#Corps" }, new[] { "drop", "Tomber du haut" }, new[] { "hang", "S'accrocher (langue)" }, new[] { "tongue", "Langue sur la souris" }, new[] { "idle", "Revenir à la normale" },
             new[] { "#Petits effets" }, new[] { "hearts", "Cœurs" }, new[] { "sparkles", "Brillances" }, new[] { "confetti", "Confettis" }, new[] { "coin", "Pièce" },
             new[] { "ha", "« Ha ha »" }, new[] { "steam", "Vapeur + sueur" },

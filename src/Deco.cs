@@ -1,0 +1,401 @@
+// Outfits, ground decorations (with an editing mode), the pouf and bed time, soap bubbles and the frisbee.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Windows.Forms;
+
+namespace Pistache
+{
+    partial class FrogForm
+    {
+        // ---------------------------------------------------------- outfits painted on her lower body (they follow every frame)
+        Dictionary<string, Bitmap> outfitCache = new Dictionary<string, Bitmap>();
+        static bool IsBody(int rgb) { return Array.IndexOf(Looks.BaseGreens, rgb) >= 0 || Array.IndexOf(Looks.BaseBelly, rgb) >= 0; }
+        public Bitmap OutfitLayer(string frame, string outfit, string mask)
+        {
+            string key = Spr.Stage + "|" + frame + "|" + outfit + "|" + mask;
+            Bitmap cached; if (outfitCache.TryGetValue(key, out cached)) return cached;
+            if (outfitCache.Count > 400) { foreach (var b in outfitCache.Values) b.Dispose(); outfitCache.Clear(); }
+            var sheet = Spr.StageBase(Spr.Stage); var src = Spr.FrameRect(frame);
+            int st = Math.Min(Spr.Stage, Spr.StageEyeX.Length - 1);
+            int m = Spr.Mouth.Y; double ex = Spr.StageEyeX[st], ey = Spr.StageEyeY[st], er = Spr.StageEyeR[st];
+            var bmp = new Bitmap(40, 40, PixelFormat.Format32bppArgb);
+            for (int y = 0; y < 40; y++) for (int x = 0; x < 40; x++)
+            {
+                var c = sheet.GetPixel(src.X + x, src.Y + y); if (c.A == 0) continue;
+                int rgb = c.ToArgb() & 0xFFFFFF; bool body = IsBody(rgb); int col = -1;
+                if (outfit == "tux" && body && y >= m - 1)
+                {
+                    if (y == m + 1 && x >= 17 && x <= 23) col = 0xD8343F;
+                    else if ((y == m || y == m + 2) && (x == 17 || x == 23)) col = 0xD8343F;
+                    else if (x >= 16 && x <= 24 && y >= m) col = x == 20 && (y == m + 5 || y == m + 8 || y == m + 11) ? 0x2A2A33 : 0xF7F7F2;
+                    else if ((x == 15 || x == 25) && y >= m && y < m + 10) col = 0x4A4A57;
+                    else col = y > m + 12 ? 0x1E1E28 : 0x2A2A33;
+                }
+                if (outfit == "overalls" && body && y >= m)
+                {
+                    if (y < m + 4) { if (x == 12 || x == 13 || x == 27 || x == 28) col = 0x4F78B8; }
+                    else if ((x == 13 || x == 27) && y == m + 4) col = 0xF2C94C;
+                    else if (y >= m + 6 && y <= m + 9 && x >= 17 && x <= 23) col = y == m + 6 ? 0x3A5F9A : 0x4F78B8;
+                    else col = (x + y) % 7 == 0 ? 0x6A8FCC : 0x4F78B8;
+                }
+                if (outfit == "lei" && x >= 3 && x <= 36)
+                {   // a rounded flower necklace from one side to the other
+                    int ly = m - 1 + (int)Math.Round(-3 * Math.Pow((x - 20) / 17.0, 2) + 3);
+                    int[] cols = { 0xF08CB0, 0xF6D55C, 0xFFFFFF, 0x6EC1F0 };
+                    if (y >= ly - 1 && y <= ly + 1) col = y == ly && x % 3 == 1 ? 0xF6D55C : cols[(x / 3) % 4];
+                    else if (y == ly + 2 && x % 3 == 0) col = 0x5FAE3A;
+                }
+                if (mask == "hero")
+                {   // a little superhero mask around her eyes
+                    double dl = Math.Sqrt((x + 0.5 - (20 - ex)) * (x + 0.5 - (20 - ex)) + (y + 0.5 - ey) * (y + 0.5 - ey)), dr = Math.Sqrt((x + 0.5 - (20 + ex)) * (x + 0.5 - (20 + ex)) + (y + 0.5 - ey) * (y + 0.5 - ey));
+                    bool inEye = dl < er - 0.4 || dr < er - 0.4;
+                    bool band = y >= ey - 3 && y <= ey + 2 && (dl < er + 2 || dr < er + 2 || (y >= ey - 2 && y <= ey && x > 20 - ex + er - 1 && x < 20 + ex - er + 1));
+                    if (band && !inEye) col = (dl < er + 1.2 || dr < er + 1.2 || (y == ey - 1 && x > 15 && x < 25)) ? 0x2A2A33 : 0x0E0D15;
+                }
+                if (col >= 0) bmp.SetPixel(x, y, System.Drawing.Color.FromArgb(255, (col >> 16) & 255, (col >> 8) & 255, col & 255));
+            }
+            outfitCache[key] = bmp; return bmp;
+        }
+        // a small picture of her wearing it (for the shop)
+        public Bitmap OutfitPreview(string outfit, string mask)
+        {
+            var b = new Bitmap(40, 40, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b)) { g.DrawImage(Spr.Sheets[0], new Rectangle(0, 0, 40, 40), Spr.FrameRect("idle_0_0_0"), GraphicsUnit.Pixel); g.DrawImage(OutfitLayer("idle_0_0_0", outfit, mask), 0, 0); }
+            return b;
+        }
+
+        // ---------------------------------------------------------- decorations: little tufts, mushrooms, pebbles, poufs
+        class DecoPiece { public string Kind; public int X; public DecoForm Back, Front; public bool Auto; }
+        List<DecoPiece> decos; bool decoEditing; PropForm decoDone; long nextDecoZ;
+        public bool DecoEditing { get { return decoEditing; } }
+        public static readonly string[] DecoKinds = { "grass", "flowers", "mushred", "mushyellow", "pebbles", "pouf_blue", "pouf_pink", "pouf_violet", "pouf_yellow", "pouf_green", "pouf_red" };
+        static bool IsPouf(string k) { return k.StartsWith("pouf_"); }
+        void LoadDecos()
+        {
+            if (decos != null) return;
+            decos = new List<DecoPiece>();
+            foreach (var part in (PetData.Decos ?? "").Split(';'))
+            {
+                var kv = part.Split('@'); int x; if (kv.Length != 2 || !int.TryParse(kv[1], out x)) continue;
+                decos.Add(new DecoPiece { Kind = kv[0], X = x });
+            }
+        }
+        void SaveDecos()
+        {
+            var parts = new List<string>(); foreach (var d in decos) if (!d.Auto) parts.Add(d.Kind + "@" + d.X);
+            PetData.Decos = string.Join(";", parts.ToArray()); PetData.Save();
+        }
+        public int DecoPlaced(string kind) { LoadDecos(); int n = 0; foreach (var d in decos) if (d.Kind == kind && !d.Auto) n++; return n; }
+        // put a new piece near her and start the decoration mode
+        public void PlaceDeco(string kind)
+        {
+            LoadDecos();
+            var wa = WorkArea(); int w = DecoWidth(kind) * scale;
+            int x = (int)Clamp(CenterX + (CenterX > wa.Left + wa.Width / 2 ? -60 : 60) * scale - w / 2, wa.Left, wa.Right - w);
+            decos.Add(new DecoPiece { Kind = kind, X = x }); SaveDecos();
+            StartDecoEditing();
+        }
+        int DecoWidth(string kind) { Rectangle r; return Spr.Overlays.TryGetValue("deco_" + kind, out r) || Spr.Overlays.TryGetValue(kind, out r) ? r.Width : 20; }
+        string DecoSprite(string kind, bool front) { return IsPouf(kind) ? (front ? "poufF_" : "pouf_") + kind.Substring(5) : "deco_" + kind; }
+        public void StartDecoEditing()
+        {
+            LoadDecos(); decoEditing = true;
+            foreach (var d in decos) if (d.Back != null) d.Back.SetEditing(true);
+            if (decoDone == null)
+            {
+                decoDone = new PropForm(Spr);
+                decoDone.Cursor = Cursors.Hand;
+                decoDone.Dropped += delegate (Point p) { StopDecoEditing(); };
+            }
+            using (var b = DoneButton()) { var wa = WorkArea(); decoDone.SetImage(b, wa.Left + (wa.Width - b.Width) / 2, wa.Bottom - b.Height - 90 * scale / 3); }
+            decoDone.Show();
+            UpdateDecos(Program.NowMs(), true);
+        }
+        public void StopDecoEditing()
+        {
+            decoEditing = false; if (decoDone != null) decoDone.Hide();
+            foreach (var d in decos) if (d.Back != null) d.Back.SetEditing(false);
+            SaveDecos();
+        }
+        // "Terminer" in the pixel style of the shop
+        Bitmap DoneButton()
+        {
+            var b = new Bitmap(360, 64, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var path = Theme.Round(new RectangleF(1, 1, 357, 61), 14)) { using (var br = new SolidBrush(Theme.Green)) g.FillPath(br, path); using (var pen = new Pen(Theme.GreenDark, 3)) g.DrawPath(pen, path); }
+                TextRenderer.DrawText(g, "Mode déco : glisse les objets, clic droit pour ranger.  ✓ Terminer", Theme.Font(9.5f, true), new Rectangle(0, 0, 360, 64), System.Drawing.Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+            }
+            return b;
+        }
+        void UpdateDecos(long now, bool force)
+        {
+            LoadDecos();
+            bool visible = allowShow && !hiddenFull;
+            for (int i = decos.Count - 1; i >= 0; i--)
+            {
+                var d = decos[i];
+                if (d.Back == null)
+                {
+                    var piece = d;
+                    d.Back = new DecoForm(Spr);
+                    d.Back.Dragged += delegate (int x) { piece.X = x; if (piece.Front != null) MoveDeco(piece); };
+                    d.Back.Dropped += delegate { SaveDecos(); };
+                    d.Back.Removed += delegate { RemoveDeco(piece); };
+                    if (IsPouf(d.Kind)) d.Front = new DecoForm(Spr);
+                    force = true;
+                }
+                if (!visible) { d.Back.Hide(); if (d.Front != null) d.Front.Hide(); continue; }
+                if (force || !d.Back.Visible || d.Back.Scale != scale)
+                {
+                    var scr = Screen.FromPoint(new Point(d.X + 10, Math.Max(0, (int)py))).WorkingArea;
+                    using (var b = Spr.OverlayBitmap(DecoSprite(d.Kind, false), scale, false)) { d.Back.Scale = scale; d.Back.Place(b, d.X, scr.Bottom - b.Height); }
+                    if (d.Front != null) using (var b = Spr.OverlayBitmap(DecoSprite(d.Kind, true), scale, false)) { d.Front.Scale = scale; d.Front.Place(b, d.X, scr.Bottom - b.Height); }
+                    d.Back.SetEditing(decoEditing); if (d.Front != null) d.Front.SetEditing(false);
+                    if (!d.Back.Visible) d.Back.Show(); if (d.Front != null && !d.Front.Visible) d.Front.Show();
+                }
+            }
+            if (now > nextDecoZ && decos.Count > 0)
+            {   // she is behind the decorations, and inside the pouf (its back behind her, its rim in front)
+                nextDecoZ = now + 300; const uint F = 0x0001 | 0x0002 | 0x0010;
+                foreach (var d in decos)
+                {
+                    if (d.Back == null || !d.Back.Visible) continue;
+                    if (IsPouf(d.Kind)) { Native.SetWindowPos(d.Back.Handle, Handle, 0, 0, 0, 0, F); if (d.Front != null) Native.SetWindowPos(d.Front.Handle, new IntPtr(-1), 0, 0, 0, 0, F); }
+                    else Native.SetWindowPos(d.Back.Handle, new IntPtr(-1), 0, 0, 0, 0, F);
+                }
+            }
+        }
+        void MoveDeco(DecoPiece d)
+        {
+            var scr = Screen.FromPoint(new Point(d.X + 10, Math.Max(0, (int)py))).WorkingArea;
+            Native.Move(d.Back, d.X, scr.Bottom - d.Back.Height); if (d.Front != null) Native.Move(d.Front, d.X, scr.Bottom - d.Front.Height);
+        }
+        void RemoveDeco(DecoPiece d) { if (d.Back != null) d.Back.Close(); if (d.Front != null) d.Front.Close(); decos.Remove(d); SaveDecos(); }
+        void HideDecos() { if (decos == null) return; foreach (var d in decos) { if (d.Back != null) d.Back.Hide(); if (d.Front != null) d.Front.Hide(); } if (decoDone != null) decoDone.Hide(); }
+
+        // ---------------------------------------------------------- the pouf: she sinks into it and falls asleep
+        DecoPiece PoufAt(double x)
+        {
+            if (decos == null) return null;
+            foreach (var d in decos) if (IsPouf(d.Kind) && d.Back != null && d.Back.Visible && x > d.X + 9 * scale && x < d.X + 37 * scale) return d;
+            return null;
+        }
+        bool OnPouf { get { return platform == IntPtr.Zero && grounded && !dragging && PoufAt(CenterX) != null; } }
+        int PoufSink() { return platform == IntPtr.Zero && !dragging && PoufAt(CenterX) != null ? 9 * scale : 0; }
+
+        // bed time (Tamagotchi): she leaves the screen, comes back with her pouf and her night cap, then sleeps in it
+        int nightPhase; long nightT, nextNightHop; DecoPiece nightPouf; int nightDoneDay = -1; double nightPoufX;
+        bool IsNight { get { if (!S.Tamagotchi) return false; var t = DateTime.Now; int h = t.Hour < 7 ? t.Hour + 24 : t.Hour; return h >= S.BedHour; } }
+        bool NightCap { get { return IsNight && (nightPhase >= 2 || OnPouf) || (devUntil > Program.NowMs() && devMode == "nightcap"); } }
+        string OwnedPouf() { foreach (var k in DecoKinds) if (IsPouf(k) && PetData.Count("own:deco_" + k) > 0) return k; return null; }
+        public void DevBedtime() { nightDoneDay = -1; nightPhase = 0; nightForce = true; lastActivity = Program.NowMs() - 10000; }
+        bool nightForce;
+        void UpdateNight(long now)
+        {
+            LoadDecos();
+            bool night = IsNight || nightForce;
+            if (!night)
+            {   // morning: the pouf she brought goes away
+                if (nightPouf != null) { RemoveDeco(nightPouf); nightPouf = null; }
+                nightPhase = 0; return;
+            }
+            var wa = WorkArea(); var vs = SystemInformation.VirtualScreen;
+            bool busyPlaying = ballOn || showerOn || jetOn || bubblesOn || frisOn || dragging || hangPhase > 0 || tonguePhase > 0;
+            if (nightPhase == 0)
+            {
+                if (busyPlaying || OnPouf || !grounded || now - lastActivity < 4000 || claude.Busy) return;
+                DecoPiece target = null; foreach (var d in decos) if (IsPouf(d.Kind) && d.Back != null && d.Back.Visible) { target = d; break; }
+                if (target != null) { nightPouf = nightPouf ?? (target.Auto ? target : null); nightPoufX = target.X; nightPhase = 3; return; }   // hops to her pouf
+                string own = OwnedPouf(); if (own == null || nightDoneDay == DateTime.Now.DayOfYear) { nightForce = false; return; }
+                nightPhase = 1; nightT = now;                                   // goes to fetch it, out of the screen
+                return;
+            }
+            if (busyPlaying) { nightPhase = 0; return; }
+            if (nightPhase == 1)
+            {   // hop to the right edge and out
+                if (CenterX > vs.Right + 25 * scale) { nightPhase = 2; nightT = now; return; }
+                if (grounded && now > nextNightHop) { vx = 360; Hop(300); nextNightHop = now + 520; }
+                return;
+            }
+            if (nightPhase == 2)
+            {   // half a second away, then the pouf comes in from the edge, pushed by her
+                if (now - nightT < 600) return;
+                string own = OwnedPouf();
+                int w = DecoWidth(own) * scale;
+                nightPouf = new DecoPiece { Kind = own, X = vs.Right, Auto = true }; decos.Add(nightPouf);
+                nightPoufX = Math.Min(wa.Right, vs.Right) - w - 30 * scale; nightPhase = 4; nightT = now; nightDoneDay = DateTime.Now.DayOfYear;
+                return;
+            }
+            if (nightPhase == 4)
+            {   // the pouf slides in, she follows it
+                if (nightPouf.Back != null && nightPouf.X > nightPoufX) { nightPouf.X = Math.Max((int)nightPoufX, nightPouf.X - (int)(380 * 0.016 * scale)); MoveDeco(nightPouf); }
+                if (nightPouf.X <= nightPoufX + 1) nightPhase = 3;
+                if (grounded && now > nextNightHop && CenterX > nightPouf.X + 40 * scale) { vx = -320; Hop(260); nextNightHop = now + 520; }
+                return;
+            }
+            if (nightPhase == 3)
+            {   // hop into the pouf
+                double target = nightPoufX + 23 * scale;
+                if (Math.Abs(CenterX - target) < 5 * scale) { nightPhase = 5; vx = 0; nightForce = false; return; }
+                if (grounded && now > nextNightHop) { double dir = Math.Sign(target - CenterX); vx = dir * Clamp(Math.Abs(target - CenterX) * 1.8, 120, 360); Hop(Math.Abs(target - CenterX) < 30 * scale ? 380 : 300); nextNightHop = now + 600; }
+                return;
+            }
+            if (nightPhase == 5 && !OnPouf && grounded && now - lastActivity > 6000) nightPhase = 0;   // taken out of it: she goes back later
+        }
+
+        // ---------------------------------------------------------- soap bubbles: you blow them with the wand, she pops them
+        class SBub { public double X, Y, VX, VY, Ph; public int Size; public long Born, PopAt; }
+        List<SBub> sbubs = new List<SBub>(); OverlayForm sbubForm; ShowerForm wandForm; bool bubblesOn; long bubblesUntil, bubblesStart, nextBub, lastBubT; Point lastBubCur;
+        bool tongueForBubble; SBub bubbleTarget; long nextBubbleHop;
+        public bool HasBubbles { get { return PetData.Count("own:wand") > 0; } }
+        public bool HasFrisbee { get { return PetData.Count("own:frisbee") > 0; } }
+        public void StartBubbles()
+        {
+            if (bubblesOn) { bubblesOn = false; if (wandForm != null) wandForm.Hide(); return; }
+            long now = Program.NowMs(); bubblesOn = true; bubblesStart = now; bubblesUntil = now + 20000; Wake();
+            if (wandForm == null) wandForm = new ShowerForm(Spr);
+        }
+        void UpdateBubbles(long now, double dt, Point cur)
+        {
+            if (bubblesOn)
+            {
+                bool press = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0 || (Native.GetAsyncKeyState(0x02) & 0x8000) != 0;
+                if (now > bubblesUntil || (Native.GetAsyncKeyState(0x1B) & 0x8000) != 0 || (press && now - bubblesStart > 500)) { bubblesOn = false; wandForm.Hide(); }
+                else
+                {
+                    if (!wandForm.Visible) wandForm.Show();
+                    wandForm.DrawSprite(Spr, "wand", cur, scale, 3, 8);
+                    double moved = Distance(cur, lastBubCur);
+                    if (moved > 3 && now > nextBub)
+                    {   // moving the wand blows bubbles
+                        var b = new SBub(); b.X = cur.X - 0 * scale; b.Y = cur.Y - 6 * scale; b.Size = 1 + rnd.Next(3); b.VX = (cur.X - lastBubCur.X) / Math.Max(0.016, (now - lastBubT) / 1000.0) * 0.15 + (rnd.NextDouble() - 0.5) * 30;
+                        b.VY = -(18 + rnd.Next(30)) * scale / 3.0; b.Ph = rnd.NextDouble() * 6; b.Born = now; sbubs.Add(b);
+                        nextBub = now + 140; bubblesUntil = Math.Max(bubblesUntil, now + 8000);
+                    }
+                    lastBubCur = cur; lastBubT = now;
+                }
+            }
+            if (sbubs.Count == 0) { if (sbubForm != null && sbubForm.Visible) sbubForm.Hide(); return; }
+            var vs = SystemInformation.VirtualScreen;
+            int x0 = int.MaxValue, y0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue;
+            for (int i = sbubs.Count - 1; i >= 0; i--)
+            {
+                var b = sbubs[i];
+                if (b.PopAt > 0) { if (now - b.PopAt > 160) { sbubs.RemoveAt(i); continue; } }
+                else
+                {
+                    b.VX *= Math.Pow(0.4, dt); b.X += (b.VX + Math.Sin(now / 400.0 + b.Ph) * 14 * scale / 3.0) * dt; b.Y += b.VY * dt;
+                    if (b.Y < vs.Top - 20 || now - b.Born > 14000) { sbubs.RemoveAt(i); continue; }
+                    if (now - b.Born > 9000 + b.Ph * 600) { b.PopAt = now; continue; }                 // pops by itself after a while
+                }
+                int r = (b.Size * 3 + 2) * scale;
+                x0 = Math.Min(x0, (int)b.X - r); y0 = Math.Min(y0, (int)b.Y - r); x1 = Math.Max(x1, (int)b.X + r); y1 = Math.Max(y1, (int)b.Y + r);
+            }
+            // she wants them: tongue when close, little hops toward low ones
+            if (tonguePhase == 0 && !dragging && hangPhase == 0 && grounded && mode != "sleep" && !showerOn)
+            {
+                var m = MouthScreen(); SBub best = null; double bd = 62 * scale;
+                foreach (var b in sbubs) { if (b.PopAt > 0) continue; double d = Distance(m, new Point((int)b.X, (int)b.Y)); if (d < bd) { bd = d; best = b; } }
+                if (best != null) { StartTongue(new Point((int)best.X, (int)best.Y), true, now); tongueForFly = false; tongueForBubble = true; bubbleTarget = best; }
+                else if (now > nextBubbleHop)
+                {
+                    foreach (var b in sbubs) if (b.PopAt == 0 && Math.Abs(b.X - CenterX) < 180 * scale && b.Y > py - 40 * scale) { double dir = Math.Sign(b.X - CenterX); vx = dir * Clamp(Math.Abs(b.X - CenterX) * 1.6, 140, 340); Hop(360); nextBubbleHop = now + 700; lastActivity = now; break; }
+                }
+            }
+            if (sbubs.Count == 0) return;
+            if (sbubForm == null) sbubForm = new OverlayForm();
+            using (var bmp = new Bitmap(Math.Max(1, x1 - x0), Math.Max(1, y1 - y0), PixelFormat.Format32bppArgb))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                foreach (var b in sbubs)
+                {
+                    Rectangle r = Spr.Overlays[b.PopAt > 0 ? "spop" : "sbub" + b.Size];
+                    g.DrawImage(Spr.Over, new Rectangle((int)b.X - x0 - r.Width * scale / 2, (int)b.Y - y0 - r.Height * scale / 2, r.Width * scale, r.Height * scale), r, GraphicsUnit.Pixel);
+                }
+                Native.Present(sbubForm, bmp, x0, y0);
+            }
+            if (!sbubForm.Visible) sbubForm.Show();
+        }
+
+        // ---------------------------------------------------------- frisbee: flies left-right at her mouth height, bounces on the screen edges
+        BallForm frisForm; bool frisOn, frisHeld, frisHand, frisInMouth, tongueForFris, frisCaught; double fx, fy, fvx; long frisMouthUntil, frisCooldown, frisIdleUntil; int frisSpitDir = 1;
+        public void PlayFrisbee()
+        {
+            if (frisOn) { EndFrisbee(); return; }
+            long now = Program.NowMs(); frisOn = true; frisHand = true; frisHeld = true; frisInMouth = false; frisCaught = false;
+            var c = Cursor.Position; fx = c.X; fy = c.Y; fvx = 0; frisIdleUntil = now + 60000; Wake();
+            if (frisForm == null) { frisForm = new BallForm(this); frisForm.Sprite = "frisbee"; frisForm.Grabbed += delegate { frisHand = false; frisHeld = true; frisIdleUntil = Program.NowMs() + 60000; }; frisForm.Moved += delegate (Point p) { fx = p.X; fy = p.Y; }; frisForm.Released += delegate (double vxp, double vyp) { FrisRelease(vxp); }; }
+            frisForm.PlaceSprite(fx, fy, scale, Spr, now); frisForm.Show();
+        }
+        void EndFrisbee() { frisOn = false; frisHeld = false; frisHand = false; if (frisForm != null) frisForm.Hide(); }
+        void FrisRelease(double vxp)
+        {
+            frisHeld = false; frisHand = false;
+            double v = Math.Abs(vxp) < 300 ? (fx < CenterX ? -1 : 1) * 520 : Clamp(vxp, -1500, 1500);
+            fvx = v; frisIdleUntil = Program.NowMs() + 60000;
+        }
+        void UpdateFrisbee(long now, double dt)
+        {
+            if (!frisOn) return;
+            if ((Native.GetAsyncKeyState(0x1B) & 0x8000) != 0 || (!frisHeld && now > frisIdleUntil)) { EndFrisbee(); return; }
+            if (!frisInMouth && !frisForm.Visible) frisForm.Show();
+            if (frisHand) { var c = Cursor.Position; fx = c.X + 2 * scale; fy = c.Y + 2 * scale; }
+            if (frisInMouth)
+            {
+                if (now > frisMouthUntil)
+                {   // spits it straight out, alternately on each side
+                    frisInMouth = false; var m = MouthScreen(); fx = m.X + frisSpitDir * 14 * scale; fy = m.Y; fvx = frisSpitDir * (850 + rnd.Next(250)); frisSpitDir = -frisSpitDir;
+                    frisCooldown = now + 900; spitUntil = now + 220; happyUntil = now + 1000; frisIdleUntil = now + 60000; if (S.Tamagotchi) PetData.Played();
+                    frisForm.Show();
+                }
+                return;
+            }
+            if (frisCaught) { fx = tipPos.X; fy = tipPos.Y; frisForm.PlaceSprite(fx, fy, scale, Spr, now); return; }
+            if (!frisHeld)
+            {
+                var vs = SystemInformation.VirtualScreen; double r = 6 * scale;
+                fx += fvx * dt;
+                if (fx < vs.Left + r) { fx = vs.Left + r; fvx = Math.Abs(fvx); }
+                if (fx > vs.Right - r) { fx = vs.Right - r; fvx = -Math.Abs(fvx); }
+                double target = MouthScreen().Y; fy += (target - fy) * Math.Min(1, 0.7 * dt);      // glides down to her height
+                if (Math.Abs(fvx) < 420) fvx = Math.Sign(fvx == 0 ? 1 : fvx) * 420;
+                var mo = MouthScreen();
+                bool free = tonguePhase == 0 && !dragging && hangPhase == 0 && !showerOn && mode != "sleep" && now > frisCooldown && grounded;
+                if (free && Math.Abs(fy - mo.Y) < 30 * scale && Math.Abs(fx - mo.X) < 60 * scale) { StartTongue(new Point((int)fx, (int)fy), true, now); tongueForFly = false; tongueForFris = true; }
+            }
+            frisForm.PlaceSprite(fx, fy, scale, Spr, now);
+        }
+    }
+
+    // ------------------------------------------------------------------ one decoration on the screen (click-through unless editing)
+    class DecoForm : Form
+    {
+        public event Action<int> Dragged; public event Action Dropped, Removed;
+        public int Scale; bool editing, down; Point grab; Cursor open, grabC;
+        public DecoForm(Sprites spr) { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; open = spr.OpenHand; grabC = spr.GrabHand; Cursor = open; }
+        protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST | Native.WS_EX_TRANSPARENT; return cp; } }
+        protected override bool ShowWithoutActivation { get { return true; } }
+        public void Place(Bitmap b, int x, int y) { Native.Present(this, b, x, y); if (Width != b.Width || Height != b.Height) Size = b.Size; }
+        public void SetEditing(bool on)
+        {
+            editing = on; if (!IsHandleCreated) return;
+            int ex = Native.GetWindowLong(Handle, -20);
+            ex = on ? ex & ~Native.WS_EX_TRANSPARENT : ex | Native.WS_EX_TRANSPARENT;
+            Native.SetWindowLong(Handle, -20, ex);
+        }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (!editing) return;
+            if (e.Button == MouseButtons.Right) { if (Removed != null) Removed(); return; }
+            down = true; grab = e.Location; Cursor = grabC;
+        }
+        protected override void OnMouseMove(MouseEventArgs e) { if (!down) return; int x = Cursor.Position.X - grab.X; Native.Move(this, x, Top); if (Dragged != null) Dragged(x); }
+        protected override void OnMouseUp(MouseEventArgs e) { if (!down) return; down = false; Cursor = open; if (Dropped != null) Dropped(); }
+    }
+}

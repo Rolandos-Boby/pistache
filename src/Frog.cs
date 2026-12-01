@@ -216,6 +216,7 @@ namespace Pistache
             if (ballOn) EndBall();
             if (showerOn) EndShower();
             if (jetOn) EndJet();
+            bubblesOn = false; sbubs.Clear(); if (wandForm != null) wandForm.Hide(); if (frisOn) EndFrisbee(); nightForce = false; nightPhase = 0;
             evolveFrom = -1; trampFun = false; upsideDown = false; bounceCount = 0; angle = 0; omega = 0; rolling = false;
             bits.Clear(); parts.Clear(); lastActivity = now; lastKey = "";
         }
@@ -287,6 +288,12 @@ namespace Pistache
                 case "evolve": { int to = Math.Min(8, Spr.Stage + 1), from = Spr.Stage; if (to == from) from = to - 1; StartEvolve(from, to, now); } break;
                 case "grumble": grumbleUntil = now + 900; redness = 0.8; break;
                 case "jet": StartJet(); break;
+                case "bubbles": StartBubbles(); break;
+                case "frisbee": PlayFrisbee(); break;
+                case "bedtime": DevBedtime(); break;
+                case "nightcap": dev("nightcap", 5000); break;
+                case "pouf": PlaceDeco("pouf_blue"); break;
+                case "decoedit": StartDecoEditing(); break;
                 case "steam": dev("intense", 5000); break;
                 case "coin": AddParticle("coin", FX + 18, FY - 2, 0, -9, 1300, 0); break;
                 case "ha": laughUntil = now + 2500; break;
@@ -377,7 +384,7 @@ namespace Pistache
         // ---------------------------------------------------------- geometry helpers
         int FeetOffset { get { return (FY + 38) * scale; } }
         int TaskbarGround(Rectangle wa) { return wa.Bottom - FeetOffset; }
-        int GroundY(Rectangle wa) { return platform != IntPtr.Zero ? platformRect.Top - FeetOffset : TaskbarGround(wa); }
+        int GroundY(Rectangle wa) { return platform != IntPtr.Zero ? platformRect.Top - FeetOffset : TaskbarGround(wa) + PoufSink(); }
         Rectangle WorkArea() { return Screen.FromPoint(new Point((int)px + Width / 2, (int)py + (FY + 20) * scale)).WorkingArea; }
         int CenterX { get { return (int)px + (FX + 20) * scale; } }
         Point EyesScreen() { return new Point((int)px + (FX + 20) * scale, (int)py + (FY + 13) * scale); }
@@ -597,7 +604,7 @@ namespace Pistache
             UpdateShower(now, dt, cur);
             UpdateBall(now, dt);
             UpdateToys(now, false);
-            if (!IsCompanion) { UpdateWellbeing(now); UpdateAge(now); UpdateConfetti(now); UpdateJet(now, dt, cur); }
+            if (!IsCompanion) { UpdateWellbeing(now); UpdateAge(now); UpdateConfetti(now); UpdateJet(now, dt, cur); UpdateDecos(now, false); UpdateNight(now); UpdateBubbles(now, dt, cur); UpdateFrisbee(now, dt); }
             if (leaving && (px < wa.Left - Width || px > wa.Right || py > wa.Bottom + 50)) { Close(); return; }
 
             // --- cursor: annoyance, belly rubs
@@ -666,6 +673,7 @@ namespace Pistache
             else if (cleanUntil > now) next = "clean";
             else if (ballInMouth) next = "chomp";
             else if (spitUntil > now) next = "snap";
+            else if (frisInMouth) next = "chomp";
             else if (loving) next = "love";
             else if (agitation > ANNOY_AT) next = "annoyed";
             else if (cooling && redness > 0.12) next = "cool";
@@ -684,6 +692,7 @@ namespace Pistache
             else if (S.Tamagotchi && PetData.Craving != null && PetData.Craving != "jeu" && (now / 1000) % 15 < 4) next = "crave";
             else if (music) next = "music";
             else if (batteryLow) next = "battery";
+            else if (S.Tamagotchi && OnPouf && now - lastActivity > 2500) next = "sleep";              // in her pouf: she dozes off
             else if (now - lastActivity > (S.Tamagotchi && PetData.Energy < 15 ? 8000L : (long)(S.SleepAfter * 1000L * (S.Tamagotchi && PetData.Personality == 4 ? 0.6 : 1)))) next = "sleep";
             else if (S.Tamagotchi && PetData.Neglected) next = "neglected";
             else next = "idle";
@@ -936,7 +945,7 @@ namespace Pistache
                 FrogHoop(now);
                 HoopCheck(CenterX, prevFeet - FeetOffset + (FY + 20) * scale, py + (FY + 20) * scale, vy, false);
                 if (TrampolineBounce(prevFeet, now)) return;
-                if (!leaving && (px < leftLimit || px > rightLimit))
+                if (!leaving && nightPhase != 1 && nightPhase != 2 && (px < leftLimit || px > rightLimit))
                 {
                     px = px < leftLimit ? leftLimit : rightLimit;
                     wallSide = px <= leftLimit ? -1 : 1;
@@ -1010,7 +1019,7 @@ namespace Pistache
         // ---------------------------------------------------------- tongue (cursor or fly)
         void StartTongue(Point target, bool forFly, long now)
         {
-            tonguePhase = 1; tongueT = now; tongueTarget = target; tipPos = MouthScreen(); tongueForFly = forFly; tongueForBall = false;
+            tonguePhase = 1; tongueT = now; tongueTarget = target; tipPos = MouthScreen(); tongueForFly = forFly; tongueForBall = false; tongueForBubble = false; tongueForFris = false;
 
         }
         void UpdateTongue(Point cur, long now)
@@ -1021,13 +1030,15 @@ namespace Pistache
             bool esc = (Native.GetAsyncKeyState(0x1B) & 0x8000) != 0;
             if (tonguePhase == 1)
             {
-                Point target = tongueForBall ? new Point((int)bx, (int)by) : (tongueForFly ? new Point((int)flyX, (int)flyY) : cur);
+                Point target = tongueForFris ? new Point((int)fx, (int)fy) : tongueForBubble && bubbleTarget != null ? new Point((int)bubbleTarget.X, (int)bubbleTarget.Y) : tongueForBall ? new Point((int)bx, (int)by) : (tongueForFly ? new Point((int)flyX, (int)flyY) : cur);
                 double k = Math.Min(1, t / 150.0);
                 tipPos = Lerp(mouth, target, k); tongueTarget = target;
                 if (k >= 1)
                 {
                     tongueT = now;
-                    if (tongueForBall) { if (ballHeld) { StartTug(now); return; } ballCaught = true; tonguePhase = 4; }
+                    if (tongueForFris) { frisCaught = true; tonguePhase = 4; }
+                    else if (tongueForBubble) { if (bubbleTarget != null && bubbleTarget.PopAt == 0) { bubbleTarget.PopAt = now; if (S.Tamagotchi) PetData.PoppedBubble(); } tonguePhase = 4; }
+                    else if (tongueForBall) { if (ballHeld) { StartTug(now); return; } ballCaught = true; tonguePhase = 4; }
                     else if (tongueForFly) { flyCaught = true; tonguePhase = 4; }
                     else tonguePhase = 2;
                 }
@@ -1054,7 +1065,9 @@ namespace Pistache
                 if (k >= 1)
                 {
                     tonguePhase = 0; TongueHide();
-                    if (tongueForBall) { ballCaught = false; ballInMouth = true; ballMouthUntil = now + 750; if (ballForm != null) ballForm.Hide(); }
+                    if (tongueForFris) { tongueForFris = false; frisCaught = false; frisInMouth = true; frisMouthUntil = now + 500; if (frisForm != null) frisForm.Hide(); }
+                    else if (tongueForBubble) { tongueForBubble = false; happyUntil = now + 700; }
+                    else if (tongueForBall) { ballCaught = false; ballInMouth = true; ballMouthUntil = now + 750; if (ballForm != null) ballForm.Hide(); }
                     else if (tongueForFly && !tongueForBall) { EndFly(now, true); gulpUntil = now + 450; happyUntil = now + 450 + 1600; S.FliesEaten++; S.Save(); }
                     else { angryUntil = now + 4500; attackCooldownUntil = now + 12000; }
                     return;
@@ -1618,7 +1631,7 @@ namespace Pistache
             bool whiteOut = !IsCompanion && EvolveWhite(now);
             float rot = flipping ? (float)(flipDir * 360.0 * Math.Min(1.0, (now - flipStart) / 580.0)) : (float)NormAngle(angle);
             float sqY = (float)Clamp(defY, -0.35, 0.5), sqX = (float)Clamp(defX, -0.35, 0.5);
-            string hat = Sprites.ResolveHat(S.Hat);
+            string hat = NightCap ? "nightcap" : Sprites.ResolveHat(S.Hat);
             bool nameTag = IsCompanion && hover && !dragging;
             // while a mouse button is held (maybe dragging a file), the whole window becomes droppable (alpha 1, invisible)
             bool halo = eating || (lbDragging && !mouseDown && !dragging);
@@ -1631,7 +1644,7 @@ namespace Pistache
             int fracQ = (int)(frac * 20), redQ = (int)(redness * 20);
 
             var key = new System.Text.StringBuilder(frame).Append('|').Append(scale).Append('|').Append(h0).Append(':').Append(fracQ).Append(':').Append(redQ)
-                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag).Append(halo).Append(S.Tamagotchi ? PetData.Dirt * 2 + (PetData.Neglected ? 1 : 0) : 0).Append((int)(knockZoom * 100)).Append(whiteOut ? "W" + Spr.Stage : "").Append(PetData.Scarf).Append(PetData.Bow);
+                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag).Append(halo).Append(S.Tamagotchi ? PetData.Dirt * 2 + (PetData.Neglected ? 1 : 0) : 0).Append((int)(knockZoom * 100)).Append(whiteOut ? "W" + Spr.Stage : "").Append(PetData.Scarf).Append(PetData.Bow).Append(PetData.Outfit).Append(PetData.Mask).Append(NightCap ? "N" : "");
             foreach (var o in overlays) key.Append(o.Key).Append(o.Value.X).Append(',').Append(o.Value.Y).Append(';');
             foreach (var p in parts) key.Append(p.Kind).Append((int)p.X).Append(',').Append((int)p.Y).Append(';');
             string k = key.ToString();
@@ -1668,6 +1681,7 @@ namespace Pistache
                     else if (grey) DrawGrey(g, Spr.Sheets[h0], dst, src, 0.7f); else g.DrawImage(Spr.Sheets[h0], dst, src, GraphicsUnit.Pixel);
                     if (fracQ > 0 && !whiteOut) DrawAlpha(g, Spr.Sheets[h0 + 1], dst, src, fracQ / 20f);
                 }
+                if (S.Tamagotchi && !IsCompanion && !whiteOut && (!string.IsNullOrEmpty(PetData.Outfit) || !string.IsNullOrEmpty(PetData.Mask))) g.DrawImage(OutfitLayer(frame, PetData.Outfit ?? "", PetData.Mask ?? ""), dst, new Rectangle(0, 0, 40, 40), GraphicsUnit.Pixel);
                 if (S.Tamagotchi && PetData.Dirt > 0) DrawMud(g, src, PetData.Dirt);
                 if (Spr.Stage == 8 && !IsCompanion) { Rectangle cr; if (Spr.Overlays.TryGetValue("cane", out cr)) g.DrawImage(Spr.Over, new Rectangle((FX + 38) * scale, (FY + 22) * scale, cr.Width * scale, cr.Height * scale), cr, GraphicsUnit.Pixel); }
                 if (S.Tamagotchi && !IsCompanion && !string.IsNullOrEmpty(PetData.Glasses)) { int sh2; Spr.Shifts.TryGetValue(frame, out sh2); DrawGlasses(g, PetData.Glasses, sh2); }

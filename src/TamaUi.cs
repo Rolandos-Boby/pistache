@@ -141,6 +141,19 @@ namespace Pistache
         public ShowerForm(Sprites spr) { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; Cursor = spr.GrabHand; }
         protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST; return cp; } }
         protected override bool ShowWithoutActivation { get { return true; } }
+        // any tool sprite held in the hand (the cursor at hx,hy of the sprite)
+        public void DrawSprite(Sprites spr, string key, Point cur, int s, int hx, int hy)
+        {
+            Rectangle r = spr.Overlays[key];
+            using (var bmp = new Bitmap((r.Width + 16) * s, (r.Height + 16) * s, PixelFormat.Format32bppArgb))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.DrawImage(spr.Over, new Rectangle(8 * s, 8 * s, r.Width * s, r.Height * s), r, GraphicsUnit.Pixel);
+                using (var b = new SolidBrush(Color.FromArgb(1, 0, 0, 0))) g.FillEllipse(b, (8 + hx - 7) * s, (8 + hy - 7) * s, 14 * s, 14 * s);
+                Native.Present(this, bmp, cur.X - (8 + hx) * s, cur.Y - (8 + hy) * s);
+            }
+        }
         // round shower head held by its handle (the cursor), lots of separate little drops falling in a cone
         public void Draw(Sprites spr, Point cur, int s, long now, bool gold = false)
         {

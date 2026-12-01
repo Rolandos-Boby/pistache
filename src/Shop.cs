@@ -36,6 +36,8 @@ namespace Pistache
             it = new ShopItem(1, "toy_hoop", "PANIER", "m_hoop", 0); it.Slot = "toy"; it.Value = "hoop"; l.Add(it);
             string[][] balls = { new[] { "", "CLASSIQUE", "0" }, new[] { "beach", "PLAGE", "10" }, new[] { "tennis", "TENNIS", "8" }, new[] { "basket", "BASKET", "10" }, new[] { "foot", "FOOT", "10" }, new[] { "star", "ÉTOILE", "15" }, new[] { "frog", "GRENOUILLE", "18" } };
             foreach (var b in balls) { it = new ShopItem(1, "ballskin_" + (b[0] == "" ? "classic" : b[0]), b[1], b[0] == "" ? "ball" : "ball_" + b[0], int.Parse(b[2])); it.Slot = "ballskin"; it.Value = b[0]; l.Add(it); }
+            it = new ShopItem(1, "wand", "BULLES", "wand", 20); it.Slot = "tool"; it.Value = "wand"; l.Add(it);
+            it = new ShopItem(1, "frisbee", "FRISBEE", "frisbee0", 25); it.Slot = "tool"; it.Value = "frisbee"; l.Add(it);
             string[] sizes = { "PETITE", "NORMALE", "GROSSE" };
             for (int i = 0; i < 3; i++) { it = new ShopItem(1, "ballsize_" + i, sizes[i], "size:" + i, i == 1 ? 0 : 10); it.Slot = "ballsize"; it.Value = i.ToString(); l.Add(it); }
             // shelf 2: care
@@ -48,11 +50,18 @@ namespace Pistache
             it = new ShopItem(3, "hat_auto", "DE SAISON", Sprites.ResolveHat("auto") != null ? "hat:" + Sprites.ResolveHat("auto") : "m_dress", 0); it.Slot = "hat"; it.Value = "auto"; l.Add(it);
             foreach (var k in spr.HatOrder)
             {
+                if (k == "nightcap") continue;
                 int p; if (!HatPrice.TryGetValue(k, out p)) p = 15;
                 string n; spr.HatNames.TryGetValue(k, out n);
                 string sn; if (!ShortNames.TryGetValue(k, out sn)) sn = Short(n ?? k);
                 it = new ShopItem(3, "hat_" + k, sn, "hat:" + k, p); it.Slot = "hat"; it.Value = k; l.Add(it);
             }
+            it = new ShopItem(3, "fit_none", "SANS TENUE", "gl:none", 0); it.Slot = "outfit"; it.Value = ""; l.Add(it);
+            it = new ShopItem(3, "fit_tux", "SMOKING", "fit:tux", 30); it.Slot = "outfit"; it.Value = "tux"; l.Add(it);
+            it = new ShopItem(3, "fit_overalls", "SALOPETTE", "fit:overalls", 22); it.Slot = "outfit"; it.Value = "overalls"; l.Add(it);
+            it = new ShopItem(3, "fit_lei", "COLLIER FLEURS", "fit:lei", 15); it.Slot = "outfit"; it.Value = "lei"; l.Add(it);
+            it = new ShopItem(3, "mask_none", "SANS MASQUE", "gl:none", 0); it.Slot = "mask"; it.Value = ""; l.Add(it);
+            it = new ShopItem(3, "mask_hero", "MASQUE", "fit:mask", 15); it.Slot = "mask"; it.Value = "hero"; l.Add(it);
             string[][] scarves = { new[] { "red", "ROUGE" }, new[] { "blue", "BLEUE" }, new[] { "yellow", "JAUNE" }, new[] { "green", "VERTE" }, new[] { "stripe", "RAYÉE" } };
             it = new ShopItem(3, "sc_none", "SANS ÉCHARPE", "gl:none", 0); it.Slot = "scarf"; it.Value = ""; l.Add(it);
             foreach (var sc in scarves) { it = new ShopItem(3, "sc_" + sc[0], "ÉCHARPE " + sc[1], "scarf_" + sc[0], 15); it.Slot = "scarf"; it.Value = sc[0]; l.Add(it); }
@@ -69,8 +78,11 @@ namespace Pistache
             for (int i = 0; i < Looks.PatternColors.Length; i++) { int c = Looks.PatternColors[i] < 0 ? Looks.Skin(0)[1] : Looks.PatternColors[i]; it = new ShopItem(4, "st_pc_" + i, "MOTIF " + Up(Looks.PatternColorNames[i]), "sw:" + c, i == 0 ? 0 : 6); it.Slot = "patcolor"; it.Value = i.ToString(); l.Add(it); }
             for (int i = 0; i < Looks.EyeColors.Length; i++) { it = new ShopItem(4, "st_eye_" + i, "YEUX " + Up(Looks.EyeNames[i]), "sw:" + Looks.EyeColors[i][0], i == 0 ? 0 : 8); it.Slot = "eyes"; it.Value = i.ToString(); l.Add(it); }
             for (int i = 0; i < Looks.BellyColors.Length; i++) { it = new ShopItem(4, "st_belly_" + i, "VENTRE " + Up(Looks.BellyNames[i]), "sw:" + Looks.BellyColors[i][0], i == 0 ? 0 : 8); it.Slot = "belly"; it.Value = i.ToString(); l.Add(it); }
-            // shelf 5: decorations (soon)
-            it = new ShopItem(5, "soon_deco", "BIENTÔT", "mush", 0); it.Soon = true; l.Add(it);
+            // shelf 5: decorations (placed along the bottom of the screen; she stands behind them)
+            it = new ShopItem(5, "deco_edit", "MODE DÉCO", "m_palette", 0); it.Slot = "decoedit"; l.Add(it);
+            string[][] decos = { new[] { "grass", "HERBE", "6" }, new[] { "flowers", "FLEURS", "8" }, new[] { "mushred", "CHAMPIGNON", "6" }, new[] { "mushyellow", "PETIT CÈPE", "6" }, new[] { "pebbles", "CAILLOUX", "4" },
+                                 new[] { "pouf_blue", "POUF BLEU", "30" }, new[] { "pouf_pink", "POUF ROSE", "30" }, new[] { "pouf_violet", "POUF VIOLET", "30" }, new[] { "pouf_yellow", "POUF JAUNE", "30" }, new[] { "pouf_green", "POUF VERT", "30" }, new[] { "pouf_red", "POUF ROUGE", "30" } };
+            foreach (var d in decos) { it = new ShopItem(5, "deco_" + d[0], d[1], d[0].StartsWith("pouf") ? "pouf_" + d[0].Substring(5) : "deco_" + d[0], int.Parse(d[2])); it.Slot = "deco"; it.Value = d[0]; l.Add(it); }
             return l;
         }
         static string Up(string s) { return s.ToUpperInvariant().Replace("VERT ", "").Replace("TON ", ""); }
@@ -181,6 +193,9 @@ namespace Pistache
                 case "eyes": return p.Eyes.ToString() == it.Value;
                 case "belly": return p.Belly.ToString() == it.Value;
                 case "tool": return false;
+                case "deco": case "decoedit": return false;
+                case "outfit": return (p.Outfit ?? "") == it.Value;
+                case "mask": return (p.Mask ?? "") == it.Value;
             }
             return false;
         }
@@ -200,7 +215,13 @@ namespace Pistache
                 if (it.Value == "ball") frog.PlayBall(); else if (it.Value == "tramp" && !frog.TrampolineOn) frog.ToggleTrampoline(); else if (it.Value == "hoop" && !frog.HoopOn) frog.ToggleHoop();
                 return;
             }
-            if (it.Slot == "tool" && Owned(it)) { Close(); frog.StartJet(); return; }
+            if (it.Slot == "tool" && Owned(it)) { Close(); if (it.Value == "jet") frog.StartJet(); else if (it.Value == "wand") frog.StartBubbles(); else if (it.Value == "frisbee") frog.PlayFrisbee(); return; }
+            if (it.Slot == "decoedit") { Close(); frog.StartDecoEditing(); return; }
+            if (it.Slot == "deco")
+            {   // a spare one is placed, otherwise buy one more
+                if (p.Count("own:" + it.Id) <= frog.DecoPlaced(it.Value)) { if (p.Coins < it.Price) { shakeId = it.Id; shakeAt = now; return; } p.Coins -= it.Price; p.Add("own:" + it.Id, 1); p.Save(); }
+                Close(); frog.PlaceDeco(it.Value); return;
+            }
             if (!Owned(it))
             {
                 if (p.Coins < it.Price) { shakeId = it.Id; shakeAt = now; return; }
@@ -221,10 +242,12 @@ namespace Pistache
                 case "patcolor": p.PatternColor = int.Parse(it.Value); break;
                 case "eyes": p.Eyes = int.Parse(it.Value); break;
                 case "belly": p.Belly = int.Parse(it.Value); break;
+                case "outfit": p.Outfit = it.Value; break;
+                case "mask": p.Mask = it.Value; break;
             }
             p.Save(); flashId = it.Id; flashAt = now;
             if (it.Slot == "skin" || it.Slot == "pattern" || it.Slot == "patcolor" || it.Slot == "eyes" || it.Slot == "belly") frog.RefreshLook();
-            if (it.Slot == "hat" || it.Slot == "glasses" || it.Slot == "scarf" || it.Slot == "bow" || it.Slot == "skin" || it.Slot == "pattern" || it.Slot == "patcolor" || it.Slot == "eyes" || it.Slot == "belly") frog.Celebrate();
+            if (it.Slot == "hat" || it.Slot == "glasses" || it.Slot == "scarf" || it.Slot == "bow" || it.Slot == "skin" || it.Slot == "pattern" || it.Slot == "patcolor" || it.Slot == "eyes" || it.Slot == "belly" || it.Slot == "outfit" || it.Slot == "mask") frog.Celebrate();
             foreach (var fr in FrogForm.All) fr.Redraw();
         }
 
@@ -298,6 +321,12 @@ namespace Pistache
             var spr = frog.Spr; Rectangle r;
             if (key.StartsWith("hat:")) { if (spr.Hats.TryGetValue(key.Substring(4), out r)) Sprite(spr.HatSheet, r, cx - r.Width / 2, cy - r.Height / 2, 1, dim); return; }
             if (key.StartsWith("gl:")) { Glasses(key.Substring(3), cx, cy, dim); return; }
+            if (key.StartsWith("fit:"))
+            {   // a small picture of her wearing it
+                string k = key.Substring(4);
+                using (var b = frog.OutfitPreview(k == "mask" ? "" : k, k == "mask" ? "hero" : "")) { int y0 = k == "mask" ? 5 : 14; for (int y = 0; y < 22; y++) for (int x = 4; x < 36; x++) { var c = b.GetPixel(x, y0 + y); if (c.A > 128) Set(cx - 16 + x - 4, cy - 11 + y, c.ToArgb()); } }
+                return;
+            }
             if (key.StartsWith("sw:")) { Swatch(int.Parse(key.Substring(3)), -1, cx, cy); return; }
             if (key.StartsWith("pat:")) { Swatch(Looks.Skin(0)[2], int.Parse(key.Substring(4)), cx, cy); return; }
             if (key.StartsWith("size:")) { int k = int.Parse(key.Substring(5)); Rectangle br = frog.Spr.Overlays["ball"]; Sprite(frog.Spr.Over, br, cx - br.Width * (k == 2 ? 2 : 1) / 2, cy - br.Height * (k == 2 ? 2 : 1) / 2 + (k == 0 ? 2 : 0), k == 2 ? 2 : 1, false); return; }
@@ -368,7 +397,9 @@ namespace Pistache
                 PText(name, cx + (72 - TextW(name)) / 2, cy + 26, it.Soon ? 0xA8A08A : 0x34332C, 0);
                 if (it.Soon) { Box(cx + 14, cy + 35, 44, 9, 0xE9E0BE, 0xE9E0BE, 2); PText("BIENTÔT", cx + 15, cy + 36, 0x8A7E5A, 0); }
                 else if (worn) { Box(cx + 17, cy + 35, 38, 9, 0x7BC043, 0x7BC043, 2); PText("PORTÉ", cx + 21, cy + 36, 0xFFFFFF, 0); }
-                else if (it.Slot == "tool" && owned) { Box(cx + 14, cy + 35, 44, 9, 0x6EC1F0, 0x6EC1F0, 2); PText("UTILISER", cx + 12, cy + 36, 0xFFFFFF, 0); }
+                else if (it.Slot == "decoedit") { Box(cx + 10, cy + 35, 52, 9, 0x6EC1F0, 0x6EC1F0, 2); PText("ARRANGER", cx + 13, cy + 36, 0xFFFFFF, 0); }
+                else if (it.Slot == "deco" && p.Count("own:" + it.Id) > frog.DecoPlaced(it.Value)) { Box(cx + 14, cy + 35, 44, 9, 0x6EC1F0, 0x6EC1F0, 2); PText("PLACER", cx + 18, cy + 36, 0xFFFFFF, 0); }
+                else if (it.Slot == "tool" && owned) { Box(cx + 10, cy + 35, 52, 9, 0x6EC1F0, 0x6EC1F0, 2); PText("UTILISER", cx + 13, cy + 36, 0xFFFFFF, 0); }
                 else if (it.Slot == "toy") { Box(cx + 14, cy + 35, 44, 9, 0x6EC1F0, 0x6EC1F0, 2); PText("SORTIR", cx + 18, cy + 36, 0xFFFFFF, 0); }
                 else if (owned) { Box(cx + 14, cy + 35, 44, 9, 0xC9BC8E, 0xC9BC8E, 2); PText("PORTER", cx + 18, cy + 36, 0xFFFFFF, 0); }
                 else

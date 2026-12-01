@@ -170,6 +170,56 @@ P.bow_pink = bow('F08CB0'); P.bow_red = bow('D8343F'); P.bow_blue = bow('6EC1F0'
 // water jet nozzle
 P.jet = { pal: { G: '5FAE3A', g: '3E7F2A', B: '6EC1F0' }, rows: ['oo..........', 'oGo.........', 'oGGooooooo..', 'oGGGGGGGGGoo', 'ogggggggggBo', 'oGGooooooo..', 'oGo.........', 'oo..........'] };
 
+
+// ---- decorations (validated boards Z2 / Z3): little tufts she stands behind, round poufs she sinks into ----
+function tuftRows(n, flowers) {
+  const W = n * 2 + 3, H = 10, g = Array.from({ length: H }, () => Array(W).fill('.'));
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 0 : i / (n - 1), mid = 1 - Math.abs(t - 0.5) * 2, h = 4 + Math.round(mid * 5);
+    const x = 1 + i * 2, lean = t < 0.4 ? -1 : t > 0.6 ? 1 : 0, c = i % 2 ? 'G' : 'L';
+    for (let y = H - h; y < H; y++) { const xx = x + (y < H - h + 2 ? lean : 0); g[y][xx] = y === H - h ? 'T' : c; }
+  }
+  for (let x = 0; x < W; x++) if (g[H - 1][x] !== '.') g[H - 1][x] = 'D';
+  if (flowers) for (const fx of [2, Math.floor(W / 2), W - 3]) { const y = 1 + (fx % 3); g[y][fx] = 'P'; g[y + 1][fx] = 'Y'; if (fx > 0) g[y][fx - 1] = 'P'; if (fx < W - 1) g[y][fx + 1] = 'P'; }
+  return { pal: { G: '5FAE3A', L: '8ED15A', T: '7BC043', D: '4E9A3C', P: 'F08CB0', Y: 'F6D55C' }, rows: g.map(r => r.join('')) };
+}
+P.deco_grass = tuftRows(7, false);
+P.deco_flowers = tuftRows(6, true);
+P.deco_mushred = { pal: { R: 'D8343F', W: 'F4F4EE' }, rows: ['..oooooo..', '.oRRWRRRo.', 'oRWRRRRWRo', 'oRRRRWRRRo', '.oooooooo.', '...oWWo...', '...oWWo...', '..oooooo..'] };
+P.deco_mushyellow = { pal: { R: 'F2C94C', W: 'FFF6C8' }, rows: ['..oooooo..', '.oRRWRRRo.', 'oRWRRRRWRo', 'oRRRRWRRRo', '.oooooooo.', '...oWWo...', '...oWWo...', '..oooooo..'] };
+P.deco_pebbles = { pal: { S: 'A9B4C2', s: 'D3DAE3' }, rows: ['..ooo.......', '.oSsSo.ooo..', 'oSSSSSoSsSo.', '.ooooo.ooooo'] };
+// poufs: back (behind her) and front (the rim passing in front of her, with a dark line)
+function poufRows(c, pattern, c2, front) {
+  const hx = h => parseInt(h, 16), mk = (n) => n.toString(16).padStart(6, '0').toUpperCase();
+  const sh = (h, d) => { const n = hx(h), f = v => Math.max(0, Math.min(255, Math.round(v * (1 - d)))); return mk((f(n >> 16) << 16) | (f(n >> 8 & 255) << 8) | f(n & 255)); };
+  const W = 46, H = 22, g = Array.from({ length: H }, () => Array(W).fill('.'));
+  const inside = (x, y) => { const u = (x + 0.5 - 23) / 22.5, v = (y + 0.5 - 11.5) / 10.5; return Math.pow(Math.abs(u), 2.4) + Math.pow(Math.abs(v), 2.2) <= 1 && y >= 1 + 4 * (1 - u * u); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!inside(x, y) || (front && y < 9)) continue;
+    const edge = !inside(x + 1, y) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x, y - 1);
+    let v = edge ? 'o' : (y > H - 5 ? 'D' : y < 8 ? 'L' : 'C');
+    if (!edge) {
+      if (pattern === 'dots' && (x * 3 + y * 5) % 11 === 0) v = 'X';
+      if (pattern === 'stripes' && Math.floor((x + y * 0.5) / 4) % 2 === 0 && y > 6) v = 'X';
+      if (pattern === 'stars' && ((x === 12 && y === 13) || (x === 33 && y === 11) || (x === 22 && y === 16))) v = 'X';
+      if ((x === 15 || x === 31) && y > 9 && y < H - 3 && (y % 3 !== 0)) v = 'D';
+    }
+    g[y][x] = v;
+  }
+  if (front) for (let x = 8; x < W - 8; x++) for (let y = 8; y < 13; y++) if (g[y + 1] && g[y + 1][x] !== '.' && g[y][x] === '.') { g[y][x] = 'o'; break; }
+  return { pal: { C: c, D: sh(c, 0.15), L: sh(c, -0.12), X: c2 }, rows: g.map(r => r.join('')) };
+}
+const POUFS = { blue: ['6EC1F0', 'dots', 'FFFFFF'], pink: ['F08CB0', 'stripes', 'FBD3E3'], violet: ['8E6FD0', 'stars', 'F6D55C'], yellow: ['F2C94C', 'dots', 'FFFFFF'], green: ['8ED15A', 'stripes', 'D8F5DC'], red: ['E0574A', 'stars', 'F6D55C'] };
+for (const [k, [c, pat, c2]] of Object.entries(POUFS)) { P['pouf_' + k] = poufRows(c, pat, c2, false); P['poufF_' + k] = poufRows(c, pat, c2, true); }
+// toys: soap bubbles (and the wand), frisbee
+P.wand = { pal: { K: 'A0703E', B: 'BFE6F7' }, rows: ['..ooo..', '.oBBBo.', 'oB...Bo', 'oB...Bo', '.oBBBo.', '..oKo..', '..oKo..', '..oKo..', '..oKo..', '..ooo..'] };
+P.sbub1 = { pal: { B: 'BFE6F7', W: 'FFFFFF' }, rows: ['.BB.', 'BW.B', 'B..B', '.BB.'] };
+P.sbub2 = { pal: { B: 'BFE6F7', W: 'FFFFFF', P: 'F7D6EA' }, rows: ['..BBB..', '.BW..B.', 'BW....B', 'B.....P', 'B....PB', '.B..PB.', '..BBB..'] };
+P.sbub3 = { pal: { B: 'BFE6F7', W: 'FFFFFF', P: 'F7D6EA' }, rows: ['...BBBB...', '..BWW..B..', '.BW.....B.', 'BW.......B', 'B........B', 'B.......PB', 'B......P.B', '.B....PP.B', '..B.PP..B.', '...BBBB...'] };
+P.spop = { pal: { B: 'BFE6F7' }, rows: ['B.B.B', '.....', 'B...B', '.....', 'B.B.B'] };
+P.frisbee0 = { pal: { P: 'B38CE0', W: 'D9C8F2' }, rows: ['...oooooo...', '.ooPPPPPPoo.', 'oPPPWWWWPPPo', '.ooPPPPPPoo.', '...oooooo...'] };
+P.frisbee1 = { pal: { P: 'B38CE0', W: 'D9C8F2' }, rows: ['............', '..oooooooo..', 'ooPPWWWWPPoo', '..oooooooo..', '............'] };
+
 module.exports = P;
 
 // ---- mouse cursors: open hand (to take / pet) and closed hand (holding) ----
