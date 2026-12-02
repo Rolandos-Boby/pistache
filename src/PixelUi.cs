@@ -92,6 +92,9 @@ namespace Pistache
             { ':', new[] { ".....", "..#..", ".....", ".....", ".....", "..#..", "....." } },
             { '.', new[] { ".....", ".....", ".....", ".....", ".....", ".....", "..#.." } },
             { '-', new[] { ".....", ".....", ".....", ".###.", ".....", ".....", "....." } },
+            { ',', new[] { ".....", ".....", ".....", ".....", "..#..", "..#..", ".#..." } },
+            { '(', new[] { "...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#." } },
+            { ')', new[] { ".#...", "..#..", "...#.", "...#.", "...#.", "..#..", ".#..." } },
             { '!', new[] { "..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.." } },
             { '+', new[] { ".....", "..#..", "..#..", "#####", "..#..", "..#..", "....." } },
             { '<', new[] { "...#.", "..#..", ".#...", "#....", ".#...", "..#..", "...#." } },
@@ -104,7 +107,8 @@ namespace Pistache
 
         // ------------------------------------------------------------ drawing (1 pixel = S screen pixels)
         protected int[] px; protected int pw, ph;
-        protected void Set(int x, int y, int c) { if (x >= 0 && y >= 0 && x < pw && y < ph) px[y * pw + x] = c; }
+        protected Rectangle clip = Rectangle.Empty;   // when set, nothing is drawn outside it (scrolling areas)
+        protected void Set(int x, int y, int c) { if (x >= 0 && y >= 0 && x < pw && y < ph && (clip.IsEmpty || clip.Contains(x, y))) px[y * pw + x] = c; }
         protected static int Rgb(int c) { return unchecked((int)0xFF000000) | c; }
         protected void Box(int x, int y, int w, int h, int fill, int line, int r)
         {
@@ -120,7 +124,7 @@ namespace Pistache
         {
             foreach (char ch0 in s.ToUpperInvariant())
             {
-                char ch = ch0 == 'Ë' ? 'E' : ch0 == 'Î' ? 'I' : ch0 == 'Û' || ch0 == 'Ù' ? 'U' : ch0 == 'Â' ? 'A' : ch0;
+                char ch = ch0 == 'Ë' ? 'E' : ch0 == 'Î' || ch0 == 'Ï' ? 'I' : ch0 == 'Ü' ? 'U' : ch0 == '…' ? '.' : ch0 == 'Û' || ch0 == 'Ù' ? 'U' : ch0 == 'Â' ? 'A' : ch0;
                 string[] gl; if (!PFont.TryGetValue(ch, out gl)) gl = PFont[' '];
                 for (int dy = 0; dy < 7; dy++) for (int dx = 0; dx < 5; dx++) if (gl[dy][dx] == '#')
                 {

@@ -49,7 +49,7 @@ namespace Pistache
             if (tubBack == null)
             {
                 tubBack = new PropForm(Spr); tubFront = new OverlayForm();
-                tubBack.Dragged += delegate (Point p) { if (inTub) LeaveTub(); S.TubX = p.X; S.TubY = p.Y; tubVy = 0; };
+                tubBack.Dragged += delegate (Point p) { if (inTub) LeaveTub(); S.TubX = p.X; S.TubY = p.Y; tubVy = 0; Native.Move(tubFront, p.X, p.Y); };
                 tubBack.Dropped += delegate (Point p) { S.TubX = p.X; S.TubY = p.Y; tubVy = 0; S.Save(); };
                 tubBack.Removed += delegate { ToggleTub(); };                                       // right click: put it away
             }
@@ -62,15 +62,22 @@ namespace Pistache
             if (inTub)
             {
                 tubSwim += Math.Sin((now - tubEnterAt) / 900.0) * 18 * dt * scale;
-                double lim = (TUB_W / 2.0 - 15) * scale; tubSwim = Clamp(tubSwim, -lim, lim);
+                double lim = (TUB_W / 2.0 - 21) * scale; tubSwim = Clamp(tubSwim, -lim, lim);   // stays inside the tub
                 px = S.TubX + TUB_W * scale / 2.0 + tubSwim - (FX + 20) * scale;
                 py = S.TubY + 21 * scale - FeetOffset + Math.Sin(now / 260.0) * 1.2 * scale;
                 tubWave = Math.Max(0.25, tubWave - dt * 0.5);
                 lastActivity = now;
-                if (now > nextTubSplash) { nextTubSplash = now + 900 + rnd.Next(900); AddParticle("wdrop", FX + 8 + rnd.Next(24), FY + 26, (rnd.NextDouble() - 0.5) * 20, -12, 500, 80); if (S.Tamagotchi) PetData.Washed(1); }
+                if (now > nextTubSplash)
+                {   // little splashes now and then (more right after she jumped in), falling on the sides
+                    bool fresh = now - tubEnterAt < 2500;
+                    nextTubSplash = now + (fresh ? 180 : 450 + rnd.Next(600));
+                    for (int i = 0; i < (fresh ? 3 : 2); i++) { bool l = rnd.Next(2) == 0; AddParticle("wdrop", l ? FX + 4 + rnd.Next(6) : FX + 30 + rnd.Next(6), FY + 24, (l ? -1 : 1) * (8 + rnd.Next(10)), -14 - rnd.Next(10), 650, 70); }
+                    if (S.Tamagotchi) PetData.Washed(0.5);
+                }
             }
             else tubWave = Math.Max(0, tubWave - dt * 0.7);
             // draw (the waves move: redraw often)
+            if (tubBack.Dragging) { Native.Move(tubFront, tubBack.Left, tubBack.Top); return; }
             if (tubScaleDrawn != scale || now - lastTubDraw > 60)
             {
                 lastTubDraw = now; tubScaleDrawn = scale;

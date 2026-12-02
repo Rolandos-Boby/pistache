@@ -27,7 +27,7 @@ namespace Pistache
         public bool Trampoline, Hoop, HoopRight = true;
         public int TrampX, TrampY, HoopX, HoopY, TrampSize, HoopSize;
         public bool DevInfinite, Tub; public int DevCoinsBackup, TubX, TubY;
-        public bool WaterOn = true, BedOn = true; public int WaterEvery = 45, BedHour = 23, Lifespan = 7;   // minutes, hour (24 = midnight…), days
+        public bool WaterOn = true, BedOn = true; public int WaterEvery = 45, BedHour = 22, Lifespan = 7;   // minutes, hour (24 = midnight…), days
 
         static string FilePath { get { return Path.Combine(Program.DataDir, "settings.ini"); } }
 

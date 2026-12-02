@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.13.0.0")]
-[assembly: AssemblyFileVersion("0.13.0.0")]
-[assembly: AssemblyInformationalVersion("0.13.0")]
+[assembly: AssemblyVersion("0.14.0.0")]
+[assembly: AssemblyFileVersion("0.14.0.0")]
+[assembly: AssemblyInformationalVersion("0.14.0")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.13.0";   // keep in sync with the assembly attributes above
+        public const string Version = "0.14.0";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -75,7 +75,7 @@ namespace Pistache
             try
             {
                 using (var p = new PopupMenu(frog, null)) { p.CreateControl(); using (var b = new Bitmap(p.Width, p.Height)) { p.DrawToBitmap(b, new Rectangle(0, 0, p.Width, p.Height)); b.Save(Path.Combine(dir, "ui_popup.png")); } }
-                for (int ti = 0; ti < 8; ti++) { var sf = new SettingsForm(frog, null); sf.ShowTab(ti); Snap(sf, Path.Combine(dir, "ui_settings" + ti + ".png")); }
+                for (int ti = 0; ti < 7; ti++) { var sf = new PixelSettings(frog, null); sf.ShowTab(ti); Snap(sf, Path.Combine(dir, "ui_settings" + ti + ".png")); }
                 using (var w = new Workshop(frog)) { w.ShowInTaskbar = false; w.StartPosition = FormStartPosition.Manual; w.Location = new Point(-4000, -4000); w.Show(); Application.DoEvents(); using (var b = new Bitmap(w.Width, w.Height)) { w.DrawToBitmap(b, new Rectangle(0, 0, w.Width, w.Height)); b.Save(Path.Combine(dir, "ui_workshop.png")); } }
                 using (var h = new HatPicker(frog)) { h.ShowInTaskbar = false; h.StartPosition = FormStartPosition.Manual; h.Location = new Point(-4000, -4000); h.Show(); Application.DoEvents(); using (var b = new Bitmap(h.Width, h.Height)) { h.DrawToBitmap(b, new Rectangle(0, 0, h.Width, h.Height)); b.Save(Path.Combine(dir, "ui_hats.png")); } }
             }

@@ -217,7 +217,7 @@ namespace Pistache
             if (showerOn) EndShower();
             if (jetOn) EndJet();
             starsUntil = chewUntil = 0; if (visOn) EndVisitor();
-            bubblesOn = false; sbubs.Clear(); if (wandForm != null) wandForm.Hide(); if (frisOn) EndFrisbee(); nightForce = false; nightPhase = 0;
+            bubblesOn = false; sbubs.Clear(); if (wandForm != null) wandForm.Hide(); if (frisOn) EndFrisbee(); bedForce = false; bedState = 0;
             evolveFrom = -1; trampFun = false; upsideDown = false; bounceCount = 0; angle = 0; omega = 0; rolling = false;
             bits.Clear(); parts.Clear(); lastActivity = now; lastKey = "";
         }
@@ -295,6 +295,8 @@ namespace Pistache
                 case "jet": StartJet(); break;
                 case "bubbles": StartBubbles(); break;
                 case "tub": ToggleTub(); break;
+                case "putbed": ToggleBed(); break;
+                case "wakebed": if (bedState >= 3 && bedState <= 5) PushBedAway(now); break;
                 case "tubdrop": if (!S.Tub) ToggleTub(); S.TubY = WorkArea().Bottom - TUB_H * scale; platform = IntPtr.Zero; px = S.TubX + TUB_W * scale / 2 - (FX + 20) * scale; py = S.TubY - 220; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; inTub = false; break;
                 case "vis_snail": StartVisitor("snail"); break;
                 case "vis_lady": StartVisitor("lady"); break;
@@ -532,6 +534,7 @@ namespace Pistache
             {
                 Wake();
                 if (now - downAt < 600 && (waterAsk || bedUntil > now)) { if (waterAsk) { waterAsk = false; nextWater = now + S.WaterEvery * 60000L; heartsUntil = now + 2000; } bedUntil = 0; happyUntil = now + 1500; Hop(200); return; }
+                if (now - downAt < 600 && bedState >= 3 && bedState <= 5) PushBedAway(now);
                 if (now - downAt < 600) { OpenClaude(); joyUntil = 0; danceUntil = 0; happyUntil = now + 1200; Hop(170); }
                 return;
             }
@@ -898,7 +901,7 @@ namespace Pistache
                 batteryLow = (ps.BatteryChargeStatus & (BatteryChargeStatus.NoSystemBattery | BatteryChargeStatus.Unknown)) == 0 && ps.BatteryLifePercent <= 0.2f && ps.PowerLineStatus != PowerLineStatus.Online;
             }
             if (devUntil > now && devMode == "battery") batteryLow = true;
-            if (S.Dance)
+            if (false && S.Dance)
             {   // something has been playing for a little while
                 if (listener.OutputPeak > 0.03f) { if (lastLoudStart == 0) lastLoudStart = now; lastLoudEnd = now; }
                 else if (now - lastLoudEnd > 2500) lastLoudStart = 0;
@@ -965,7 +968,7 @@ namespace Pistache
                 HoopCheck(CenterX, prevFeet - FeetOffset + (FY + 20) * scale, py + (FY + 20) * scale, vy, false);
                 if (TubCatch(prevFeet, now)) return;
                 if (TrampolineBounce(prevFeet, now)) return;
-                if (!leaving && nightPhase != 1 && nightPhase != 2 && (px < leftLimit || px > rightLimit))
+                if (!leaving && bedState != 1 && bedState != 2 && (px < leftLimit || px > rightLimit))
                 {
                     px = px < leftLimit ? leftLimit : rightLimit;
                     wallSide = px <= leftLimit ? -1 : 1;

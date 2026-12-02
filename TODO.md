@@ -68,8 +68,12 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Pouf uni offert ; poufs rangés dans Soins
 - ✅ Atelier : +10 / +100 / +1000 pièces, pièces illimitées
 
-## En attente de validation
-- ⏳ Réglages en pixel art (maquette proposals/propositions6.html)
+## Fait en 0.14.0
+- ✅ Réglages en pixel art (sans cadre, onglets Général, Humeur, Bien-être, Tamagotchi, Claude, Mises à jour, Atelier ; défilement à la molette)
+- ✅ Lit (le pouf) : la nuit (heure du coucher → 8 h, 22 h par défaut), après 30 s tranquille elle va chercher son lit et dort dedans avec son bonnet ; elle reste au lit quand on tape ou parle ; dès qu’une action démarre (message à Claude, Claude se met au travail, clic pour ouvrir Claude) elle sort, va à gauche du lit et le repousse hors de l’écran
+- ✅ Lit aussi dans Soins (à côté de la douche et du jet) : elle va faire la sieste dedans ; clic droit sur le lit = l’enlever ; on peut la sortir du lit ; mieux calée (plus haut, centrée) ; les poufs de la boutique = le choix du lit
+- ✅ Bassine : plus de décalage quand on la déplace, elle reste dans la bassine, petites éclaboussures régulières sur les bords
+- ✅ Plus de danse sur la musique de l’ordinateur (cachait l’état de Claude pendant une vidéo)
 
 ## Fait en 0.12.2
 - ✅ Boutique : cabine d'essayage pour Habits et Style (petite grenouille à côté, on essaie sans acheter, total, Annuler / Acheter-Valider)

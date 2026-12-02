@@ -80,6 +80,7 @@ namespace Pistache
             foreach (var part in (PetData.Decos ?? "").Split(';'))
             {
                 var kv = part.Split('@'); int x; if (kv.Length != 2 || !int.TryParse(kv[1], out x)) continue;
+                if (IsPouf(kv[0])) { if (string.IsNullOrEmpty(PetData.Bed)) PetData.Bed = kv[0]; continue; }
                 decos.Add(new DecoPiece { Kind = kv[0], X = x });
             }
         }
@@ -142,7 +143,7 @@ namespace Pistache
                     d.Back = new DecoForm(Spr);
                     d.Back.Dragged += delegate (int x) { piece.X = x; if (piece.Front != null) MoveDeco(piece); arrangeUntil = Program.NowMs() + 30000; };
                     d.Back.Dropped += delegate { SaveDecos(); };
-                    d.Back.Removed += delegate { RemoveDeco(piece); };
+                    d.Back.Removed += delegate { RemoveDeco(piece); if (piece == bed) { bed = null; bedState = 0; forceSleep = false; } };
                     if (IsPouf(d.Kind)) d.Front = new DecoForm(Spr);
                     force = true;
                 }
@@ -155,7 +156,7 @@ namespace Pistache
                     using (var b0 = Spr.OverlayBitmap(DecoSprite(d.Kind, false), scale, false)) using (var b = lit ? Glow(b0, scale) : (Bitmap)b0.Clone())
                     { d.Back.Scale = scale; d.Back.Lit = lit; d.Back.Place(b, d.X, d.Carry ? y0 - b.Height / 2 : scr.Bottom - b.Height + (lit ? scale : 0)); }
                     if (d.Front != null) using (var b = Spr.OverlayBitmap(DecoSprite(d.Kind, true), scale, false)) { d.Front.Scale = scale; d.Front.Place(b, d.X + (lit ? scale : 0), d.Carry ? y0 - b.Height / 2 : scr.Bottom - b.Height); }
-                    d.Back.SetEditing(lit); d.Back.Carried = d.Carry; if (d.Front != null) d.Front.SetEditing(false);
+                    d.Back.SetEditing(lit || d.Auto); d.Back.Carried = d.Carry; if (d.Front != null) d.Front.SetEditing(false);
                     if (!d.Back.Visible) d.Back.Show(); if (d.Front != null && !d.Front.Visible) d.Front.Show();
                 }
             }
@@ -237,7 +238,7 @@ namespace Pistache
         void RemoveDeco(DecoPiece d) { if (d.Back != null) d.Back.Close(); if (d.Front != null) d.Front.Close(); decos.Remove(d); SaveDecos(); }
         void HideDecos() { if (decos == null) return; foreach (var d in decos) { if (d.Back != null) d.Back.Hide(); if (d.Front != null) d.Front.Hide(); } }
 
-        // ---------------------------------------------------------- the pouf: she sinks into it and falls asleep
+        // ---------------------------------------------------------- her bed (a pouf): she sinks into it and sleeps
         DecoPiece PoufAt(double x)
         {
             if (decos == null) return null;
@@ -245,67 +246,93 @@ namespace Pistache
             return null;
         }
         bool OnPouf { get { return platform == IntPtr.Zero && grounded && !dragging && PoufAt(CenterX) != null; } }
-        int PoufSink() { return platform == IntPtr.Zero && !dragging && PoufAt(CenterX) != null ? 2 * scale : 0; }   // the rim of the pouf hides her lower body
+        // nicely settled in it: a bit higher, its rim hides her lower body
+        int PoufSink() { return platform == IntPtr.Zero && !dragging && PoufAt(CenterX) != null ? -3 * scale : 0; }
 
-        // bed time (Tamagotchi): she leaves the screen, comes back with her pouf and her night cap, then sleeps in it
-        int nightPhase; long nightT, nextNightHop; DecoPiece nightPouf; int nightDoneDay = -1; double nightPoufX;
-        bool IsNight { get { if (!S.Tamagotchi) return false; var t = DateTime.Now; int h = t.Hour < 7 ? t.Hour + 24 : t.Hour; return h >= S.BedHour; } }
-        bool NightCap { get { return (IsNight || nightForce) && (nightPhase >= 2 || OnPouf) || (devUntil > Program.NowMs() && devMode == "nightcap"); } }
-        string OwnedPouf() { foreach (var k in DecoKinds) if (IsPouf(k) && PetData.Count("own:deco_" + k) > 0) return k; return nightForce ? "pouf_blue" : null; }
-        public void DevBedtime() { nightDoneDay = -1; nightPhase = 0; nightForce = true; forceSleep = false; if (nightPouf != null) { RemoveDeco(nightPouf); nightPouf = null; } lastActivity = Program.NowMs() - 10000; }
-        bool nightForce;
+        // the bed routine:
+        //  - at night (from the bed hour to 8 am), when she has been left alone for 30 s (nothing asked, Claude not working, no toy),
+        //    she goes out of the screen and comes back pushing her bed, with her night cap, and sleeps in it;
+        //  - you can also put her bed yourself (Care menu): she goes into it for a nap;
+        //  - as soon as something happens (Claude works, you click her to open Claude, you send a message), she gets out,
+        //    goes to the left side of the bed and pushes it away; listening or watching you type, she stays in bed;
+        //  - right click on the bed: it goes away; you can also take her out of it.
+        int bedState; long bedT, nextNightHop; DecoPiece bed; double bedTargetX; bool bedForce, bedPrevBusy; int bedLogged; long lastBedPrompt;
+        const int BED_W = 46;
+        bool IsNight { get { if (!S.Tamagotchi) return false; var t = DateTime.Now; int h = t.Hour < 8 ? t.Hour + 24 : t.Hour; return h >= S.BedHour; } }
+        bool NightCap { get { return (IsNight || bedForce) && (bedState >= 2 && bedState <= 5 || OnPouf) || (devUntil > Program.NowMs() && devMode == "nightcap"); } }
+        string BedKind { get { string k = PetData.Bed; return string.IsNullOrEmpty(k) ? "pouf_plain" : k; } }
+        public bool BedOut { get { return bed != null; } }
+        public void DevBedtime() { if (bed != null) { RemoveDeco(bed); bed = null; } bedForce = true; bedState = 1; bedT = Program.NowMs(); forceSleep = false; }
+        // Care menu: put her bed down next to her (or take it away)
+        public void ToggleBed()
+        {
+            LoadDecos();
+            if (bed != null) { RemoveDeco(bed); bed = null; bedState = 0; return; }
+            var wa = WorkArea(); double side = CenterX + 60 * scale + BED_W * scale < wa.Right ? 1 : -1;
+            int x = (int)Clamp(CenterX + side * 40 * scale - BED_W * scale / 2, wa.Left, wa.Right - BED_W * scale);
+            PlaceBed(x); bedState = 4; bedForce = true; lastActivity = Program.NowMs() - 31000;
+        }
+        void PlaceBed(int x) { bed = new DecoPiece { Kind = BedKind, X = x, Auto = true }; decos.Add(bed); bedTargetX = x; UpdateDecos(Program.NowMs(), true); }
+        void PushBedAway(long now) { if (bed == null) { bedState = 0; return; } bedState = 6; bedT = now; forceSleep = false; }
         void UpdateNight(long now)
         {
             LoadDecos();
-            if (nightForce && nightPhase == 5 && now - nightT > 120000) nightForce = false;
-            bool night = IsNight || nightForce;
-            if (!night)
-            {   // morning: the pouf she brought goes away
-                if (nightPouf != null) { RemoveDeco(nightPouf); nightPouf = null; }
-                nightPhase = 0; return;
-            }
+            if (bed != null && !decos.Contains(bed)) { bed = null; if (bedState != 1 && bedState != 2) bedState = 0; }   // removed with a right click
             var wa = WorkArea(); var vs = SystemInformation.VirtualScreen;
-            bool busyPlaying = ballOn || showerOn || jetOn || bubblesOn || frisOn || dragging || hangPhase > 0 || tonguePhase > 0;
-            if (nightPhase == 0)
+            bool toys = ballOn || showerOn || jetOn || bubblesOn || frisOn || inTub || tugging || hangPhase > 0 || tonguePhase > 0;
+            // only something that STARTS counts (Claude already working when the bed is put down: she still naps)
+            bool busyNow = claude.Busy || claude.Attention, newPrompt = claude.LastPromptMs != lastBedPrompt;
+            bool asked = (busyNow && !bedPrevBusy) || newPrompt;
+            bedPrevBusy = busyNow; lastBedPrompt = claude.LastPromptMs;
+            bool night = IsNight || bedForce;
+            // something happens: she gets out of bed and pushes it away (listening / watching you type is fine)
+            if ((bedState >= 3 && bedState <= 5) && (asked || toys) && bed != null) { if (dragging || toys) { bedState = 0; } else PushBedAway(now); }
+            if (dragging && bedState != 6) { if (bedState == 1 || bedState == 2) bedState = 0; if (bedState >= 3 && bedState <= 5) bedState = 0; }
+            if (bedState != bedLogged) { Program.Log("bed state " + bedLogged + " -> " + bedState + (bed != null ? " bedX=" + bed.X + " vis=" + (bed.Back != null && bed.Back.Visible) : " nobed") + " cx=" + CenterX); bedLogged = bedState; }
+            switch (bedState)
             {
-                if (busyPlaying || OnPouf || !grounded || (!nightForce && (now - lastActivity < 4000 || claude.Busy))) return;
-                DecoPiece target = null; foreach (var d in decos) if (IsPouf(d.Kind) && d.Back != null && d.Back.Visible) { target = d; break; }
-                if (target != null && !nightForce) { nightPouf = nightPouf ?? (target.Auto ? target : null); nightPoufX = target.X; nightPhase = 3; return; }   // hops to her pouf
-                string own = OwnedPouf(); if (own == null || (nightDoneDay == DateTime.Now.DayOfYear && !nightForce)) { nightForce = false; return; }
-                nightPhase = 1; nightT = now;                                   // goes to fetch it, out of the screen
-                return;
+                case 0:
+                    if (!night || toys || dragging || !grounded || asked || (busyNow && bed == null) || now - lastActivity < 30000) return;
+                    if (bed != null) { bedTargetX = bed.X; bedState = 4; return; }                // her bed is already there: into it
+                    bedState = 1; bedT = now; return;                                               // go and fetch it
+                case 1:   // hop to the right edge and out
+                    if (CenterX > vs.Right + 25 * scale) { bedState = 2; bedT = now; return; }
+                    if (grounded && now > nextNightHop) { vx = 360; Hop(300); nextNightHop = now + 520; }
+                    return;
+                case 2:   // half a second away, then the bed comes in from the edge, pushed by her
+                    if (now - bedT < 600) return;
+                    bedTargetX = Math.Min(wa.Right, vs.Right) - BED_W * scale - 30 * scale;
+                    PlaceBed(vs.Right); bed.X = vs.Right; bedState = 3; bedT = now; return;
+                case 3:   // the bed slides in, she follows it
+                    if (bed.X > bedTargetX) { bed.X = Math.Max((int)bedTargetX, bed.X - (int)(6 * scale)); MoveDeco(bed); }
+                    if (grounded && now > nextNightHop && CenterX > bed.X + 40 * scale) { vx = -320; Hop(260); nextNightHop = now + 520; }
+                    if (bed.X <= bedTargetX + 1) bedState = 4;
+                    return;
+                case 4:   // hop into it, right in the middle
+                    {
+                        double target = bed.X + BED_W * scale / 2.0;
+                        if (Math.Abs(CenterX - target) < 4 * scale && grounded) { px = target - (FX + 20) * scale; bedState = 5; vx = 0; bedT = now; forceSleep = true; return; }
+                        if (grounded && now > nextNightHop) { double dir = Math.Sign(target - CenterX); vx = dir * Clamp(Math.Abs(target - CenterX) * 1.8, 120, 360); Hop(Math.Abs(target - CenterX) < 30 * scale ? 380 : 300); nextNightHop = now + 600; }
+                        return;
+                    }
+                case 5:   // sleeping in her bed; taken out of it: she will come back after 30 s of calm
+                    if (!OnPouf && grounded && now - bedT > 1500) { bedState = 0; forceSleep = false; }
+                    else if (OnPouf) { double target = bed.X + BED_W * scale / 2.0; px += (target - CenterX) * 0.2; }   // stays centered
+                    return;
+                case 6:   // out of bed: to the left side of it, then a little push sends it away
+                    {
+                        double side = bed.X - 14 * scale;
+                        if (now - bedT < 4000 && Math.Abs(CenterX - side) > 6 * scale)
+                        {
+                            if (grounded && now > nextNightHop) { double dir = Math.Sign(side - CenterX); vx = dir * Clamp(Math.Abs(side - CenterX) * 2, 140, 380); Hop(300); nextNightHop = now + 500; }
+                            return;
+                        }
+                        if (bedT > 0) { bedT = -now; defX = 0.3; defXv = 0; happyUntil = now + 800; }   // push!
+                        bed.X += (int)(9 * scale); MoveDeco(bed);
+                        if (bed.X > vs.Right + 10) { RemoveDeco(bed); bed = null; bedState = 0; bedForce = false; }
+                        return;
+                    }
             }
-            if (busyPlaying) { nightPhase = 0; return; }
-            if (nightPhase == 1)
-            {   // hop to the right edge and out
-                if (CenterX > vs.Right + 25 * scale) { nightPhase = 2; nightT = now; return; }
-                if (grounded && now > nextNightHop) { vx = 360; Hop(300); nextNightHop = now + 520; }
-                return;
-            }
-            if (nightPhase == 2)
-            {   // half a second away, then the pouf comes in from the edge, pushed by her
-                if (now - nightT < 600) return;
-                string own = OwnedPouf();
-                int w = DecoWidth(own) * scale;
-                nightPouf = new DecoPiece { Kind = own, X = vs.Right, Auto = true }; decos.Add(nightPouf);
-                nightPoufX = Math.Min(wa.Right, vs.Right) - w - 30 * scale; nightPhase = 4; nightT = now; nightDoneDay = DateTime.Now.DayOfYear;
-                return;
-            }
-            if (nightPhase == 4)
-            {   // the pouf slides in, she follows it
-                if (nightPouf.Back != null && nightPouf.X > nightPoufX) { nightPouf.X = Math.Max((int)nightPoufX, nightPouf.X - (int)(380 * 0.016 * scale)); MoveDeco(nightPouf); }
-                if (nightPouf.X <= nightPoufX + 1) nightPhase = 3;
-                if (grounded && now > nextNightHop && CenterX > nightPouf.X + 40 * scale) { vx = -320; Hop(260); nextNightHop = now + 520; }
-                return;
-            }
-            if (nightPhase == 3)
-            {   // hop into the pouf
-                double target = nightPoufX + 23 * scale;
-                if (Math.Abs(CenterX - target) < 5 * scale) { nightPhase = 5; vx = 0; nightT = now; forceSleep = true; return; }
-                if (grounded && now > nextNightHop) { double dir = Math.Sign(target - CenterX); vx = dir * Clamp(Math.Abs(target - CenterX) * 1.8, 120, 360); Hop(Math.Abs(target - CenterX) < 30 * scale ? 380 : 300); nextNightHop = now + 600; }
-                return;
-            }
-            if (nightPhase == 5 && nightT < now - 200 && !OnPouf && grounded && now - lastActivity > 6000) nightPhase = 0;   // taken out of it: she goes back later
         }
 
         // ---------------------------------------------------------- soap bubbles: you blow them with the wand, she pops them

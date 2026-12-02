@@ -86,6 +86,7 @@ namespace Pistache
                     Add("m_back", delegate { Go("root"); });
                     Add("douche", delegate { Close(); frog.StartShower(); });
                     if (frog.HasJet) Add("jet", delegate { Close(); frog.StartJet(); });
+                    Add("pouf_plain", delegate { Close(); frog.ToggleBed(); }).On = frog.BedOut;
                     var med = Add("m_pill", delegate { Close(); frog.GiveMedicine(); }); med.Count = p.Count("medicament"); med.Off = !p.Sick && med.Count <= 0;
                     Add("btn_book", delegate { Close(); frog.ShowCarnet(); });
                     break;
@@ -260,7 +261,7 @@ namespace Pistache
             new[] { "#Besoins (Tamagotchi)" }, new[] { "hungry1", "Petit creux (yeux mignons)" }, new[] { "hungry2", "Très faim (triste)" }, new[] { "hungry3", "Affamée (fâchée)" },
             new[] { "wantplay", "Joue avec moi !" }, new[] { "cravefood", "Envie : sauterelle" }, new[] { "cravedrag", "Envie : libellule" }, new[] { "cravecalin", "Envie : câlin" },
             new[] { "sickface", "Malade" }, new[] { "evolve", "Évolution (grandit)" }, new[] { "grumble", "Râle (après colère)" }, new[] { "neglected", "Délaissée (grise)" }, new[] { "dirty", "Sale (vraiment)" }, new[] { "grow", "Fête : nouvel âge" },
-            new[] { "#Bien-être" }, new[] { "water", "Boire de l'eau" }, new[] { "bed", "Aller dormir" }, new[] { "bed2", "Aller dormir (+1 h, fâchée)" }, new[] { "bedtime", "Coucher sur le pouf" }, new[] { "nightcap", "Bonnet de nuit" },
+            new[] { "#Bien-être" }, new[] { "water", "Boire de l'eau" }, new[] { "bed", "Aller dormir" }, new[] { "bed2", "Aller dormir (+1 h, fâchée)" }, new[] { "bedtime", "Coucher (elle va chercher son lit)" }, new[] { "putbed", "Poser / enlever le lit" }, new[] { "wakebed", "Réveil : repousse le lit" }, new[] { "nightcap", "Bonnet de nuit" },
             new[] { "battery", "Batterie faible" }, new[] { "music", "Danse (musique)" }, new[] { "sleep", "Dodo" },
             new[] { "#Humeurs" }, new[] { "love", "Câlin" }, new[] { "laugh", "Fou rire" }, new[] { "salto", "Salto" }, new[] { "annoyed", "Agacée" },
             new[] { "angry", "En colère" }, new[] { "grumpy", "Vexée (chute)" }, new[] { "panic", "Panique" }, new[] { "seasick", "Mal de mer" },

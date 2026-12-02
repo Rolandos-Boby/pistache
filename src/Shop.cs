@@ -87,7 +87,7 @@ namespace Pistache
             it = new ShopItem(5, "deco_edit", "MODE DÉCO", "m_palette", 0); it.Slot = "decoedit"; l.Add(it);
             string[][] decos = { new[] { "grass", "HERBE", "6" }, new[] { "flowers", "FLEURS", "8" }, new[] { "mushred", "CHAMPIGNON", "6" }, new[] { "mushyellow", "PETIT CÈPE", "6" }, new[] { "pebbles", "CAILLOUX", "4" },
                                  new[] { "pouf_plain", "POUF UNI", "0" }, new[] { "pouf_blue", "POUF BLEU", "30" }, new[] { "pouf_pink", "POUF ROSE", "30" }, new[] { "pouf_violet", "POUF VIOLET", "30" }, new[] { "pouf_yellow", "POUF JAUNE", "30" }, new[] { "pouf_green", "POUF VERT", "30" }, new[] { "pouf_red", "POUF ROUGE", "30" } };
-            foreach (var d in decos) { it = new ShopItem(d[0].StartsWith("pouf") ? 2 : 5, "deco_" + d[0], d[1], d[0].StartsWith("pouf") ? "pouf_" + d[0].Substring(5) : "deco_" + d[0], int.Parse(d[2])); it.Slot = "deco"; it.Value = d[0]; l.Add(it); }
+            foreach (var d in decos) { bool pouf = d[0].StartsWith("pouf"); it = new ShopItem(pouf ? 2 : 5, "deco_" + d[0], pouf ? d[1].Replace("POUF", "LIT") : d[1], pouf ? "pouf_" + d[0].Substring(5) : "deco_" + d[0], int.Parse(d[2])); it.Slot = pouf ? "bed" : "deco"; it.Value = d[0]; l.Add(it); }
             return l;
         }
         static string Up(string s) { return s.ToUpperInvariant().Replace("VERT ", "").Replace("TON ", ""); }
@@ -143,6 +143,7 @@ namespace Pistache
                 case "deco": case "decoedit": return false;
                 case "outfit": return (p.Outfit ?? "") == it.Value;
                 case "trampcolor": return (p.TrampColor ?? "") == it.Value;
+                case "bed": return (string.IsNullOrEmpty(p.Bed) ? "pouf_plain" : p.Bed) == it.Value;
                 case "group": case "back": return false;
                 case "mask": return (p.Mask ?? "") == it.Value;
             }
@@ -198,6 +199,7 @@ namespace Pistache
                 case "outfit": p.Outfit = it.Value; break;
                 case "mask": p.Mask = it.Value; break;
                 case "trampcolor": p.TrampColor = it.Value; frog.Redraw(); frog.RedrawToys(); break;
+                case "bed": p.Bed = it.Value; break;
             }
             p.Save(); flashId = it.Id; flashAt = now;
             if (it.Slot == "skin" || it.Slot == "pattern" || it.Slot == "patcolor" || it.Slot == "eyes" || it.Slot == "belly") frog.RefreshLook();

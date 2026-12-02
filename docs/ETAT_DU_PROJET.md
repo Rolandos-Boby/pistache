@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.13.0** (décembre 2026).
+Version actuelle : **0.14.0** (décembre 2026).
 
 ---
 
@@ -72,7 +72,9 @@ Version actuelle : **0.13.0** (décembre 2026).
 ### Interface
 - Clic droit : menu en arc (Manger, Jouer, Soins, Boutique, Réglages, avec sous-menus) + panneau des jauges, lisible même en ×2. Un second clic droit referme.
 - Icône dans la zone de notification : menu, activer/désactiver, réglages.
-- Réglages en onglets : Général, Comportement, Apparence, Tamagotchi, Claude, Mises à jour, Atelier (outil de test de toutes les animations).
+- Réglages en pixel art (src/Settings.cs, classe PixelSettings sur la base PixelBase) en onglets : Général (démarrage, visible, taille, place, apparence), Humeur, Bien-être, Tamagotchi, Claude, Mises à jour, Atelier (outil de test de toutes les animations).
+- Lit : la nuit (heure du coucher → 8 h), après 30 s sans rien elle va chercher son lit (le pouf choisi dans la boutique) et dort dedans ; une action qui démarre (message, Claude au travail, clic) la fait sortir et repousser le lit. Aussi posable depuis Soins ; clic droit dessus = l’enlever.
+- Plus de réaction à la musique de l’ordinateur.
 - Mises à jour automatiques depuis les releases GitHub (une fois par jour ou bouton « Vérifier »).
 - Installateur graphique (dossier au choix, droits admin seulement si nécessaire, icône bureau, menu Démarrer, lancement avec Windows, connexion Claude). Désinstallation propre depuis « Applications installées ».
 
@@ -89,14 +91,15 @@ Version actuelle : **0.13.0** (décembre 2026).
 | `src/Pet.cs` | Modèle Tamagotchi (jauges, pièces, objets, badges, croissance), sauvegardé dans `pet.ini`. |
 | `src/TamaUi.cs` | Couleurs (`Looks`), pommeau de douche, carnet de santé, boutique, fenêtre d'apparence / création. |
 | `src/Radial.cs` | Menu en arc du clic droit + panneau des jauges ; atelier d'animations (outil de dev). |
-| `src/Ui.cs` | Thème, contrôles « mignons », icône de notification, menu popup, choix du chapeau, fenêtre Réglages. |
+| `src/Ui.cs` | Thème, contrôles « mignons », icône de notification, menu popup, choix du chapeau. |
+| `src/Settings.cs` | Fenêtre Réglages en pixel art (PixelSettings). |
 | `src/Services.cs` | Réglages (`settings.ini`), lancement avec Windows, raccourcis, connexion des hooks Claude, mises à jour. |
 | `setup/Setup.cs` | Installateur graphique (contient `Pistache.exe` en ressource). |
 | `art/gen3.js` | Génère toutes les images (corps, yeux, bouches, 133 images × 5 niveaux de rougeur), l'icône et `assets/manifest.json`. |
 | `art/extras.js` | Chapeaux et petites images (bulles, icônes, confettis…). |
 | `art/props.js` | Jouets et icônes du menu (trampoline, panier, pommeau, manette, canard, jauges…). |
 | `art/ages.js` | Les 9 âges : proportions et décorations (pattes, sourcils, barbes, mèche). `gen3.js` produit une planche par âge (`assets/stageN.png`). |
-| `src/Deco.cs` | Tenues, décorations + mode déco, pouf et coucher, bulles de savon, frisbee. |
+| `src/Deco.cs` | Tenues, décorations + mode déco, lit (pouf) et routine du coucher, bulles de savon, frisbee. |
 | `src/Visitors.cs` | Visiteurs rares qui traversent le bas de l'écran (cadeau au clic). |
 | `src/PixelUi.cs` | Base des fenêtres pixel art (police, cadres, boutons réduire / fermer, glisser). |
 | `src/Book.cs` | Fiche de Pistache (santé, souvenirs, badges) en pixel art. |
@@ -151,6 +154,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.14.0 : réglages en pixel art, nouvelle routine du lit (30 s tranquille la nuit → elle va le chercher, une action → elle le repousse ; aussi dans Soins, clic droit = l’enlever), bassine corrigée (déplacement, bords, éclaboussures), plus de danse sur la musique.
 - 0.13.0 : casque audio quand elle écoute au micro, bassine d'eau (elle nage, vagues, splash), trampoline qui tombe au sol, clic droit = ranger un jouet, fiche de Pistache en pixel art (base commune PixelBase), confirmation avant chaque achat, pouf uni offert et poufs dans Soins, pièces dans l'atelier ; maquette des réglages en pixel art.
 - 0.12.2 : cabine d'essayage dans la boutique (Habits, Style : petite grenouille, essayer puis acheter/valider), balles et trampolines regroupés (couleurs de trampoline), pose de déco à la souris + mode « arranger » sans fenêtre, test du coucher qui marche toujours.
 - 0.12.1 : visiteurs rares (escargot, coccinelle, papillon, grillon) avec cadeau au clic ; réactions par insecte (sauterelle : mâche en sautillant, libellule : pirouette, dorée : yeux en étoiles).
