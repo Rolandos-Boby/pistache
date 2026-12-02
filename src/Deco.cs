@@ -273,62 +273,81 @@ namespace Pistache
             PlaceBed(x); bedState = 4; bedForce = true; lastActivity = Program.NowMs() - 31000;
         }
         void PlaceBed(int x) { bed = new DecoPiece { Kind = BedKind, X = x, Auto = true }; decos.Add(bed); bedTargetX = x; UpdateDecos(Program.NowMs(), true); }
-        void PushBedAway(long now) { if (bed == null) { bedState = 0; return; } bedState = 6; bedT = now; forceSleep = false; }
+        void PushBedAway(long now) { if (bed == null) { bedState = 0; return; } bedState = 6; bedT = now; bedJump = false; forceSleep = false; }
+        // while she does her bed routine, toys on the way (trampoline, tub) don't catch her
+        bool BedWalking { get { return bedState == 1 || bedState == 3 || bedState == 4 || bedState == 6; } }
+        bool bedJump; long bedJumpAt;
+        // one precise jump that lands at x (center of her body)
+        void JumpTo(double x, double v, long now) { double T = 2 * v / 2600.0; vx = (x - CenterX) / T; Hop(v); bedJump = true; bedJumpAt = now; }
         void UpdateNight(long now)
         {
             LoadDecos();
             if (bed != null && !decos.Contains(bed)) { bed = null; if (bedState != 1 && bedState != 2) bedState = 0; }   // removed with a right click
-            var wa = WorkArea(); var vs = SystemInformation.VirtualScreen;
-            bool toys = ballOn || showerOn || jetOn || bubblesOn || frisOn || inTub || tugging || hangPhase > 0 || tonguePhase > 0;
+            var vs = SystemInformation.VirtualScreen;
+            bool toys = ballOn || showerOn || jetOn || bubblesOn || frisOn || inTub || tugging || hangPhase > 0;
             // only something that STARTS counts (Claude already working when the bed is put down: she still naps)
             bool busyNow = claude.Busy || claude.Attention, newPrompt = claude.LastPromptMs != lastBedPrompt;
             bool asked = (busyNow && !bedPrevBusy) || newPrompt;
             bedPrevBusy = busyNow; lastBedPrompt = claude.LastPromptMs;
             bool night = IsNight || bedForce;
-            // something happens: she gets out of bed and pushes it away (listening / watching you type is fine)
-            if ((bedState >= 3 && bedState <= 5) && (asked || toys) && bed != null) { if (dragging || toys) { bedState = 0; } else PushBedAway(now); }
-            if (dragging && bedState != 6) { if (bedState == 1 || bedState == 2) bedState = 0; if (bedState >= 3 && bedState <= 5) bedState = 0; }
-            if (bedState != bedLogged) { Program.Log("bed state " + bedLogged + " -> " + bedState + (bed != null ? " bedX=" + bed.X + " vis=" + (bed.Back != null && bed.Back.Visible) : " nobed") + " cx=" + CenterX); bedLogged = bedState; }
+            if (dragging) { if (bedState >= 1 && bedState <= 5) { bedState = 0; forceSleep = false; } }   // taken out of her routine / her bed
+            // something happens: out of bed at once, and push it away (listening / watching you type is fine)
+            else if (bedState >= 3 && bedState <= 5 && bed != null && (asked || toys)) { if (toys) { bedState = 0; forceSleep = false; } else PushBedAway(now); }
+            if (bedState != bedLogged) { Program.Log("bed state " + bedLogged + " -> " + bedState + (bed != null ? " bedX=" + bed.X : " nobed") + " cx=" + CenterX); bedLogged = bedState; }
             switch (bedState)
             {
                 case 0:
                     if (!night || toys || dragging || !grounded || asked || (busyNow && bed == null) || now - lastActivity < 30000) return;
+                    bedJump = false;
                     if (bed != null) { bedTargetX = bed.X; bedState = 4; return; }                // her bed is already there: into it
                     bedState = 1; bedT = now; return;                                               // go and fetch it
-                case 1:   // hop to the right edge and out
-                    if (CenterX > vs.Right + 25 * scale) { bedState = 2; bedT = now; return; }
-                    if (grounded && now > nextNightHop) { vx = 360; Hop(300); nextNightHop = now + 520; }
+                case 1:   // hop to the right edge and out (and never stuck: after a few seconds she is out anyway)
+                    vx = Math.Max(vx, 380);
+                    if (CenterX > vs.Right + 25 * scale || now - bedT > 7000) { bedState = 2; bedT = now; px = Math.Max(px, vs.Right + 10); vx = 0; return; }
+                    if (grounded && now > nextNightHop) { Hop(300); nextNightHop = now + 480; }
                     return;
                 case 2:   // half a second away, then the bed comes in from the edge, pushed by her
-                    if (now - bedT < 600) return;
-                    bedTargetX = Math.Min(wa.Right, vs.Right) - BED_W * scale - 30 * scale;
-                    PlaceBed(vs.Right); bed.X = vs.Right; bedState = 3; bedT = now; return;
-                case 3:   // the bed slides in, she follows it
-                    if (bed.X > bedTargetX) { bed.X = Math.Max((int)bedTargetX, bed.X - (int)(6 * scale)); MoveDeco(bed); }
-                    if (grounded && now > nextNightHop && CenterX > bed.X + 40 * scale) { vx = -320; Hop(260); nextNightHop = now + 520; }
-                    if (bed.X <= bedTargetX + 1) bedState = 4;
-                    return;
-                case 4:   // hop into it, right in the middle
                     {
-                        double target = bed.X + BED_W * scale / 2.0;
-                        if (Math.Abs(CenterX - target) < 4 * scale && grounded) { px = target - (FX + 20) * scale; bedState = 5; vx = 0; bedT = now; forceSleep = true; return; }
-                        if (grounded && now > nextNightHop) { double dir = Math.Sign(target - CenterX); vx = dir * Clamp(Math.Abs(target - CenterX) * 1.8, 120, 360); Hop(Math.Abs(target - CenterX) < 30 * scale ? 380 : 300); nextNightHop = now + 600; }
+                        if (now - bedT < 600) return;
+                        var ws = Screen.FromPoint(new Point(vs.Right - 1, Math.Max(vs.Top, Math.Min(vs.Bottom - 1, (int)py)))).WorkingArea;
+                        PlaceBed(vs.Right);
+                        bedTargetX = ws.Right - BED_W * scale - 40 * scale;
+                        bedState = 3; bedT = now; return;
+                    }
+                case 3:   // the bed slides in, she follows it
+                    if (bed.X > bedTargetX) { bed.X = Math.Max((int)bedTargetX, bed.X - (int)(3 * scale)); MoveDeco(bed); }
+                    { double behind = bed.X + (BED_W + 10) * scale; px += (behind - CenterX) * 0.3; vx = 0; }   // right behind it, pushing
+                    if (grounded && now > nextNightHop) { Hop(160); nextNightHop = now + 420; }
+                    if (bed.X <= bedTargetX + 1) { bedState = 4; bedJump = false; nextNightHop = now + 300; }
+                    return;
+                case 4:   // into it: hops closer, then one jump right into the middle
+                    {
+                        double target = bed.X + BED_W * scale / 2.0, d = target - CenterX;
+                        if (bedJump) { if (grounded && now - bedJumpAt > 150) { bedJump = false; bedState = 5; bedT = now; vx = 0; forceSleep = true; } return; }
+                        if (!grounded || now < nextNightHop) return;
+                        if (Math.Abs(d) < 70 * scale) JumpTo(target, 620, now);
+                        else { vx = Math.Sign(d) * 340; Hop(300); nextNightHop = now + 520; }
                         return;
                     }
-                case 5:   // sleeping in her bed; taken out of it: she will come back after 30 s of calm
-                    if (!OnPouf && grounded && now - bedT > 1500) { bedState = 0; forceSleep = false; }
-                    else if (OnPouf) { double target = bed.X + BED_W * scale / 2.0; px += (target - CenterX) * 0.2; }   // stays centered
-                    return;
-                case 6:   // out of bed: to the left side of it, then a little push sends it away
+                case 5:   // in her bed: settles right in the middle, cosy, and sleeps
                     {
-                        double side = bed.X - 14 * scale;
-                        if (now - bedT < 4000 && Math.Abs(CenterX - side) > 6 * scale)
+                        double target = bed.X + BED_W * scale / 2.0;
+                        if (!grounded) return;
+                        if (Math.Abs(target - CenterX) > 30 * scale && now - bedT > 1500) { bedState = 0; forceSleep = false; return; }   // not in it any more
+                        px += (target - CenterX) * 0.3; vx = 0; angle = 0;
+                        return;
+                    }
+                case 6:   // out of bed: one jump to the left side of it, then a little push sends it away
+                    {
+                        double side = bed.X - 12 * scale;
+                        if (bedT > 0)
                         {
-                            if (grounded && now > nextNightHop) { double dir = Math.Sign(side - CenterX); vx = dir * Clamp(Math.Abs(side - CenterX) * 2, 140, 380); Hop(300); nextNightHop = now + 500; }
-                            return;
+                            if (!bedJump) { if (grounded) JumpTo(side, 520, now); return; }
+                            if (!grounded || now - bedJumpAt < 150) return;
+                            bedJump = false; bedT = -now; defX = 0.35; defXv = 0; vx = 0; happyUntil = now + 700;   // push!
                         }
-                        if (bedT > 0) { bedT = -now; defX = 0.3; defXv = 0; happyUntil = now + 800; }   // push!
-                        bed.X += (int)(9 * scale); MoveDeco(bed);
+                        double sp = Math.Min(16, 4 + (now + bedT) / 40.0);                                          // it speeds up a little
+                        bed.X += (int)(sp * scale); MoveDeco(bed);
                         if (bed.X > vs.Right + 10) { RemoveDeco(bed); bed = null; bedState = 0; bedForce = false; }
                         return;
                     }

@@ -56,8 +56,9 @@ namespace Pistache
             // it always falls down onto the floor (bottom of the screen)
             var wa = Screen.FromPoint(new Point(S.TubX + TUB_W * scale / 2, Math.Max(0, S.TubY))).WorkingArea;
             double floor = wa.Bottom - TUB_H * scale;
-            if (!tubBack.Dragging && S.TubY < floor) { tubVy += 2600 * dt; S.TubY = (int)Math.Min(floor, S.TubY + tubVy * dt); if (S.TubY >= floor) { tubVy = 0; S.Save(); } }
-            else if (!tubBack.Dragging && S.TubY > floor) S.TubY = (int)floor;
+            bool falling = false;
+            if (!tubBack.Dragging && S.TubY < floor) { falling = true; tubVy += 2600 * dt; S.TubY = (int)Math.Min(floor, S.TubY + tubVy * dt); if (S.TubY >= floor) { tubVy = 0; S.Save(); tubScaleDrawn = -1; } }
+            else if (!tubBack.Dragging && S.TubY > floor) { S.TubY = (int)floor; tubScaleDrawn = -1; }
             // in the water: bobbing, paddling from side to side
             if (inTub)
             {
@@ -78,6 +79,7 @@ namespace Pistache
             else tubWave = Math.Max(0, tubWave - dt * 0.7);
             // draw (the waves move: redraw often)
             if (tubBack.Dragging) { Native.Move(tubFront, tubBack.Left, tubBack.Top); return; }
+            if (falling && tubBack.Visible && tubScaleDrawn == scale) { Native.Move(tubBack, S.TubX, S.TubY); Native.Move(tubFront, S.TubX, S.TubY); return; }
             if (tubScaleDrawn != scale || now - lastTubDraw > 60)
             {
                 lastTubDraw = now; tubScaleDrawn = scale;
@@ -93,10 +95,9 @@ namespace Pistache
         Bitmap TubBitmap(bool front, long now)
         {
             int s = scale, W = TUB_W, H = TUB_H;
-            var b = new Bitmap(W * s, H * s, PixelFormat.Format32bppArgb);
-            using (var g = Graphics.FromImage(b))
+            var small = new Bitmap(W, H, PixelFormat.Format32bppArgb);
             {
-                Action<int, int, int, int> px1 = delegate (int x, int y, int c, int a) { using (var br = new SolidBrush(System.Drawing.Color.FromArgb(a, (c >> 16) & 255, (c >> 8) & 255, c & 255))) g.FillRectangle(br, x * s, y * s, s, s); };
+                Action<int, int, int, int> px1 = delegate (int x, int y, int c, int a) { if (x >= 0 && y >= 0 && x < W && y < H) small.SetPixel(x, y, System.Drawing.Color.FromArgb(a, (c >> 16) & 255, (c >> 8) & 255, c & 255)); };
                 double cx = W / 2.0 - 0.5, ry = 5, rx = W / 2.0 - 1.5, rimY = 6;
                 Func<int, int, bool> inBody = delegate (int x, int y) { if (y < rimY || y > H - 2) return false; double t = (y - rimY) / (H - 2 - rimY); double half = rx - t * 4; return Math.Abs(x - cx) <= half; };
                 Func<int, int, double> ell = delegate (int x, int y) { return Math.Pow((x - cx) / rx, 2) + Math.Pow((y - rimY) / ry, 2); };
@@ -124,6 +125,9 @@ namespace Pistache
                 }
                 if (front) for (int x = 6; x < W - 6; x++) { double h = Math.Sin(x * 1.3) * 0.5 + 0.5; if (h > 0.85) px1(x, H - 9, 0x8DB8F0, 255); }   // a little shine on the front
             }
+            var b = new Bitmap(W * s, H * s, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(small, new Rectangle(0, 0, W * s, H * s)); }
+            small.Dispose();
             return b;
         }
     }

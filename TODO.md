@@ -68,6 +68,10 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Pouf uni offert ; poufs rangés dans Soins
 - ✅ Atelier : +10 / +100 / +1000 pièces, pièces illimitées
 
+## Fait en 0.14.1
+- ✅ Bassine : chute fluide (on déplace juste les fenêtres, dessin beaucoup plus léger)
+- ✅ Lit : elle sort vraiment de l’écran pour aller le chercher (jamais bloquée, trampoline et bassine ignorés pendant le trajet), le lit arrive bien sur l’écran, un saut précis au milieu puis elle se cale au centre ; message à Claude → un saut à gauche du lit, une poussée, le lit part, elle réfléchit
+
 ## Fait en 0.14.0
 - ✅ Réglages en pixel art (sans cadre, onglets Général, Humeur, Bien-être, Tamagotchi, Claude, Mises à jour, Atelier ; défilement à la molette)
 - ✅ Lit (le pouf) : la nuit (heure du coucher → 8 h, 22 h par défaut), après 30 s tranquille elle va chercher son lit et dort dedans avec son bonnet ; elle reste au lit quand on tape ou parle ; dès qu’une action démarre (message à Claude, Claude se met au travail, clic pour ouvrir Claude) elle sort, va à gauche du lit et le repousse hors de l’écran

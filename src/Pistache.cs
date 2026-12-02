@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.14.0.0")]
-[assembly: AssemblyFileVersion("0.14.0.0")]
-[assembly: AssemblyInformationalVersion("0.14.0")]
+[assembly: AssemblyVersion("0.14.1.0")]
+[assembly: AssemblyFileVersion("0.14.1.0")]
+[assembly: AssemblyInformationalVersion("0.14.1")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.14.0";   // keep in sync with the assembly attributes above
+        public const string Version = "0.14.1";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)

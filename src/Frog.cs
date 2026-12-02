@@ -966,8 +966,8 @@ namespace Pistache
                 if (py < fallTopY) fallTopY = py;
                 FrogHoop(now);
                 HoopCheck(CenterX, prevFeet - FeetOffset + (FY + 20) * scale, py + (FY + 20) * scale, vy, false);
-                if (TubCatch(prevFeet, now)) return;
-                if (TrampolineBounce(prevFeet, now)) return;
+                if (!BedWalking && TubCatch(prevFeet, now)) return;
+                if (!BedWalking && TrampolineBounce(prevFeet, now)) return;
                 if (!leaving && bedState != 1 && bedState != 2 && (px < leftLimit || px > rightLimit))
                 {
                     px = px < leftLimit ? leftLimit : rightLimit;
