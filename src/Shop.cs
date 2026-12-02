@@ -34,6 +34,7 @@ namespace Pistache
             it = new ShopItem(1, "toy_ball", "BALLE", "ball", 0); it.Slot = "toy"; it.Value = "ball"; l.Add(it);
             it = new ShopItem(1, "toy_tramp", "TRAMPOLINE", "m_tramp", 0); it.Slot = "toy"; it.Value = "tramp"; l.Add(it);
             it = new ShopItem(1, "toy_hoop", "PANIER", "m_hoop", 0); it.Slot = "toy"; it.Value = "hoop"; l.Add(it);
+            it = new ShopItem(1, "toy_tub", "BASSINE", "m_tub", 0); it.Slot = "toy"; it.Value = "tub"; l.Add(it);
             string[][] balls = { new[] { "", "CLASSIQUE", "0" }, new[] { "beach", "PLAGE", "10" }, new[] { "tennis", "TENNIS", "8" }, new[] { "basket", "BASKET", "10" }, new[] { "foot", "FOOT", "10" }, new[] { "star", "ÉTOILE", "15" }, new[] { "frog", "GRENOUILLE", "18" } };
             it = new ShopItem(1, "grp_balls", "BALLES", "ball_beach", 0); it.Slot = "group"; it.Value = "balls"; l.Add(it);
             it = new ShopItem(1, "grp_tramp", "TRAMPOLINES", "m_tramp", 0); it.Slot = "group"; it.Value = "tramp"; l.Add(it);
@@ -85,8 +86,8 @@ namespace Pistache
             // shelf 5: decorations (placed along the bottom of the screen; she stands behind them)
             it = new ShopItem(5, "deco_edit", "MODE DÉCO", "m_palette", 0); it.Slot = "decoedit"; l.Add(it);
             string[][] decos = { new[] { "grass", "HERBE", "6" }, new[] { "flowers", "FLEURS", "8" }, new[] { "mushred", "CHAMPIGNON", "6" }, new[] { "mushyellow", "PETIT CÈPE", "6" }, new[] { "pebbles", "CAILLOUX", "4" },
-                                 new[] { "pouf_blue", "POUF BLEU", "30" }, new[] { "pouf_pink", "POUF ROSE", "30" }, new[] { "pouf_violet", "POUF VIOLET", "30" }, new[] { "pouf_yellow", "POUF JAUNE", "30" }, new[] { "pouf_green", "POUF VERT", "30" }, new[] { "pouf_red", "POUF ROUGE", "30" } };
-            foreach (var d in decos) { it = new ShopItem(5, "deco_" + d[0], d[1], d[0].StartsWith("pouf") ? "pouf_" + d[0].Substring(5) : "deco_" + d[0], int.Parse(d[2])); it.Slot = "deco"; it.Value = d[0]; l.Add(it); }
+                                 new[] { "pouf_plain", "POUF UNI", "0" }, new[] { "pouf_blue", "POUF BLEU", "30" }, new[] { "pouf_pink", "POUF ROSE", "30" }, new[] { "pouf_violet", "POUF VIOLET", "30" }, new[] { "pouf_yellow", "POUF JAUNE", "30" }, new[] { "pouf_green", "POUF VERT", "30" }, new[] { "pouf_red", "POUF ROUGE", "30" } };
+            foreach (var d in decos) { it = new ShopItem(d[0].StartsWith("pouf") ? 2 : 5, "deco_" + d[0], d[1], d[0].StartsWith("pouf") ? "pouf_" + d[0].Substring(5) : "deco_" + d[0], int.Parse(d[2])); it.Slot = "deco"; it.Value = d[0]; l.Add(it); }
             return l;
         }
         static string Up(string s) { return s.ToUpperInvariant().Replace("VERT ", "").Replace("TON ", ""); }
@@ -97,82 +98,23 @@ namespace Pistache
         }
     }
 
-    class PixelShop : Form
+    class PixelShop : PixelBase
     {
-        const int W = 236, H = 170, S = 3;
-        FrogForm frog; List<ShopItem> items; int tab, page;
+        const int W = 236, H = 170;
+        List<ShopItem> items; int tab, page;
         long flashAt, shakeAt; string flashId, shakeId; Timer anim;
         Rectangle[] tabRects = new Rectangle[6]; List<KeyValuePair<Rectangle, ShopItem>> cards = new List<KeyValuePair<Rectangle, ShopItem>>();
-        string openGroup;
-        Rectangle prevRect, nextRect, closeRect = new Rectangle(W - 17, 6, 12, 12);
-        [DllImport("user32.dll")] static extern bool ReleaseCapture();
-        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, int wp, int lp);
-        protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ClassStyle |= 0x20000; return cp; } }   // soft shadow
-        static readonly Dictionary<char, string[]> PFont = new Dictionary<char, string[]> {
-            { '0', new[] { ".###.", "#..##", "#.#.#", "#.#.#", "#.#.#", "##..#", ".###." } },
-            { '1', new[] { "..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###." } },
-            { '2', new[] { ".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####" } },
-            { '3', new[] { "####.", "....#", "....#", ".###.", "....#", "....#", "####." } },
-            { '4', new[] { "...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#." } },
-            { '5', new[] { "#####", "#....", "####.", "....#", "....#", "#...#", ".###." } },
-            { '6', new[] { ".###.", "#....", "#....", "####.", "#...#", "#...#", ".###." } },
-            { '7', new[] { "#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.." } },
-            { '8', new[] { ".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###." } },
-            { '9', new[] { ".###.", "#...#", "#...#", ".####", "....#", "....#", ".###." } },
-            { 'A', new[] { ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" } },
-            { 'B', new[] { "####.", "#...#", "#...#", "####.", "#...#", "#...#", "####." } },
-            { 'C', new[] { ".###.", "#...#", "#....", "#....", "#....", "#...#", ".###." } },
-            { 'D', new[] { "####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####." } },
-            { 'E', new[] { "#####", "#....", "#....", "####.", "#....", "#....", "#####" } },
-            { 'F', new[] { "#####", "#....", "#....", "####.", "#....", "#....", "#...." } },
-            { 'G', new[] { ".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".####" } },
-            { 'H', new[] { "#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" } },
-            { 'I', new[] { ".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###." } },
-            { 'J', new[] { "..###", "...#.", "...#.", "...#.", "#..#.", "#..#.", ".##.." } },
-            { 'K', new[] { "#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#" } },
-            { 'L', new[] { "#....", "#....", "#....", "#....", "#....", "#....", "#####" } },
-            { 'M', new[] { "#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#" } },
-            { 'N', new[] { "#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#" } },
-            { 'O', new[] { ".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###." } },
-            { 'P', new[] { "####.", "#...#", "#...#", "####.", "#....", "#....", "#...." } },
-            { 'Q', new[] { ".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#" } },
-            { 'R', new[] { "####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#" } },
-            { 'S', new[] { ".####", "#....", "#....", ".###.", "....#", "....#", "####." } },
-            { 'T', new[] { "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.." } },
-            { 'U', new[] { "#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###." } },
-            { 'V', new[] { "#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.." } },
-            { 'W', new[] { "#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#" } },
-            { 'X', new[] { "#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#" } },
-            { 'Y', new[] { "#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.." } },
-            { 'Z', new[] { "#####", "....#", "...#.", "..#..", ".#...", "#....", "#####" } },
-            { 'É', new[] { "..#..", "#####", "#....", "####.", "#....", "#....", "#####" } },
-            { 'È', new[] { ".#...", "#####", "#....", "####.", "#....", "#....", "#####" } },
-            { 'À', new[] { ".#...", "..#..", ".###.", "#...#", "#####", "#...#", "#...#" } },
-            { 'Ê', new[] { ".#.#.", "#####", "#....", "####.", "#....", "#....", "#####" } },
-            { 'Ç', new[] { ".###.", "#...#", "#....", "#....", "#...#", ".###.", "..#.." } },
-            { ' ', new[] { ".....", ".....", ".....", ".....", ".....", ".....", "....." } },
-            { '\'', new[] { "..#..", "..#..", ".....", ".....", ".....", ".....", "....." } },
-            { ':', new[] { ".....", "..#..", ".....", ".....", ".....", "..#..", "....." } },
-            { '.', new[] { ".....", ".....", ".....", ".....", ".....", ".....", "..#.." } },
-            { '-', new[] { ".....", ".....", ".....", ".###.", ".....", ".....", "....." } },
-            { '!', new[] { "..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.." } },
-            { '+', new[] { ".....", "..#..", "..#..", "#####", "..#..", "..#..", "....." } },
-            { '<', new[] { "...#.", "..#..", ".#...", "#....", ".#...", "..#..", "...#." } },
-            { '>', new[] { ".#...", "..#..", "...#.", "....#", "...#.", "..#..", ".#..." } },
-            { '/', new[] { "....#", "....#", "...#.", "..#..", ".#...", "#....", "#...." } },
-            { 'Ô', new[] { ".#.#.", ".###.", "#...#", "#...#", "#...#", "#...#", ".###." } },
-        };
-
-        public PixelShop(FrogForm f, int category)
-        {
-            frog = f; tab = Math.Max(0, Math.Min(5, category));
+        string openGroup; ShopItem pendingBuy; bool pendingDraft; Rectangle yesRect, noRect;
+        Rectangle prevRect, nextRect, closeRect = new Rectangle(W - 17, 6, 12, 12), minRect = new Rectangle(W - 31, 6, 12, 12);
+        public PixelShop(FrogForm f, int category) : base(f, 236, 170)
+        { tab = Math.Max(0, Math.Min(5, category));
             items = Catalog.All(f.Spr);
             Text = "Boutique"; Icon = f.AppIcon;
             FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; ShowInTaskbar = true; KeyPreview = true;
             ClientSize = new Size(W * S, H * S); DoubleBuffered = true; BackColor = Color.FromArgb(247, 241, 220);
             // the hat she already wears counts as bought
             if (Catalog.All(f.Spr).Exists(i => i.Slot == "hat" && i.Value == f.S.Hat && i.Price > 0)) f.PetData.Add("own:hat_" + f.S.Hat, f.PetData.Count("own:hat_" + f.S.Hat) > 0 ? 0 : 1);
-            anim = new Timer { Interval = 40 }; anim.Tick += delegate { if (Program.NowMs() - Math.Max(flashAt, shakeAt) < 500) Invalidate(); };
+            anim = new Timer { Interval = 40 }; anim.Tick += delegate { if (Program.NowMs() - Math.Max(flashAt, shakeAt) < 500 || ((tab == 3 || tab == 4) && DraftChanged() && Program.NowMs() % 400 < 45)) Invalidate(); };
             anim.Start();
         }
         public void ShowTab(int category) { tab = Math.Max(0, Math.Min(5, category)); page = 0; openGroup = null; ResetDraft(); Invalidate(); }
@@ -206,7 +148,9 @@ namespace Pistache
             }
             return false;
         }
-        void Pick(ShopItem it)
+        bool Costs(ShopItem it) { if (it.Soon || it.Slot == "group" || it.Slot == "back" || it.Slot == "decoedit" || it.Slot == "toy") return false; if (it.Consumable) return true; if (it.Slot == "deco") return frog.PetData.Count("own:" + it.Id) <= frog.DecoPlaced(it.Value) && it.Price > 0; return !Owned(it) && it.Price > 0; }
+        void Pick(ShopItem it) { if (Costs(it) && pendingBuy != it) { pendingBuy = it; pendingDraft = false; return; } pendingBuy = null; DoPick(it); }
+        void DoPick(ShopItem it)
         {
             var p = frog.PetData; long now = Program.NowMs();
             if (it.Soon) { shakeId = it.Id; shakeAt = now; return; }
@@ -221,7 +165,7 @@ namespace Pistache
             if (it.Slot == "toy")
             {   // the toys are offered: a click takes them out
                 Close();
-                if (it.Value == "ball") frog.PlayBall(); else if (it.Value == "tramp" && !frog.TrampolineOn) frog.ToggleTrampoline(); else if (it.Value == "hoop" && !frog.HoopOn) frog.ToggleHoop();
+                if (it.Value == "ball") frog.PlayBall(); else if (it.Value == "tramp" && !frog.TrampolineOn) frog.ToggleTrampoline(); else if (it.Value == "hoop" && !frog.HoopOn) frog.ToggleHoop(); else if (it.Value == "tub" && !frog.TubOn) frog.ToggleTub();
                 return;
             }
             if (it.Slot == "tool" && Owned(it)) { Close(); if (it.Value == "jet") frog.StartJet(); else if (it.Value == "wand") frog.StartBubbles(); else if (it.Value == "frisbee") frog.PlayFrisbee(); return; }
@@ -314,7 +258,8 @@ namespace Pistache
             cancelRect = new Rectangle(4, 156, 44, 12); validRect = new Rectangle(49, 156, 44, 12);
             Box(cancelRect.X, cancelRect.Y, cancelRect.Width, cancelRect.Height, 0xE9E0BE, 0xC9BC8E, 2); PText("ANNULER", cancelRect.X + 1, cancelRect.Y + 3, 0x8A7E5A, 0);
             bool flash = flashId == "total" && now - flashAt < 400;
-            Box(validRect.X, validRect.Y, validRect.Width, validRect.Height, changed ? (flash ? 0x4E9A3C : 0x7BC043) : 0xB9B39C, changed ? 0x4E9A3C : 0xA8A08A, 2);
+            bool pulse = changed && (now / 400) % 2 == 0;
+            Box(validRect.X, validRect.Y, validRect.Width, validRect.Height, changed ? (flash ? 0x4E9A3C : pulse ? 0x9BD36A : 0x7BC043) : 0xB9B39C, changed ? 0x2F6B3A : 0xA8A08A, 2);
             PText(total > 0 ? "ACHETER" : "VALIDER", validRect.X + (total > 0 ? 0 : 0) + 1, validRect.Y + 3, 0xFFFFFF, 0);
             // sub-shelves
             string[] slots = style ? FitStyle : FitHabits;
@@ -385,7 +330,7 @@ namespace Pistache
             if (fPrevRect.Contains(pt) && fitPage > 0) { fitPage--; return true; }
             if (fNextRect.Contains(pt)) { fitPage++; return true; }
             if (cancelRect.Contains(pt)) { ResetDraft(); return true; }
-            if (validRect.Contains(pt)) { if (DraftChanged()) Validate(); return true; }
+            if (validRect.Contains(pt)) { if (DraftChanged()) { if (DraftTotal() > 0) { pendingDraft = true; pendingBuy = null; } else Validate(); } return true; }
             foreach (var c in cells) if (c.Key.Contains(pt)) { draft[c.Value.Slot] = c.Value.Value; return true; }
             return false;
         }
@@ -394,12 +339,19 @@ namespace Pistache
         protected override void OnMouseDown(MouseEventArgs e)
         {   // drag the window by its green header
             var pt = new Point(e.X / S, e.Y / S);
-            if (e.Button == MouseButtons.Left && pt.Y < 22 && !closeRect.Contains(pt)) { ReleaseCapture(); SendMessage(Handle, 0xA1, 2, 0); }
+            if (e.Button == MouseButtons.Left && pt.Y < 22 && !closeRect.Contains(pt) && !minRect.Contains(pt)) DragWindow();
         }
         protected override void OnMouseUp(MouseEventArgs e)
         {
             var pt = new Point(e.X / S, e.Y / S);
             if (closeRect.Contains(pt)) { Close(); return; }
+            if (minRect.Contains(pt)) { WindowState = FormWindowState.Minimized; return; }
+            if (pendingBuy != null || pendingDraft)
+            {   // the little confirmation
+                if (yesRect.Contains(pt)) { if (pendingDraft) { pendingDraft = false; Validate(); } else { var it = pendingBuy; pendingBuy = null; DoPick(it); } }
+                else { pendingBuy = null; pendingDraft = false; }
+                Invalidate(); return;
+            }
             for (int i = 0; i < 6; i++) if (tabRects[i].Contains(pt)) { tab = i; page = 0; openGroup = null; fitSub = 0; fitPage = 0; Invalidate(); return; }
             if ((tab == 3 || tab == 4) && ClickFitting(pt)) { Invalidate(); return; }
             if (prevRect.Contains(pt) && page > 0) { page--; Invalidate(); return; }
@@ -408,96 +360,12 @@ namespace Pistache
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            var pt = new Point(e.X / S, e.Y / S); bool hand = prevRect.Contains(pt) || nextRect.Contains(pt) || closeRect.Contains(pt);
+            var pt = new Point(e.X / S, e.Y / S); bool hand = prevRect.Contains(pt) || nextRect.Contains(pt) || closeRect.Contains(pt) || minRect.Contains(pt);
             foreach (var r in tabRects) if (r.Contains(pt)) hand = true;
             foreach (var c in cards) if (c.Key.Contains(pt)) hand = true;
             Cursor = hand ? Cursors.Hand : Cursors.Default;
         }
 
-        // ------------------------------------------------------------ drawing (1 pixel = S screen pixels)
-        int[] px; int pw, ph;
-        void Set(int x, int y, int c) { if (x >= 0 && y >= 0 && x < pw && y < ph) px[y * pw + x] = c; }
-        static int Rgb(int c) { return unchecked((int)0xFF000000) | c; }
-        void Box(int x, int y, int w, int h, int fill, int line, int r)
-        {
-            for (int yy = y; yy < y + h; yy++) for (int xx = x; xx < x + w; xx++)
-            {
-                int cx = xx < x + r ? x + r : xx >= x + w - r ? x + w - r - 1 : xx, cy = yy < y + r ? y + r : yy >= y + h - r ? y + h - r - 1 : yy;
-                double d = Math.Sqrt((xx - cx) * (xx - cx) + (yy - cy) * (yy - cy)); if (d > r + 0.3) continue;
-                bool edge = xx == x || yy == y || xx == x + w - 1 || yy == y + h - 1 || d > r - 0.7;
-                Set(xx, yy, Rgb(edge ? line : fill));
-            }
-        }
-        int PText(string s, int x, int y, int color, int shadow)
-        {
-            foreach (char ch0 in s.ToUpperInvariant())
-            {
-                char ch = ch0 == 'Ë' ? 'E' : ch0 == 'Î' ? 'I' : ch0 == 'Û' || ch0 == 'Ù' ? 'U' : ch0 == 'Â' ? 'A' : ch0;
-                string[] gl; if (!PFont.TryGetValue(ch, out gl)) gl = PFont[' '];
-                for (int dy = 0; dy < 7; dy++) for (int dx = 0; dx < 5; dx++) if (gl[dy][dx] == '#')
-                {
-                    if (shadow != 0) Set(x + dx + 1, y + dy + 1, Rgb(shadow));
-                    Set(x + dx, y + dy, Rgb(color));
-                }
-                x += 6;
-            }
-            return x;
-        }
-        static int TextW(string s) { return s.Length * 6 - 1; }
-        // an overlay sprite copied pixel by pixel (optionally twice as big)
-        void Sprite(Bitmap sheet, Rectangle r, int x, int y, int z, bool dim)
-        {
-            for (int yy = 0; yy < r.Height; yy++) for (int xx = 0; xx < r.Width; xx++)
-            {
-                var c = sheet.GetPixel(r.X + xx, r.Y + yy); if (c.A < 128) continue;
-                int v = c.ToArgb() & 0xFFFFFF;
-                if (dim) { int g = ((v >> 16 & 255) + (v >> 8 & 255) + (v & 255)) / 3; g = 150 + g / 3; v = (g << 16) | (g << 8) | g; }
-                for (int a = 0; a < z; a++) for (int b = 0; b < z; b++) Set(x + xx * z + a, y + yy * z + b, Rgb(v));
-            }
-        }
-        void PIcon(string key, int cx, int cy, int maxW, int maxH, bool dim)
-        {
-            var spr = frog.Spr; Rectangle r;
-            if (key.StartsWith("hat:")) { if (spr.Hats.TryGetValue(key.Substring(4), out r)) Sprite(spr.HatSheet, r, cx - r.Width / 2, cy - r.Height / 2, 1, dim); return; }
-            if (key.StartsWith("gl:")) { Glasses(key.Substring(3), cx, cy, dim); return; }
-            if (key.StartsWith("fit:"))
-            {   // a small picture of her wearing it
-                string k = key.Substring(4);
-                using (var b = frog.OutfitPreview(k == "mask" ? "" : k, k == "mask" ? "hero" : "")) { int y0 = k == "mask" ? 5 : 14; for (int y = 0; y < 22; y++) for (int x = 4; x < 36; x++) { var c = b.GetPixel(x, y0 + y); if (c.A > 128) Set(cx - 16 + x - 4, cy - 11 + y, c.ToArgb()); } }
-                return;
-            }
-            if (key.StartsWith("sw:")) { Swatch(int.Parse(key.Substring(3)), -1, cx, cy); return; }
-            if (key.StartsWith("pat:")) { Swatch(Looks.Skin(0)[2], int.Parse(key.Substring(4)), cx, cy); return; }
-            if (key.StartsWith("size:")) { int k = int.Parse(key.Substring(5)); Rectangle br = frog.Spr.Overlays["ball"]; Sprite(frog.Spr.Over, br, cx - br.Width * (k == 2 ? 2 : 1) / 2, cy - br.Height * (k == 2 ? 2 : 1) / 2 + (k == 0 ? 2 : 0), k == 2 ? 2 : 1, false); return; }
-            if (!spr.Overlays.TryGetValue(key, out r)) return;
-            int z = r.Width * 2 <= maxW && r.Height * 2 <= maxH ? 2 : 1;
-            Sprite(spr.Over, r, cx - r.Width * z / 2, cy - r.Height * z / 2, z, dim);
-        }
-        // a round colour sample (and the pattern on it)
-        void Swatch(int color, int pattern, int cx, int cy)
-        {
-            for (int y = -9; y <= 9; y++) for (int x = -9; x <= 9; x++)
-            {
-                double d = Math.Sqrt((x + 0.5) * (x + 0.5) + (y + 0.5) * (y + 0.5)); if (d > 9) continue;
-                int c = d > 8 ? 0x0E0D15 : color;
-                if (d <= 8 && pattern > 0 && Looks.InPattern(pattern, x + 20, y + 22)) c = 0x2F6B3A;
-                if (d <= 8 && x < -2 && y < -2 && d > 5 && d < 6.5) c = 0xFFFFFF;
-                Set(cx + x, cy + y, Rgb(c));
-            }
-        }
-        void Glasses(string kind, int cx, int cy, bool dim)
-        {
-            if (kind == "none") { PText("X", cx - 2, cy - 3, 0xB0A890, 0); return; }
-            int frame = kind == "red" ? 0xD8343F : 0x0E0D15, lens = kind == "sun" ? 0x2A2A33 : 0xBFE6F7;
-            if (dim) { frame = 0xA8A08A; lens = 0xD9D4C4; }
-            foreach (int ex in new[] { cx - 7, cx + 7 })
-                for (int y = -6; y <= 6; y++) for (int x = -6; x <= 6; x++)
-                {
-                    double d = Math.Sqrt((x + 0.5) * (x + 0.5) + (y + 0.5) * (y + 0.5));
-                    if (d >= 4.3 && d < 5.5) Set(ex + x, cy + y, Rgb(frame)); else if (d < 4.3 && (kind == "sun" || (x + y) % 4 == 0 && y < 0)) Set(ex + x, cy + y, Rgb(lens));
-                }
-            for (int x = cx - 2; x <= cx + 1; x++) Set(x, cy - 1, Rgb(frame));
-        }
         protected override void OnPaint(PaintEventArgs e)
         {
             pw = W; ph = H; px = new int[W * H];
@@ -509,8 +377,8 @@ namespace Pistache
             { var src = frog.Spr.FrameRect("happy_0"); var sheet = frog.Spr.Sheets[0]; for (int y = 6; y < 24; y++) for (int x = 4; x < 36; x++) { var c = sheet.GetPixel(src.X + x, src.Y + y); if (c.A > 128) Set(x - 1, y - 3, c.ToArgb()); } }
             PText("BOUTIQUE", 40, 8, 0xFFFFFF, 0x2F6B3A);
             string coins = p.Coins.ToString();
-            PIcon("coin", W - 30 - TextW(coins) - 8, 11, 10, 10, false); PText(coins, W - 28 - TextW(coins), 8, 0xFFFFFF, 0x2F6B3A);
-            Box(closeRect.X, closeRect.Y, closeRect.Width, closeRect.Height, 0xE0574A, 0xAE2B32, 2); PText("X", closeRect.X + 4, closeRect.Y + 3, 0xFFFFFF, 0);
+            PIcon("coin", W - 44 - TextW(coins) - 8, 11, 10, 10, false); PText(coins, W - 42 - TextW(coins), 8, 0xFFFFFF, 0x2F6B3A);
+            HeaderButtons(closeRect, minRect);
             // shelves
             for (int i = 0; i < 6; i++)
             {
@@ -520,7 +388,23 @@ namespace Pistache
                 PText(Catalog.Cats[i], x + (37 - TextW(Catalog.Cats[i])) / 2, 38, sel ? 0x2F6B3A : 0x8A7E5A, 0);
             }
             if (tab == 3 || tab == 4) PaintFitting(p, now); else PaintCards(p, now);
+            if (pendingBuy != null || pendingDraft) PaintConfirm(p);
             Blit(e);
+        }
+        // "Acheter … ?" with the price, Oui / Non
+        void PaintConfirm(Pet p)
+        {
+            for (int i = 0; i < px.Length; i++) if (i / pw > 22) { int c = px[i] & 0xFFFFFF; int r = (c >> 16) * 3 / 5, g = ((c >> 8) & 255) * 3 / 5, b = (c & 255) * 3 / 5; px[i] = Rgb((r << 16) | (g << 8) | b); }
+            int bw = 150, bh = 62, bx = (pw - bw) / 2, by = 60;
+            Box(bx, by, bw, bh, 0xFFFDF4, 0x2F6B3A, 4);
+            string name = pendingDraft ? "CES ARTICLES" : pendingBuy.Name; if (name.Length > 16) name = name.Substring(0, 16);
+            int price = pendingDraft ? DraftTotal() : pendingBuy.Price;
+            PText("ACHETER", bx + (bw - TextW("ACHETER")) / 2, by + 7, 0x34332C, 0);
+            PText(name + " ?", bx + (bw - TextW(name + " ?")) / 2, by + 18, 0x2F6B3A, 0);
+            string pr = price.ToString(); int w = 9 + TextW(pr); PIcon("coin", bx + bw / 2 - w / 2 + 3, by + 32, 6, 6, false); PText(pr, bx + bw / 2 - w / 2 + 9, by + 29, p.Coins < price ? 0xD8343F : 0x34332C, 0);
+            noRect = new Rectangle(bx + 18, by + 44, 50, 12); yesRect = new Rectangle(bx + bw - 68, by + 44, 50, 12);
+            Box(noRect.X, noRect.Y, noRect.Width, noRect.Height, 0xE9E0BE, 0xC9BC8E, 2); PText("NON", noRect.X + (50 - TextW("NON")) / 2, noRect.Y + 3, 0x8A7E5A, 0);
+            Box(yesRect.X, yesRect.Y, yesRect.Width, yesRect.Height, 0x7BC043, 0x4E9A3C, 2); PText("OUI", yesRect.X + (50 - TextW("OUI")) / 2, yesRect.Y + 3, 0xFFFFFF, 0);
         }
         void PaintCards(Pet p, long now)
         {
@@ -566,17 +450,6 @@ namespace Pistache
                 PText(pg, W / 2 - TextW(pg) / 2, 156, 0x8A7E5A, 0);
                 if (page > 0) { prevRect = new Rectangle(W / 2 - 40, 154, 14, 11); Box(prevRect.X, prevRect.Y, 14, 11, 0x7BC043, 0x4E9A3C, 2); PText("<", prevRect.X + 4, prevRect.Y + 2, 0xFFFFFF, 0); }
                 if (page < pages - 1) { nextRect = new Rectangle(W / 2 + 26, 154, 14, 11); Box(nextRect.X, nextRect.Y, 14, 11, 0x7BC043, 0x4E9A3C, 2); PText(">", nextRect.X + 4, nextRect.Y + 2, 0xFFFFFF, 0); }
-            }
-        }
-        void Blit(PaintEventArgs e)
-        {
-            using (var bmp = new Bitmap(W, H, PixelFormat.Format32bppArgb))
-            {
-                var bd = bmp.LockBits(new Rectangle(0, 0, W, H), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
-                for (int i = 0; i < px.Length; i++) if (px[i] == 0) px[i] = Rgb(0xF4F1EA);
-                Marshal.Copy(px, 0, bd.Scan0, px.Length); bmp.UnlockBits(bd);
-                var g = e.Graphics; g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                g.DrawImage(bmp, new Rectangle(0, 0, W * S, H * S));
             }
         }
     }

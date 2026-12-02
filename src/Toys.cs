@@ -31,6 +31,7 @@ namespace Pistache
             if (ballForm == null) ballForm = new BallForm(this);
             ballForm.Place(bx, by, scale, Spr, bAngle); ballForm.Show(); ballForm.SetHeld(true);
         }
+        public void PutBallAway() { EndBall(); }
         void EndBall()
         {
             if (tugging) TugLetGo(Program.NowMs());
@@ -237,7 +238,7 @@ namespace Pistache
         }
 
         // ---------------------------------------------------------- trampoline (moved where you want)
-        PropForm trampForm; int trampScale; long trampPressUntil; bool trampPressed; int bounceCount;
+        double trampVy; PropForm trampForm; int trampScale; long trampPressUntil; bool trampPressed; int bounceCount;
         bool trampFun, upsideDown; double trampRotFrom, trampRotTo; long trampAirStart, trampAirDur; int trickDir = 1;
         const int TRAMP_W = 70, TRAMP_H = 19;
         double TrampSurface { get { return S.TrampY + 5 * scale; } }
@@ -417,7 +418,15 @@ namespace Pistache
                 {
                     trampForm = new PropForm(Spr);
                     trampForm.Dragged += delegate (Point p) { S.TrampX = p.X; S.TrampY = p.Y; };
-                    trampForm.Dropped += delegate (Point p) { S.TrampX = p.X; S.TrampY = p.Y; S.Save(); };
+                    trampForm.Dropped += delegate (Point p) { S.TrampX = p.X; S.TrampY = p.Y; trampVy = 0; S.Save(); };
+                    trampForm.Removed += delegate { ToggleTrampoline(); };
+                }
+                var twa = Screen.FromPoint(new Point(S.TrampX + TRAMP_W * scale / 2, Math.Max(0, S.TrampY))).WorkingArea; int tfloor = twa.Bottom - TRAMP_H * scale;
+                if (!trampForm.Dragging && S.TrampY != tfloor)
+                {
+                    if (S.TrampY < tfloor) { trampVy += 2600 * 0.016; S.TrampY = (int)Math.Min(tfloor, S.TrampY + trampVy * 0.016); if (S.TrampY >= tfloor) { trampVy = 0; trampPressUntil = now + 120; S.Save(); } }
+                    else S.TrampY = tfloor;
+                    Native.Move(trampForm, S.TrampX, S.TrampY);
                 }
                 bool pressed = trampPressUntil > now;
                 if (force || !trampForm.Visible || pressed != trampPressed || trampScale != scale)
@@ -435,6 +444,7 @@ namespace Pistache
                 {
                     hoopForm = new PropForm(Spr); hoopFront = new HoopFront();
                     hoopForm.Grabbed += delegate { hoopDragging = true; };
+                    hoopForm.Removed += delegate { ToggleHoop(); };
                     hoopForm.Dragged += delegate (Point p)
                     {
                         var scr = Screen.FromPoint(new Point(p.X + HOOP_W * scale / 2, p.Y)).Bounds;
@@ -492,6 +502,8 @@ namespace Pistache
             if (wandForm != null && wandForm.Visible) wandForm.Hide();
             if (frisForm != null && frisForm.Visible) frisForm.Hide();
             if (visForm != null && visForm.Visible) visForm.Hide();
+            if (tubBack != null && tubBack.Visible) tubBack.Hide();
+            if (tubFront != null && tubFront.Visible) tubFront.Hide();
         }
     }
 
@@ -542,14 +554,15 @@ namespace Pistache
     // ------------------------------------------------------------------ a toy you can pick up and move (trampoline, hoop)
     class PropForm : Form
     {
-        public event Action<Point> Dragged, Dropped; public event Action Grabbed;
+        public event Action<Point> Dragged, Dropped; public event Action Grabbed, Removed;
         bool down; Point grabAt;
+        public bool Dragging { get { return down; } }
         Cursor open, grab;
         public PropForm(Sprites spr) { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; open = spr.OpenHand; grab = spr.GrabHand; Cursor = open; }
         protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOPMOST; return cp; } }
         protected override bool ShowWithoutActivation { get { return true; } }
         public void SetImage(Bitmap b, int x, int y) { Native.Present(this, b, x, y); if (Width != b.Width || Height != b.Height) Size = b.Size; }
-        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; down = true; grabAt = e.Location; Cursor = grab; if (Grabbed != null) Grabbed(); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Right) { if (Removed != null) Removed(); return; } if (e.Button != MouseButtons.Left) return; down = true; grabAt = e.Location; Cursor = grab; if (Grabbed != null) Grabbed(); }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             if (!down) return;
@@ -643,7 +656,8 @@ namespace Pistache
             }
             else if (!down) Native.Move(this, (int)cx - Width / 2, (int)cy - Height / 2);
         }
-        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; down = true; grab = e.Location; trail.Clear(); if (Grabbed != null) Grabbed(); else frog.BallGrab(); }
+        public event Action RightClicked;
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Right) { if (RightClicked != null) RightClicked(); else frog.PutBallAway(); return; } if (e.Button != MouseButtons.Left) return; down = true; grab = e.Location; trail.Clear(); if (Grabbed != null) Grabbed(); else frog.BallGrab(); }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             if (!down) return;

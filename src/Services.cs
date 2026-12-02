@@ -26,6 +26,7 @@ namespace Pistache
         public long LastUpdateCheck;
         public bool Trampoline, Hoop, HoopRight = true;
         public int TrampX, TrampY, HoopX, HoopY, TrampSize, HoopSize;
+        public bool DevInfinite, Tub; public int DevCoinsBackup, TubX, TubY;
         public bool WaterOn = true, BedOn = true; public int WaterEvery = 45, BedHour = 23, Lifespan = 7;   // minutes, hour (24 = midnight…), days
 
         static string FilePath { get { return Path.Combine(Program.DataDir, "settings.ini"); } }
@@ -68,6 +69,11 @@ namespace Pistache
                         case "hoopX": s.HoopX = int.Parse(v); break;
                         case "hoopY": s.HoopY = int.Parse(v); break;
                         case "trampSize": s.TrampSize = int.Parse(v); break;
+                        case "tub": s.Tub = v == "1"; break;
+                        case "tubX": s.TubX = int.Parse(v); break;
+                        case "tubY": s.TubY = int.Parse(v); break;
+                        case "devInfinite": s.DevInfinite = v == "1"; break;
+                        case "devCoinsBackup": s.DevCoinsBackup = int.Parse(v); break;
                         case "waterOn": s.WaterOn = v == "1"; break;
                         case "bedOn": s.BedOn = v == "1"; break;
                         case "waterEvery": s.WaterEvery = Math.Max(15, Math.Min(180, int.Parse(v))); break;
@@ -106,6 +112,7 @@ namespace Pistache
                 sb.Append("trampoline=").Append(Trampoline ? 1 : 0).Append("\r\n").Append("trampX=").Append(TrampX).Append("\r\n").Append("trampY=").Append(TrampY).Append("\r\n");
                 sb.Append("hoop=").Append(Hoop ? 1 : 0).Append("\r\n").Append("hoopRight=").Append(HoopRight ? 1 : 0).Append("\r\n").Append("hoopX=").Append(HoopX).Append("\r\n").Append("hoopY=").Append(HoopY).Append("\r\n");
                 sb.Append("waterOn=").Append(WaterOn ? 1 : 0).Append("\r\n").Append("bedOn=").Append(BedOn ? 1 : 0).Append("\r\n").Append("waterEvery=").Append(WaterEvery).Append("\r\n").Append("bedHour=").Append(BedHour).Append("\r\n").Append("lifespan=").Append(Lifespan).Append("\r\n");
+                sb.Append("tub=").Append(Tub ? 1 : 0).Append("\r\n").Append("tubX=").Append(TubX).Append("\r\n").Append("tubY=").Append(TubY).Append("\r\n").Append("devInfinite=").Append(DevInfinite ? 1 : 0).Append("\r\n").Append("devCoinsBackup=").Append(DevCoinsBackup).Append("\r\n");
                 sb.Append("trampSize=").Append(TrampSize).Append("\r\n").Append("hoopSize=").Append(HoopSize).Append("\r\n");
                 File.WriteAllText(FilePath, sb.ToString());
             }

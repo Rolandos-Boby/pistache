@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.12.2.0")]
-[assembly: AssemblyFileVersion("0.12.2.0")]
-[assembly: AssemblyInformationalVersion("0.12.2")]
+[assembly: AssemblyVersion("0.13.0.0")]
+[assembly: AssemblyFileVersion("0.13.0.0")]
+[assembly: AssemblyInformationalVersion("0.13.0")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.12.2";   // keep in sync with the assembly attributes above
+        public const string Version = "0.13.0";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -90,6 +90,7 @@ namespace Pistache
                 using (var ob = new Bitmap(4 * 84, 84)) { using (var g = Graphics.FromImage(ob)) { g.Clear(Color.FromArgb(244, 241, 234)); g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half; string[][] fits = { new[] { "tux", "" }, new[] { "overalls", "" }, new[] { "lei", "" }, new[] { "", "hero" } }; for (int i = 0; i < 4; i++) using (var pb = frog.OutfitPreview(fits[i][0], fits[i][1])) g.DrawImage(pb, new Rectangle(i * 84 + 2, 2, 80, 80)); } ob.Save(Path.Combine(dir, "ui_outfits.png")); }
             }
             Snap(new CarnetForm(frog), Path.Combine(dir, "ui_carnet.png"));
+            Snap(new PixelBook(frog), Path.Combine(dir, "ui_book.png"));
             foreach (int ct in new[] { 1, 3, 5 }) Snap(new PixelShop(frog, ct), Path.Combine(dir, "ui_pshop" + ct + ".png"));
             Snap(new CustomizeForm(frog, true), Path.Combine(dir, "ui_look.png"));
             var pet = frog.PetData; int s0 = pet.Skin, p0 = pet.Pattern, c0 = pet.PatternColor, e0 = pet.Eyes, b0 = pet.Belly;

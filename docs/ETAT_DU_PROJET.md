@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.12.2** (décembre 2026).
+Version actuelle : **0.13.0** (décembre 2026).
 
 ---
 
@@ -98,6 +98,9 @@ Version actuelle : **0.12.2** (décembre 2026).
 | `art/ages.js` | Les 9 âges : proportions et décorations (pattes, sourcils, barbes, mèche). `gen3.js` produit une planche par âge (`assets/stageN.png`). |
 | `src/Deco.cs` | Tenues, décorations + mode déco, pouf et coucher, bulles de savon, frisbee. |
 | `src/Visitors.cs` | Visiteurs rares qui traversent le bas de l'écran (cadeau au clic). |
+| `src/PixelUi.cs` | Base des fenêtres pixel art (police, cadres, boutons réduire / fermer, glisser). |
+| `src/Book.cs` | Fiche de Pistache (santé, souvenirs, badges) en pixel art. |
+| `src/Tub.cs` | Bassine d'eau. |
 | `src/Shop.cs` | Boutique en pixel art (police en pixels, rayons, achat = porter). |
 | `art/expressions.js` | Expressions ajoutées (toc toc, pleure, applaudit, yeux de chiot, mal de mer, fatiguée, douche, malade, toute propre). |
 | `art/proposals*.js` → `proposals/` (planches 1, 2, 3) | Planches de propositions visuelles envoyées pour validation (croissance, peaux, motifs, jouets, derniers âges…). |
@@ -148,6 +151,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.13.0 : casque audio quand elle écoute au micro, bassine d'eau (elle nage, vagues, splash), trampoline qui tombe au sol, clic droit = ranger un jouet, fiche de Pistache en pixel art (base commune PixelBase), confirmation avant chaque achat, pouf uni offert et poufs dans Soins, pièces dans l'atelier ; maquette des réglages en pixel art.
 - 0.12.2 : cabine d'essayage dans la boutique (Habits, Style : petite grenouille, essayer puis acheter/valider), balles et trampolines regroupés (couleurs de trampoline), pose de déco à la souris + mode « arranger » sans fenêtre, test du coucher qui marche toujours.
 - 0.12.1 : visiteurs rares (escargot, coccinelle, papillon, grillon) avec cadeau au clic ; réactions par insecte (sauterelle : mâche en sautillant, libellule : pirouette, dorée : yeux en étoiles).
 - 0.12.0 : tenues (smoking, salopette, collier de fleurs, masque), décorations au sol (herbe, fleurs, champignons, cailloux, poufs) avec mode déco, pouf où elle s'enfonce et s'endort, coucher de 23 h (elle va chercher son pouf, bonnet de nuit), bulles de savon, frisbee.

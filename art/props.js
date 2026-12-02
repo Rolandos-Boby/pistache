@@ -209,7 +209,7 @@ function poufRows(c, pattern, c2, front) {
   if (front) for (let x = 8; x < W - 8; x++) for (let y = 8; y < 13; y++) if (g[y + 1] && g[y + 1][x] !== '.' && g[y][x] === '.') { g[y][x] = 'o'; break; }
   return { pal: { C: c, D: sh(c, 0.15), L: sh(c, -0.12), X: c2 }, rows: g.map(r => r.join('')) };
 }
-const POUFS = { blue: ['6EC1F0', 'dots', 'FFFFFF'], pink: ['F08CB0', 'stripes', 'FBD3E3'], violet: ['8E6FD0', 'stars', 'F6D55C'], yellow: ['F2C94C', 'dots', 'FFFFFF'], green: ['8ED15A', 'stripes', 'D8F5DC'], red: ['E0574A', 'stars', 'F6D55C'] };
+const POUFS = { plain: ['5FA8E8', 'none', '5FA8E8'], blue: ['6EC1F0', 'dots', 'FFFFFF'], pink: ['F08CB0', 'stripes', 'FBD3E3'], violet: ['8E6FD0', 'stars', 'F6D55C'], yellow: ['F2C94C', 'dots', 'FFFFFF'], green: ['8ED15A', 'stripes', 'D8F5DC'], red: ['E0574A', 'stars', 'F6D55C'] };
 for (const [k, [c, pat, c2]] of Object.entries(POUFS)) { P['pouf_' + k] = poufRows(c, pat, c2, false); P['poufF_' + k] = poufRows(c, pat, c2, true); }
 // toys: soap bubbles (and the wand), frisbee
 P.wand = { pal: { K: 'A0703E', B: 'BFE6F7' }, rows: ['..ooo..', '.oBBBo.', 'oB...Bo', 'oB...Bo', '.oBBBo.', '..oKo..', '..oKo..', '..oKo..', '..oKo..', '..ooo..'] };
@@ -229,6 +229,25 @@ P.vis_butter0 = { pal: { P: 'B38CE0', Y: 'F6D55C' }, rows: ['oo.....oo', 'oPPo.o
 P.vis_butter1 = { pal: { P: 'B38CE0', Y: 'F6D55C' }, rows: ['.........', '..o...o..', '.oPPoPPo.', 'oPYPoPYPo', '.oPPoPPo.', '...ooo...'] };
 P.vis_cricket0 = { pal: { g: '6E8F3A', G: '8EAF4A' }, rows: ['.........oo', '..ooooooogo', '.oggggggggo', 'oggGGGGGgo.', '.oooooooooo', 'o.o.....o.o'] };
 P.vis_cricket1 = { pal: { g: '6E8F3A', G: '8EAF4A' }, rows: ['..........o', '..oooooooo.', '.oggggggggo', 'oggGGGGGgo.', '.oooooooooo', '.o.o...o.o.'] };
+
+// ---- headphones (when she listens to you talking to Claude): band over the head, big cups on her "ears", a little mic ----
+(function () {
+  const W = 40, H = 26, g = Array.from({ length: H }, () => Array(W).fill('.'));
+  const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y][x] = c; };
+  for (let x = 5; x <= 34; x++) { const y = Math.round(3 + Math.pow((x - 19.5) / 15, 2) * 7); set(x, y - 1, 'o'); set(x, y, 'K'); set(x, y + 1, x % 5 === 0 ? 'H' : 'K'); set(x, y + 2, 'o'); }
+  for (const cx of [3, 36]) for (let y = 8; y <= 19; y++) for (let x = cx - 3; x <= cx + 3; x++) {
+    const edge = x === cx - 3 || x === cx + 3 || y === 8 || y === 19;
+    const inner = cx < 20 ? x === cx + 2 : x === cx - 2;
+    set(x, y, edge ? 'o' : inner ? 'C' : (y === 10 || y === 17 ? 'R' : (x === cx && y > 11 && y < 16 ? 'H' : 'K')));
+  }
+  // mic boom from the left cup toward her mouth
+  const boom = [[3, 20], [4, 21], [5, 22], [6, 22], [7, 23], [8, 23], [9, 23], [10, 23]];
+  for (const [x, y] of boom) { set(x, y, 'K'); set(x, y + 1, 'o'); }
+  for (let y = 21; y <= 24; y++) for (let x = 11; x <= 13; x++) set(x, y, (x === 11 || x === 13 || y === 21 || y === 24) ? 'o' : 'M');
+  P.headset = { pal: { K: '2A2A33', H: '5A6070', C: '8A93A3', R: 'E0574A', M: '4A5160' }, rows: g.map(r => r.join('')) };
+})();
+
+P.m_tub = { pal: { B: '4F8FD8', b: '2F5FA8', W: '7CC8F0', w: 'E8F7FF' }, rows: ['.ooooooooooo.', 'oWwWWwWWwWWWo', 'obWWWWWWWWWbo', '.oBBBBBBBBBo.', '.oBBBBBBBBBo.', '..oBBBBBBBo..', '...ooooooo...'] };
 
 module.exports = P;
 

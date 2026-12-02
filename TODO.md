@@ -59,6 +59,18 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Pouf : elle s'enfonce dedans et s'endort ; à partir de l'heure du coucher (mode Tamagotchi) elle sort de l'écran, revient avec son pouf et son bonnet de nuit, et dort dedans (le pouf repart le matin)
 - ✅ Bulles de savon (elle les éclate avec la langue) et frisbee (gauche-droite, rebondit sur les bords, elle le recrache d'un côté puis de l'autre)
 
+## Fait en 0.13.0
+- ✅ Casque audio + tête sérieuse quand elle écoute au micro (pas quand on tape)
+- ✅ Bassine d'eau (Jouer) : on la jette dedans, splash, elle nage à moitié, vagues ; clic sur elle = la sortir ; clic droit = ranger
+- ✅ Le trampoline (et la bassine) tombent au sol ; clic droit sur un jouet = le ranger (balle, frisbee, trampoline, panier, bassine)
+- ✅ Fiche de Pistache en pixel art sans cadre (santé, souvenirs, badges)
+- ✅ Boutique : confirmation avant chaque achat ; bouton Acheter qui clignote dans la cabine ; boutons réduire / fermer
+- ✅ Pouf uni offert ; poufs rangés dans Soins
+- ✅ Atelier : +10 / +100 / +1000 pièces, pièces illimitées
+
+## En attente de validation
+- ⏳ Réglages en pixel art (maquette proposals/propositions6.html)
+
 ## Fait en 0.12.2
 - ✅ Boutique : cabine d'essayage pour Habits et Style (petite grenouille à côté, on essaie sans acheter, total, Annuler / Acheter-Valider)
 - ✅ Jouer : balles et trampolines regroupés (« Choisir »), couleurs de trampoline

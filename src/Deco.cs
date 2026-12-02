@@ -71,7 +71,7 @@ namespace Pistache
         class DecoPiece { public string Kind; public int X; public DecoForm Back, Front; public bool Auto, Carry; }
         List<DecoPiece> decos; bool decoEditing; long nextDecoZ;
         public bool DecoEditing { get { return decoEditing; } }
-        public static readonly string[] DecoKinds = { "grass", "flowers", "mushred", "mushyellow", "pebbles", "pouf_blue", "pouf_pink", "pouf_violet", "pouf_yellow", "pouf_green", "pouf_red" };
+        public static readonly string[] DecoKinds = { "grass", "flowers", "mushred", "mushyellow", "pebbles", "pouf_plain", "pouf_blue", "pouf_pink", "pouf_violet", "pouf_yellow", "pouf_green", "pouf_red" };
         static bool IsPouf(string k) { return k.StartsWith("pouf_"); }
         void LoadDecos()
         {
@@ -390,7 +390,7 @@ namespace Pistache
             if (frisOn) { EndFrisbee(); return; }
             long now = Program.NowMs(); frisOn = true; frisHand = true; frisHeld = true; frisInMouth = false; frisCaught = false;
             var c = Cursor.Position; fx = c.X; fy = c.Y; fvx = 0; frisIdleUntil = now + 60000; Wake();
-            if (frisForm == null) { frisForm = new BallForm(this); frisForm.Sprite = "frisbee"; frisForm.Grabbed += delegate { frisHand = false; frisHeld = true; frisIdleUntil = Program.NowMs() + 60000; }; frisForm.Moved += delegate (Point p) { fx = p.X; fy = p.Y; }; frisForm.Released += delegate (double vxp, double vyp) { FrisRelease(vxp); }; }
+            if (frisForm == null) { frisForm = new BallForm(this); frisForm.Sprite = "frisbee"; frisForm.Grabbed += delegate { frisHand = false; frisHeld = true; frisIdleUntil = Program.NowMs() + 60000; }; frisForm.Moved += delegate (Point p) { fx = p.X; fy = p.Y; }; frisForm.Released += delegate (double vxp, double vyp) { FrisRelease(vxp); }; frisForm.RightClicked += delegate { EndFrisbee(); }; }
             frisForm.PlaceSprite(fx, fy, scale, Spr, now); frisForm.Show();
         }
         void EndFrisbee() { frisOn = false; frisHeld = false; frisHand = false; if (frisForm != null) frisForm.Hide(); }

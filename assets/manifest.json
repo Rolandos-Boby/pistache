@@ -148,7 +148,9 @@
   "grumble_0": 141,
   "grumble_1": 142,
   "stars_0": 143,
-  "stars_1": 144
+  "stars_1": 144,
+  "listenmic_0": 145,
+  "listenmic_1": 146
  },
  "shifts": {
   "idle_-1_-1_0": 0,
@@ -295,7 +297,9 @@
   "grumble_0": 0,
   "grumble_1": 0,
   "stars_0": 0,
-  "stars_1": 1
+  "stars_1": 1,
+  "listenmic_0": 0,
+  "listenmic_1": 1
  },
  "hat": [
   23,
@@ -968,176 +972,200 @@
    12,
    4
   ],
-  "pouf_blue": [
+  "pouf_plain": [
    1393,
    0,
    46,
    22
   ],
-  "poufF_blue": [
+  "poufF_plain": [
    1440,
    0,
    46,
    22
   ],
-  "pouf_pink": [
+  "pouf_blue": [
    1487,
    0,
    46,
    22
   ],
-  "poufF_pink": [
+  "poufF_blue": [
    1534,
    0,
    46,
    22
   ],
-  "pouf_violet": [
+  "pouf_pink": [
    1581,
    0,
    46,
    22
   ],
-  "poufF_violet": [
+  "poufF_pink": [
    1628,
    0,
    46,
    22
   ],
-  "pouf_yellow": [
+  "pouf_violet": [
    1675,
    0,
    46,
    22
   ],
-  "poufF_yellow": [
+  "poufF_violet": [
    1722,
    0,
    46,
    22
   ],
-  "pouf_green": [
+  "pouf_yellow": [
    1769,
    0,
    46,
    22
   ],
-  "poufF_green": [
+  "poufF_yellow": [
    1816,
    0,
    46,
    22
   ],
-  "pouf_red": [
+  "pouf_green": [
    1863,
    0,
    46,
    22
   ],
-  "poufF_red": [
+  "poufF_green": [
    1910,
    0,
    46,
    22
   ],
-  "wand": [
+  "pouf_red": [
    1957,
+   0,
+   46,
+   22
+  ],
+  "poufF_red": [
+   2004,
+   0,
+   46,
+   22
+  ],
+  "wand": [
+   2051,
    0,
    7,
    10
   ],
   "sbub1": [
-   1965,
+   2059,
    0,
    4,
    4
   ],
   "sbub2": [
-   1970,
+   2064,
    0,
    7,
    7
   ],
   "sbub3": [
-   1978,
+   2072,
    0,
    10,
    10
   ],
   "spop": [
-   1989,
+   2083,
    0,
    5,
    5
   ],
   "frisbee0": [
-   1995,
+   2089,
    0,
    12,
    5
   ],
   "frisbee1": [
-   2008,
+   2102,
    0,
    12,
    5
   ],
   "vis_snail0": [
-   2021,
+   2115,
    0,
    11,
    8
   ],
   "vis_snail1": [
-   2033,
+   2127,
    0,
    11,
    8
   ],
   "vis_lady0": [
-   2045,
+   2139,
    0,
    9,
    6
   ],
   "vis_lady1": [
-   2055,
+   2149,
    0,
    9,
    6
   ],
   "vis_butter0": [
-   2065,
+   2159,
    0,
    9,
    6
   ],
   "vis_butter1": [
-   2075,
+   2169,
    0,
    9,
    6
   ],
   "vis_cricket0": [
-   2085,
+   2179,
    0,
    11,
    6
   ],
   "vis_cricket1": [
-   2097,
+   2191,
    0,
    11,
    6
   ],
+  "headset": [
+   2203,
+   0,
+   40,
+   26
+  ],
+  "m_tub": [
+   2244,
+   0,
+   13,
+   7
+  ],
   "cur_open": [
-   2109,
+   2258,
    0,
    18,
    18
   ],
   "cur_grab": [
-   2128,
+   2277,
    0,
    18,
    18
