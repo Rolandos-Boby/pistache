@@ -68,6 +68,13 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Pouf uni offert ; poufs rangés dans Soins
 - ✅ Atelier : +10 / +100 / +1000 pièces, pièces illimitées
 
+## Fait en 0.14.2
+- ✅ Plus de fenêtre d’erreur « Microsoft .NET Framework » : filet de sécurité global (erreurs écrites dans crash.log), fermeture propre quand on quitte, hooks Claude protégés
+- ✅ Mise à jour : la copie réessaie tant que Pistache.exe est utilisé par un hook Claude ; l’installateur ne demande plus les droits admin pour un simple fichier occupé
+- ✅ Réglages plus lisibles : police pixel avec minuscules et espacement proportionnel, fenêtre plus grande, plus d’espace entre les lignes, gris plus foncés
+- ✅ Choix « Je m’occupe d’elle » (Tamagotchi) en tête de l’onglet Général ; désactivé = grenouille adulte sans besoins
+- ✅ Lancement avec Windows : détecte et réactive aussi le cas où Windows l’a désactivé (Gestionnaire des tâches)
+
 ## Fait en 0.14.1
 - ✅ Bassine : chute fluide (on déplace juste les fenêtres, dessin beaucoup plus léger)
 - ✅ Lit : elle sort vraiment de l’écran pour aller le chercher (jamais bloquée, trampoline et bassine ignorés pendant le trajet), le lit arrive bien sur l’écran, un saut précis au milieu puis elle se cale au centre ; message à Claude → un saut à gauche du lit, une poussée, le lit part, elle réfléchit

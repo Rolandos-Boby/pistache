@@ -1,4 +1,4 @@
-// Pistache - a little desktop frog that sits on the Windows taskbar and shows what Claude is doing.
+﻿// Pistache - a little desktop frog that sits on the Windows taskbar and shows what Claude is doing.
 // C# 5 / .NET Framework 4 (compiled with the csc.exe shipped with Windows).
 using System;
 using System.Collections.Generic;
@@ -16,20 +16,28 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.14.1.0")]
-[assembly: AssemblyFileVersion("0.14.1.0")]
-[assembly: AssemblyInformationalVersion("0.14.1")]
+[assembly: AssemblyVersion("0.14.2.0")]
+[assembly: AssemblyFileVersion("0.14.2.0")]
+[assembly: AssemblyInformationalVersion("0.14.2")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.14.1";   // keep in sync with the assembly attributes above
+        public const string Version = "0.14.2";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
         {
-            if (args.Length > 0 && args[0] == "--hook") { Hook.Run(args); return; }
+            // never the "Microsoft .NET Framework" error window: errors are written to crash.log and she carries on
+            try
+            {
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                Application.ThreadException += delegate (object s, ThreadExceptionEventArgs e) { LogCrash(e.Exception); };
+                AppDomain.CurrentDomain.UnhandledException += delegate (object s, UnhandledExceptionEventArgs e) { LogCrash(e.ExceptionObject as Exception); if (e.IsTerminating) { try { Environment.Exit(0); } catch { } } };
+            }
+            catch { }
+            if (args.Length > 0 && args[0] == "--hook") { try { Hook.Run(args); } catch (Exception e) { LogCrash(e); } return; }
             if (args.Length > 1 && args[0] == "--render-ui") { RenderUi(args[1]); return; }
             if (args.Length > 1 && args[0] == "--diag") { Diag(args[1]); return; }
             if (args.Length > 0 && args[0] == "--connect") { try { ClaudeHooks.Connect(); var s = Settings.Load(); s.AutoConnect = true; s.Save(); } catch { } return; }
@@ -51,8 +59,8 @@ namespace Pistache
         static void Uninstall()
         {
             Application.EnableVisualStyles();
-            if (MessageBox.Show("Désinstaller Pistache ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            bool wipe = MessageBox.Show("Supprimer aussi ses réglages et ses souvenirs (nom, âge, mouches…) ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+            if (MessageBox.Show("DÃ©sinstaller Pistache ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            bool wipe = MessageBox.Show("Supprimer aussi ses rÃ©glages et ses souvenirs (nom, Ã¢ge, mouchesâ€¦) ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
             int me = Process.GetCurrentProcess().Id;
             foreach (var p in Process.GetProcessesByName("Pistache")) if (p.Id != me) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
             try { ClaudeHooks.Disconnect(); } catch { }
@@ -64,7 +72,7 @@ namespace Pistache
             string cmd = "/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"" + dir + "\"" + (wipe ? " & rmdir /s /q \"" + DataDir + "\"" : "");
             var psi = new ProcessStartInfo("cmd.exe", cmd); psi.CreateNoWindow = true; psi.UseShellExecute = false; psi.WorkingDirectory = Path.GetTempPath();
             Process.Start(psi);
-            MessageBox.Show("Pistache est désinstallée. À bientôt ! 🐸", "Pistache");
+            MessageBox.Show("Pistache est dÃ©sinstallÃ©e. Ã€ bientÃ´t ! ðŸ¸", "Pistache");
         }
 
         // dev helper: draws the pop-up menu and the settings window into PNG files (nothing shown on screen)
@@ -134,6 +142,12 @@ namespace Pistache
         static readonly Stopwatch clock = Stopwatch.StartNew();
         public static long NowMs() { return baseMs + clock.ElapsedMilliseconds; }
         public static readonly bool Debug = Environment.GetEnvironmentVariable("PISTACHE_DEBUG") == "1";
+        public static bool Quitting;
+        public static void LogCrash(Exception e)
+        {
+            if (e == null || Quitting) return;
+            try { File.AppendAllText(Path.Combine(DataDir, "crash.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " v" + Version + Environment.NewLine + e + Environment.NewLine + Environment.NewLine); } catch { }
+        }
         public static void Log(string s) { if (Debug) try { File.AppendAllText(Path.Combine(DataDir, "debug.log"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + s + "\r\n"); } catch { } }
     }
 

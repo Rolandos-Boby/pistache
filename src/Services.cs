@@ -125,9 +125,15 @@ namespace Pistache
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         static string LnkPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Pistache.lnk"); } }
+        const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+        // turned off in the Task Manager (Startup apps)? the first byte is then odd
+        static bool DisabledByWindows()
+        {
+            try { using (var k = Registry.CurrentUser.OpenSubKey(ApprovedKey)) { var v = k != null ? k.GetValue("Pistache") as byte[] : null; return v != null && v.Length > 0 && (v[0] & 1) == 1; } } catch { return false; }
+        }
         public static bool IsEnabled()
         {
-            try { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) if (k != null && k.GetValue("Pistache") != null) return true; } catch { }
+            try { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) if (k != null && k.GetValue("Pistache") != null) return !DisabledByWindows(); } catch { }
             return File.Exists(LnkPath);
         }
         public static void Set(bool on)
@@ -139,6 +145,7 @@ namespace Pistache
                     if (on) k.SetValue("Pistache", "\"" + Application.ExecutablePath + "\"");
                     else k.DeleteValue("Pistache", false);
                 }
+                if (on) { try { using (var k = Registry.CurrentUser.OpenSubKey(ApprovedKey, true)) if (k != null) k.DeleteValue("Pistache", false); } catch { } }   // allowed again
                 if (!on && File.Exists(LnkPath)) File.Delete(LnkPath);
             }
             catch { }
@@ -386,13 +393,20 @@ namespace Pistache
                         "@echo off\r\n" +
                         ":wait\r\n" +
                         "tasklist /FI \"PID eq " + pid + "\" | find \"" + pid + "\" >nul && (timeout /t 1 /nobreak >nul & goto wait)\r\n" +
-                        "copy /Y \"" + tmp + "\" \"" + exe + "\" >nul\r\n" +
+                        "set n=0\r\n" +
+                        ":copy\r\n" +
+                        "copy /Y \"" + tmp + "\" \"" + exe + "\" >nul 2>&1 && goto ok\r\n" +
+                        "set /a n+=1\r\n" +
+                        "if %n% geq 40 goto ok\r\n" +
+                        "timeout /t 1 /nobreak >nul\r\n" +
+                        "goto copy\r\n" +
+                        ":ok\r\n" +
                         "start \"\" \"" + exe + "\"\r\n" +
                         "del \"%~f0\"\r\n");
                     var psi = new ProcessStartInfo("cmd.exe", "/c \"" + cmd + "\"");
                     psi.CreateNoWindow = true; psi.UseShellExecute = false;
                     Process.Start(psi);
-                    ui.BeginInvoke((Action)delegate { Application.Exit(); });
+                    ui.BeginInvoke((Action)delegate { var m = FrogForm.Main; if (m != null) m.Quit(); else { Program.Quitting = true; Environment.Exit(0); } });
                 }
                 catch (Exception e) { try { ui.BeginInvoke((Action)delegate { status("Échec du téléchargement : " + e.Message); }); } catch { } }
             });

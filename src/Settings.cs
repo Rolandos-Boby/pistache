@@ -10,12 +10,12 @@ namespace Pistache
 {
     class PixelSettings : PixelBase
     {
-        const int W = 290, H = 200, SX = 4, SW = 94, CX = 102, CW = W - CX - 5, TOP = 25, BOTTOM = H - 4;
+        const int W = 300, H = 232, SX = 4, SW = 98, CX = 106, CW = W - CX - 6, TOP = 25, BOTTOM = H - 4, TITLE = 18, GAP = 6;
         Tray tray; int tab, scroll, contentH;
         Rectangle closeRect = new Rectangle(W - 17, 6, 12, 12), minRect = new Rectangle(W - 31, 6, 12, 12);
         static readonly string[][] Tabs = {
-            new[] { "GÉNÉRAL", "m_gear" }, new[] { "HUMEUR", "btn_play" }, new[] { "BIEN-ÊTRE", "ic_water" }, new[] { "TAMAGOTCHI", "g_joy" },
-            new[] { "CLAUDE", "btn_claude" }, new[] { "MISES À JOUR", "ic_web" }, new[] { "ATELIER", "btn_dev" } };
+            new[] { "Général", "m_gear" }, new[] { "Humeur", "btn_play" }, new[] { "Bien-être", "ic_water" }, new[] { "Tamagotchi", "g_joy" },
+            new[] { "Claude", "btn_claude" }, new[] { "Mises à jour", "ic_web" }, new[] { "Atelier", "btn_dev" } };
         // what can be clicked (rebuilt at each paint)
         List<KeyValuePair<Rectangle, Action>> hits = new List<KeyValuePair<Rectangle, Action>>();
         string hookMsg, updateMsg, updateUrl; bool checking, installing;
@@ -57,99 +57,105 @@ namespace Pistache
             {
                 case 0:
                     {
-                        var c = NewCard(l, "DÉMARRAGE");
-                        c.Rows.Add(Toggle("AVEC WINDOWS", "ELLE ARRIVE TOUTE SEULE", delegate { return Startup.IsEnabled(); }, delegate (bool v) { Startup.Set(v); }));
-                        c.Rows.Add(Toggle("ICÔNE SUR LE BUREAU", "POUR LA RELANCER", delegate { return Shortcuts.Exists(Shortcuts.DesktopPath); }, delegate (bool v) { if (v) Shortcuts.Create(Shortcuts.DesktopPath); else Shortcuts.Remove(Shortcuts.DesktopPath); }));
+                        // the big choice first: look after her (Tamagotchi) or just a desk companion
+                        var c = NewCard(l, "MODE");
+                        c.Rows.Add(Toggle("Je m'occupe d'elle", s.Tamagotchi ? "Faim, bain, jeux, âges et pièces" : "Adulte, sans besoins à gérer", delegate { return s.Tamagotchi; }, delegate (bool v) { SetTamagotchi(v); }));
+                        c = NewCard(l, "DÉMARRAGE");
+                        c.Rows.Add(Toggle("Lancer avec Windows", "Elle arrive toute seule", delegate { return Startup.IsEnabled(); }, delegate (bool v) { Startup.Set(v); }));
+                        c.Rows.Add(Toggle("Icône sur le bureau", "Pour la relancer", delegate { return Shortcuts.Exists(Shortcuts.DesktopPath); }, delegate (bool v) { if (v) Shortcuts.Create(Shortcuts.DesktopPath); else Shortcuts.Remove(Shortcuts.DesktopPath); }));
                         c = NewCard(l, "SUR TON ÉCRAN");
-                        c.Rows.Add(Toggle("PISTACHE EST VISIBLE", "LA CACHER SANS QUITTER", delegate { return frog.Active; }, delegate (bool v) { frog.SetActive(v); }));
-                        c.Rows.Add(Steps("TAILLE", "PLUS PETITE OU PLUS GRANDE", new[] { 1, 2, 3, 4, 5 }, delegate { return s.Scale; }, delegate (int v) { frog.SetScale(v); }, delegate (int v) { return "X" + v; }));
-                        c.Rows.Add(Button("SA PLACE", "AU-DESSUS DE L'HEURE", "REPLACER", delegate { frog.ResetPosition(); }));
+                        c.Rows.Add(Toggle("Pistache est visible", "La cacher sans quitter", delegate { return frog.Active; }, delegate (bool v) { frog.SetActive(v); }));
+                        c.Rows.Add(Steps("Taille", "Plus petite ou plus grande", new[] { 1, 2, 3, 4, 5 }, delegate { return s.Scale; }, delegate (int v) { frog.SetScale(v); }, delegate (int v) { return "x" + v; }));
+                        c.Rows.Add(Button("Sa place", "Au-dessus de l'heure", "Replacer", delegate { frog.ResetPosition(); }));
                         c = NewCard(l, "APPARENCE");
-                        c.Rows.Add(Button("COULEURS ET MOTIF", "PEAU, MOTIF, YEUX, VENTRE", "CHOISIR", delegate { if (tray != null) tray.ShowShop(4); }));
-                        c.Rows.Add(Button("CHAPEAU", HatName(), "CHOISIR", delegate { if (tray != null) tray.ShowShop(3); }));
+                        c.Rows.Add(Button("Couleurs et motif", "Peau, motif, yeux, ventre", "Choisir", delegate { if (tray != null) tray.ShowShop(4); }));
+                        c.Rows.Add(Button("Chapeau", HatName(), "Choisir", delegate { if (tray != null) tray.ShowShop(3); }));
                         break;
                     }
                 case 1:
                     {
                         var c = NewCard(l, "AVEC TOI");
-                        c.Rows.Add(Toggle("M'ÉCOUTER", "QUAND TU PARLES À CLAUDE", delegate { return s.Listen; }, delegate (bool v) { s.Listen = v; s.Save(); }));
-                        c.Rows.Add(Toggle("LANGUE SUR LA SOURIS", "QUAND ON L'EMBÊTE TROP", delegate { return s.Tongue; }, delegate (bool v) { s.Tongue = v; s.Save(); }));
-                        c.Rows.Add(Steps("S'ENDORT APRÈS", "SI NI TOI NI CLAUDE NE BOUGEZ", new[] { 15, 30, 45, 60, 120, 300, 600 }, delegate { return s.SleepAfter; }, delegate (int v) { s.SleepAfter = v; s.Save(); },
-                            delegate (int v) { return v < 60 ? v + " S" : (v / 60) + " MIN"; }));
+                        c.Rows.Add(Toggle("M'écouter", "Quand tu parles à Claude", delegate { return s.Listen; }, delegate (bool v) { s.Listen = v; s.Save(); }));
+                        c.Rows.Add(Toggle("Langue sur la souris", "Quand on l'embête trop", delegate { return s.Tongue; }, delegate (bool v) { s.Tongue = v; s.Save(); }));
+                        c.Rows.Add(Steps("S'endort après", "Si personne ne bouge", new[] { 15, 30, 45, 60, 120, 300, 600 }, delegate { return s.SleepAfter; }, delegate (int v) { s.SleepAfter = v; s.Save(); },
+                            delegate (int v) { return v < 60 ? v + " s" : (v / 60) + " min"; }));
                         c = NewCard(l, "PETITS PLAISIRS");
-                        c.Rows.Add(Toggle("MOUCHES", "UNE MOUCHE PASSE PARFOIS", delegate { return s.Flies; }, delegate (bool v) { s.Flies = v; s.Save(); }));
-                        c.Rows.Add(Toggle("CACHÉE EN PLEIN ÉCRAN", "PENDANT UN JEU OU UNE VIDÉO", delegate { return s.HideFullscreen; }, delegate (bool v) { s.HideFullscreen = v; s.Save(); }));
+                        c.Rows.Add(Toggle("Mouches", "Une mouche passe parfois", delegate { return s.Flies; }, delegate (bool v) { s.Flies = v; s.Save(); }));
+                        c.Rows.Add(Toggle("Cachée en plein écran", "Pendant un jeu ou une vidéo", delegate { return s.HideFullscreen; }, delegate (bool v) { s.HideFullscreen = v; s.Save(); }));
                         break;
                     }
                 case 2:
                     {
                         var c = NewCard(l, "BOIRE DE L'EAU");
-                        c.Rows.Add(Toggle("ME RAPPELER DE BOIRE", "UN VERRE D'EAU, CLIQUE-LA", delegate { return s.WaterOn; }, delegate (bool v) { s.WaterOn = v; s.Save(); }));
-                        c.Rows.Add(Steps("TOUS LES", "TEMPS DEVANT L'ÉCRAN", new[] { 30, 45, 60, 90, 120 }, delegate { return s.WaterEvery; }, delegate (int v) { s.WaterEvery = v; s.Save(); },
-                            delegate (int v) { return v < 60 ? v + " MIN" : (v / 60) + " H" + (v % 60 > 0 ? " " + (v % 60) : ""); }));
+                        c.Rows.Add(Toggle("Me rappeler de boire", "Un verre d'eau : clique-la", delegate { return s.WaterOn; }, delegate (bool v) { s.WaterOn = v; s.Save(); }));
+                        c.Rows.Add(Steps("Tous les", "Temps devant l'écran", new[] { 30, 45, 60, 90, 120 }, delegate { return s.WaterEvery; }, delegate (int v) { s.WaterEvery = v; s.Save(); },
+                            delegate (int v) { return v < 60 ? v + " min" : (v / 60) + " h" + (v % 60 > 0 ? " " + (v % 60) : ""); }));
                         c = NewCard(l, "ALLER DORMIR");
-                        c.Rows.Add(Toggle("ME DIRE D'ALLER ME COUCHER", "TOC TOC AVEC UN LIT", delegate { return s.BedOn; }, delegate (bool v) { s.BedOn = v; s.Save(); }));
-                        c.Rows.Add(Steps("À PARTIR DE", "ELLE VA AUSSI AU LIT", new[] { 20, 21, 22, 23, 24, 25, 26 }, delegate { return s.BedHour; }, delegate (int v) { s.BedHour = v; s.Save(); },
-                            delegate (int v) { return (v % 24) + " H"; }));
+                        c.Rows.Add(Toggle("Me dire d'aller dormir", "Toc toc avec un lit", delegate { return s.BedOn; }, delegate (bool v) { s.BedOn = v; s.Save(); }));
+                        c.Rows.Add(Steps("À partir de", "Elle va aussi au lit", new[] { 20, 21, 22, 23, 24, 25, 26 }, delegate { return s.BedHour; }, delegate (int v) { s.BedHour = v; s.Save(); },
+                            delegate (int v) { return (v % 24) + " h"; }));
                         break;
                     }
                 case 3:
                     {
                         var c = NewCard(l, "MODE TAMAGOTCHI");
-                        c.Rows.Add(Toggle("M'OCCUPER D'ELLE", "ELLE NE MEURT JAMAIS", delegate { return s.Tamagotchi; }, delegate (bool v) { s.Tamagotchi = v; s.Save(); frog.Redraw(); }));
+                        c.Rows.Add(Toggle("Je m'occupe d'elle", s.Tamagotchi ? "Elle ne meurt jamais" : "Elle reste adulte, sans besoins", delegate { return s.Tamagotchi; }, delegate (bool v) { SetTamagotchi(v); }));
                         if (!s.Tamagotchi) break;
-                        c = NewCard(l, Trim(p.Name.ToUpperInvariant(), 24));
-                        c.Rows.Add(Button("SA FICHE", "SANTÉ, SOUVENIRS, BADGES", "OUVRIR", delegate { if (tray != null) tray.ShowCarnet(); }));
-                        c.Rows.Add(Button("BOUTIQUE", p.Coins + " PETITES PIÈCES", "OUVRIR", delegate { if (tray != null) tray.ShowShop(); }));
+                        c = NewCard(l, Trim(p.Name.ToUpperInvariant(), 26));
+                        c.Rows.Add(Button("Sa fiche", "Santé, souvenirs, badges", "Ouvrir", delegate { if (tray != null) tray.ShowCarnet(); }));
+                        c.Rows.Add(Button("Boutique", p.Coins + " petites pièces", "Ouvrir", delegate { if (tray != null) tray.ShowShop(); }));
                         c = NewCard(l, "SA VIE");
-                        c.Rows.Add(Steps("DURÉE DE VIE", "DU TÊTARD AU GRAND ÂGE", new[] { 1, 7, 21, 30, 365 }, delegate { return s.Lifespan; },
+                        c.Rows.Add(Steps("Durée de vie", "Du têtard au grand âge", new[] { 1, 7, 21, 30, 365 }, delegate { return s.Lifespan; },
                             delegate (int v) { p.ChangeLifespan(s.Lifespan, v); s.Lifespan = v; s.Save(); p.Save(); },
-                            delegate (int v) { return v == 1 ? "1 JOUR" : v == 7 ? "1 SEM" : v == 21 ? "3 SEM" : v == 30 ? "1 MOIS" : v == 365 ? "1 AN" : v + " J"; }));
-                        c.Rows.Add(Steps("SON ÂGE", "POUR LA VOIR À CHAQUE ÂGE", new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8 }, delegate { return p.Stage; },
-                            delegate (int v) { p.PlaceAge(v, s.Lifespan); p.Save(); }, delegate (int v) { return Trim(Pet.StageNames[v].ToUpperInvariant(), 10); }));
+                            delegate (int v) { return v == 1 ? "1 jour" : v == 7 ? "1 sem." : v == 21 ? "3 sem." : v == 30 ? "1 mois" : v == 365 ? "1 an" : v + " j"; }));
+                        c.Rows.Add(Steps("Son âge", "Pour la voir à chaque âge", new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8 }, delegate { return p.Stage; },
+                            delegate (int v) { p.PlaceAge(v, s.Lifespan); p.Save(); }, delegate (int v) { return Pet.StageNames[v]; }));
                         int pi = Math.Max(0, Math.Min(4, p.Personality));
-                        var pr = Button("PERSONNALITÉ", Pet.PersonalityNames[pi], "CHANGER", delegate { if (tray != null) tray.ShowCustomize(); }); pr.Primary = false; c.Rows.Add(pr);
+                        var pr = Button("Personnalité", Pet.PersonalityNames[pi], "Changer", delegate { if (tray != null) tray.ShowCustomize(); }); pr.Primary = false; c.Rows.Add(pr);
                         c = NewCard(l, "SAUVEGARDE");
-                        var sv = Button("EMPORTER SA GRENOUILLE", "SUR UN AUTRE ORDINATEUR", "EXPORTER", delegate { ExportPet(); }); sv.Btn2 = "IMPORTER"; sv.Click2 = delegate { ImportPet(); }; c.Rows.Add(sv);
+                        c.Rows.Add(new Row { Label = "Emporter sa grenouille", Sub = "Sur un autre ordinateur", Kind = 3 });
+                        var sv = Button("", null, "Exporter", delegate { ExportPet(); }); sv.Btn2 = "Importer"; sv.Click2 = delegate { ImportPet(); }; c.Rows.Add(sv);
                         c = NewCard(l, "GAGNER DES PIÈCES");
-                        foreach (var line in Wrap("QUAND CLAUDE TERMINE UNE TÂCHE, QUAND ELLE ATTRAPE UNE BALLE, AVEC LA LIBELLULE DORÉE ET EN LUI OFFRANT SES ENVIES.", 28)) c.Rows.Add(Note(line));
+                        foreach (var line in Wrap("Quand Claude termine une tâche, quand elle attrape une balle, avec la libellule dorée et en lui offrant ses envies.", 34)) c.Rows.Add(Note(line));
                         break;
                     }
                 case 4:
                     {
                         bool on = ClaudeHooks.IsConnected();
                         var c = NewCard(l, "CLAUDE CODE");
-                        var r = Button(on ? "CONNECTÉE" : "PAS CONNECTÉE", on ? "ELLE SUIT CE QUE FAIT CLAUDE" : "ELLE NE SAIT RIEN DE CLAUDE", on ? "DÉCONNECTER" : "CONNECTER", delegate { ToggleHooks(); });
+                        var r = Button(on ? "Connectée" : "Pas connectée", on ? "Elle suit ce que fait Claude" : "Elle ne sait rien de Claude", on ? "Déconnecter" : "Connecter", delegate { ToggleHooks(); });
                         r.Primary = !on; c.Rows.Add(r);
-                        if (hookMsg != null) foreach (var line in Wrap(hookMsg, 28)) c.Rows.Add(Note(line));
+                        if (hookMsg != null) foreach (var line in Wrap(hookMsg, 29)) c.Rows.Add(Note(line));
                         c = NewCard(l, "CE QU'ELLE FAIT");
-                        foreach (var line in Wrap("ELLE RÉFLÉCHIT QUAND CLAUDE TRAVAILLE, FAIT LA FÊTE QUAND IL A FINI, TOQUE À LA VITRE QUAND IL T'ATTEND, ET PLEURE OU APPLAUDIT SELON LES TESTS.", 28)) c.Rows.Add(Note(line));
+                        foreach (var line in Wrap("Elle réfléchit quand Claude travaille, fait la fête quand il a fini, toque à la vitre quand il t'attend, et pleure ou applaudit selon les tests.", 34)) c.Rows.Add(Note(line));
                         break;
                     }
                 case 5:
                     {
                         var c = NewCard(l, "MISES À JOUR");
                         c.Rows.Add(updateUrl != null
-                            ? Button("NOUVELLE VERSION", "PRÊTE À INSTALLER", installing ? "..." : "INSTALLER", delegate { Install(); })
-                            : Button("VERSION " + Program.Version, "LA TIENNE", checking ? "..." : "VÉRIFIER", delegate { CheckUpdates(); }));
-                        if (updateMsg != null) foreach (var line in Wrap(updateMsg.ToUpperInvariant(), 28)) c.Rows.Add(Note(line));
-                        c.Rows.Add(Toggle("VÉRIFIER AU DÉMARRAGE", "UNE FOIS PAR JOUR", delegate { return s.AutoUpdate; }, delegate (bool v) { s.AutoUpdate = v; s.Save(); }));
+                            ? Button("Nouvelle version", "Prête à installer", installing ? "..." : "Installer", delegate { Install(); })
+                            : Button("Version " + Program.Version, "Celle que tu as", checking ? "..." : "Vérifier", delegate { CheckUpdates(); }));
+                        if (updateMsg != null) foreach (var line in Wrap(updateMsg, 29)) c.Rows.Add(Note(line));
+                        c.Rows.Add(Toggle("Vérifier au démarrage", "Une fois par jour", delegate { return s.AutoUpdate; }, delegate (bool v) { s.AutoUpdate = v; s.Save(); }));
                         break;
                     }
                 case 6:
                     {
                         var c = NewCard(l, "OUTILS");
-                        c.Rows.Add(Button("L'ATELIER", "TOUTES SES ANIMATIONS", "OUVRIR", delegate { if (tray != null) tray.ShowWorkshop(); }));
+                        c.Rows.Add(Button("L'atelier", "Toutes ses animations", "Ouvrir", delegate { if (tray != null) tray.ShowWorkshop(); }));
                         break;
                     }
             }
             return l;
         }
+        // look after her or not: off = an adult desk frog with no needs (no hunger, no mud…)
+        void SetTamagotchi(bool v) { frog.S.Tamagotchi = v; frog.S.Save(); frog.Redraw(); }
         string HatName()
         {
             string h = frog.S.Hat, n;
-            string r = h == "auto" ? "SELON LA SAISON" : h == "none" ? "AUCUN" : (frog.Spr.HatNames.TryGetValue(h, out n) ? n : h);
-            return Trim(r.ToUpperInvariant(), 26);
+            string r = h == "auto" ? "Selon la saison" : h == "none" ? "Aucun" : (frog.Spr.HatNames.TryGetValue(h, out n) ? n : h);
+            return Trim(r, 29);
         }
         static string Trim(string s, int n) { return s.Length > n ? s.Substring(0, n) : s; }
         static List<string> Wrap(string text, int n)
@@ -159,7 +165,7 @@ namespace Pistache
             if (cur.Length > 0) l.Add(cur);
             return l;
         }
-        static int RowH(Row r) { return r.Kind == 3 ? 9 : r.Sub != null && r.Sub.Length > 0 ? 21 : 15; }
+        static int RowH(Row r) { bool sub = r.Sub != null && r.Sub.Length > 0; return r.Kind == 3 && !sub ? 11 : sub ? 26 : 18; }
 
         // ------------------------------------------------------------ drawing
         protected override void OnPaint(PaintEventArgs e)
@@ -173,30 +179,31 @@ namespace Pistache
             Box(SX, TOP, SW, BOTTOM - TOP, 0xEFE7C8, 0xC9BC8E, 3);
             for (int i = 0; i < Tabs.Length; i++)
             {
-                int y = TOP + 3 + i * 20; bool sel = i == tab; int ti = i;
-                var r = new Rectangle(SX + 2, y, SW - 4, 18);
+                int y = TOP + 4 + i * 24; bool sel = i == tab; int ti = i;
+                var r = new Rectangle(SX + 2, y, SW - 4, 22);
                 if (sel) Box(r.X, r.Y, r.Width, r.Height, 0xFFFDF4, 0x7BC043, 2);
-                PIcon(Tabs[i][1], SX + 10, y + 9, 12, 12, false);
-                PText(Tabs[i][0], SX + 19, y + 6, sel ? 0x2F6B3A : 0x6E6650, 0);
+                PIcon(Tabs[i][1], SX + 11, y + 11, 12, 12, false);
+                PTextM(Tabs[i][0], SX + 21, y + 7, sel ? 0x2F6B3A : 0x4F4836, 0);
                 if (!sel) hits.Add(new KeyValuePair<Rectangle, Action>(r, delegate { ShowTab(ti); }));
             }
-            PText("V" + Program.Version, SX + (SW - TextW("V" + Program.Version)) / 2, BOTTOM - 11, 0xB0A688, 0);
+            PTextM("v" + Program.Version, SX + (SW - TextWM("v" + Program.Version)) / 2, BOTTOM - 13, 0xA39878, 0);
             // the cards (scroll if too tall)
             var cards = Build();
-            contentH = 0; foreach (var c in cards) { contentH += 14 + 4; foreach (var r in c.Rows) contentH += RowH(r); }
+            contentH = 0; foreach (var c in cards) { contentH += TITLE + 4 + GAP; foreach (var r in c.Rows) contentH += RowH(r); }
             int maxScroll = Math.Max(0, contentH - (BOTTOM - TOP));
             scroll = Math.Max(0, Math.Min(maxScroll, scroll));
             clip = new Rectangle(CX - 1, TOP, CW + 2, BOTTOM - TOP);
             int cy = TOP - scroll;
             foreach (var c in cards)
             {
-                int h = 14; foreach (var r in c.Rows) h += RowH(r);
+                int h = TITLE + 4; foreach (var r in c.Rows) h += RowH(r);
                 Box(CX, cy, CW, h, 0xFFFDF4, 0xC9BC8E, 3);
-                for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) Set(CX + 5 + a, cy + 5 + b, Rgb(0x7BC043));
-                PText(c.Title, CX + 10, cy + 3, 0x2F6B3A, 0);
-                int ry = cy + 14;
+                for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) Set(CX + 6 + a, cy + 8 + b, Rgb(0x7BC043));
+                PText(c.Title, CX + 11, cy + 5, 0x2F6B3A, 0);
+                for (int x = CX + 6; x < CX + CW - 6; x++) Set(x, cy + TITLE - 2, Rgb(0xEFE7C8));   // a thin line under the title
+                int ry = cy + TITLE;
                 foreach (var r in c.Rows) { PaintRow(r, ry); ry += RowH(r); }
-                cy += h + 4;
+                cy += h + GAP;
             }
             clip = Rectangle.Empty;
             if (maxScroll > 0)
@@ -210,9 +217,12 @@ namespace Pistache
         void PaintRow(Row r, int y)
         {
             int right = CX + CW - 6;
-            if (r.Kind == 3) { PText(r.Label, CX + 6, y, 0x6E6650, 0); return; }
-            PText(r.Label, CX + 6, y + 2, 0x34332C, 0);
-            if (r.Sub != null && r.Sub.Length > 0) PText(Trim(r.Sub.ToUpperInvariant(), 28), CX + 6, y + 11, 0x9A8F6E, 0);
+            bool sub = r.Sub != null && r.Sub.Length > 0;
+            if (r.Kind == 3 && !sub) { PTextM(r.Label, CX + 6, y + 1, 0x4F4836, 0); return; }
+            PTextM(r.Label, CX + 6, y + 3, 0x2A2922, 0);
+            if (sub) PTextM(r.Sub, CX + 6, y + 14, 0x7E7458, 0);
+            if (r.Kind == 3) return;
+            y += 3;
             Rectangle hit;
             switch (r.Kind)
             {
@@ -227,10 +237,10 @@ namespace Pistache
                     }
                 case 1:
                     {
-                        string v = r.Val(); int x2 = right - 9, x1 = x2 - 5 - TextW(v) - 5 - 9;
-                        Box(x1, y, 9, 9, 0xFFFDF4, 0xC9BC8E, 2); PText("-", x1 + 2, y + 1, 0x2F6B3A, 0);
-                        PText(v, x1 + 14, y + 1, 0x2F6B3A, 0);
-                        Box(x2, y, 9, 9, 0xFFFDF4, 0xC9BC8E, 2); PText("+", x2 + 2, y + 1, 0x2F6B3A, 0);
+                        string v = r.Val(); int x2 = right - 10, x1 = x2 - 5 - TextWM(v) - 5 - 10;
+                        Box(x1, y - 1, 10, 10, 0xFFFDF4, 0xC9BC8E, 2); PText("-", x1 + 2, y + 1, 0x2F6B3A, 0);
+                        PTextM(v, x1 + 14, y, 0x2F6B3A, 0);
+                        Box(x2, y - 1, 10, 10, 0xFFFDF4, 0xC9BC8E, 2); PText("+", x2 + 2, y + 1, 0x2F6B3A, 0);
                         AddHit(new Rectangle(x1 - 1, y - 1, 11, 11), r.Minus); AddHit(new Rectangle(x2 - 1, y - 1, 11, 11), r.Plus);
                         break;
                     }
@@ -246,10 +256,10 @@ namespace Pistache
         // a pixel button ending at x; returns its left edge
         int PaintButton(string label, int xRight, int y, bool primary, Action click)
         {
-            int w = TextW(label) + 8, x = xRight - w;
-            Box(x, y - 1, w, 11, primary ? 0x7BC043 : 0xFFFDF4, primary ? 0x4E9A3C : 0xC9BC8E, 2);
-            PText(label, x + 4, y + 1, primary ? 0xFFFFFF : 0x2F6B3A, primary ? 0x4E9A3C : 0);
-            AddHit(new Rectangle(x, y - 1, w, 11), click);
+            int w = TextWM(label) + 10, x = xRight - w;
+            Box(x, y - 3, w, 14, primary ? 0x7BC043 : 0xFFFDF4, primary ? 0x4E9A3C : 0xC9BC8E, 2);
+            PTextM(label, x + 5, y - 1, primary ? 0xFFFFFF : 0x2F6B3A, primary ? 0x4E9A3C : 0);
+            AddHit(new Rectangle(x, y - 3, w, 14), click);
             return x;
         }
         void AddHit(Rectangle r, Action a)
@@ -274,14 +284,14 @@ namespace Pistache
                 if (ClaudeHooks.IsConnected()) { ClaudeHooks.Disconnect(); frog.S.AutoConnect = false; }
                 else { ClaudeHooks.Connect(); frog.S.AutoConnect = true; }
                 frog.S.Save();
-                hookMsg = "OUVRE UNE NOUVELLE SESSION CLAUDE CODE.";
+                hookMsg = "Ouvre une nouvelle session Claude Code.";
             }
-            catch (Exception e) { hookMsg = "ERREUR : " + e.Message.ToUpperInvariant(); }
+            catch (Exception e) { hookMsg = "Erreur : " + e.Message; }
         }
         void CheckUpdates()
         {
             if (checking) return;
-            checking = true; updateMsg = "RECHERCHE EN COURS...";
+            checking = true; updateMsg = "Recherche en cours...";
             Updater.CheckAsync(frog.S.Repo, this, delegate (Updater.Result r)
             {
                 checking = false; updateMsg = r.Message;
@@ -293,7 +303,7 @@ namespace Pistache
         void Install()
         {
             if (installing || updateUrl == null) return;
-            installing = true; updateMsg = "TÉLÉCHARGEMENT...";
+            installing = true; updateMsg = "Téléchargement...";
             Updater.DownloadAndRestart(updateUrl, this, delegate (string m) { updateMsg = m; Invalidate(); });
         }
         void ExportPet()

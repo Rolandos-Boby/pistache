@@ -194,7 +194,17 @@ namespace Pistache
             platform = IntPtr.Zero;
             px = wa.Right - Width - 6; py = GroundY(wa) - 300; fallTopY = GroundY(wa); vy = 0; vx = 0; omega = 0; angle = 0; rolling = false; grounded = false; thrown = true;
         }
-        public void Quit() { PetData.Save(); foreach (var f in All.ToArray()) if (f.IsCompanion) f.Close(); SaveSettings(); Cursor.Clip = Rectangle.Empty; if (tray != null) tray.Dispose(); Application.Exit(); }
+        // quit cleanly: save, then end the process at once (no window or timer left to fail while closing)
+        public void Quit()
+        {
+            Program.Quitting = true;
+            try { if (timer != null) timer.Stop(); } catch { }
+            try { PetData.Save(); } catch { }
+            try { SaveSettings(); } catch { }
+            try { Cursor.Clip = Rectangle.Empty; } catch { }
+            try { if (tray != null) tray.Dispose(); } catch { }
+            Environment.Exit(0);
+        }
         public void DisposeTray() { timer.Stop(); if (tray != null) tray.Dispose(); }
         public void ShowSettings() { var m = Main; if (m != null && m.tray != null) m.tray.ShowSettings(); }
         public void ShowHats() { var m = Main; if (m != null && m.tray != null) m.tray.ShowHats(); }
@@ -557,6 +567,7 @@ namespace Pistache
         // ---------------------------------------------------------- main loop
         void Tick()
         {
+            if (Program.Quitting || IsDisposed) return;
             long now = Program.NowMs();
             double dt = Math.Min(0.05, Math.Max(0.001, (now - lastTick) / 1000.0)); lastTick = now;
             if (!allowShow) { if (flyForm != null && flyForm.Visible) flyForm.Hide(); TongueHide(); HideToys(); return; }

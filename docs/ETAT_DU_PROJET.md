@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.14.1** (décembre 2026).
+Version actuelle : **0.14.2** (décembre 2026).
 
 ---
 
@@ -154,6 +154,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.14.2 : plus de fenêtres d’erreur .NET (gestion globale des erreurs → crash.log dans le dossier de données, sortie par Environment.Exit), mise à jour et installateur qui réessaient la copie, réglages lisibles (PTextM : minuscules pixel proportionnelles), choix Tamagotchi en tête des réglages, démarrage Windows réactivable.
 - 0.14.1 : chute de la bassine fluide ; routine du lit fiabilisée (sortie à droite garantie, lit qui arrive bien, saut précis au centre, poussée immédiate à la moindre action).
 - 0.14.0 : réglages en pixel art, nouvelle routine du lit (30 s tranquille la nuit → elle va le chercher, une action → elle le repousse ; aussi dans Soins, clic droit = l’enlever), bassine corrigée (déplacement, bords, éclaboussures), plus de danse sur la musique.
 - 0.13.0 : casque audio quand elle écoute au micro, bassine d'eau (elle nage, vagues, splash), trampoline qui tombe au sol, clic droit = ranger un jouet, fiche de Pistache en pixel art (base commune PixelBase), confirmation avant chaque achat, pouf uni offert et poufs dans Soins, pièces dans l'atelier ; maquette des réglages en pixel art.

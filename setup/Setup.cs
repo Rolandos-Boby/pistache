@@ -17,6 +17,8 @@ namespace PistacheSetup
         [STAThread]
         static void Main(string[] args)
         {
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += delegate (object s, ThreadExceptionEventArgs e) { MessageBox.Show("Petit souci pendant l'installation : " + e.Exception.Message, "Pistache"); };
             Application.EnableVisualStyles();
             if (args.Length > 1 && args[0] == "--render")
             {   // dev helper: draw the window into a PNG
@@ -27,16 +29,24 @@ namespace PistacheSetup
             if (args.Length > 1 && args[0] == "--copy-to") { Environment.Exit(CopyTo(args[1]) ? 0 : 1); return; }   // elevated helper
             Application.Run(new SetupForm());
         }
+        // false only when the folder is protected (needs admin); a file still in use (Claude hooks) is retried
         public static bool CopyTo(string target)
         {
-            try
+            for (int attempt = 0; ; attempt++)
             {
-                Directory.CreateDirectory(target);
-                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Pistache.exe"))
-                using (var f = File.Create(Path.Combine(target, "Pistache.exe"))) s.CopyTo(f);
-                return true;
+                try
+                {
+                    Directory.CreateDirectory(target);
+                    using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Pistache.exe"))
+                    using (var f = File.Create(Path.Combine(target, "Pistache.exe"))) s.CopyTo(f);
+                    return true;
+                }
+                catch (UnauthorizedAccessException) { if (attempt >= 3) return false; }
+                catch (System.Security.SecurityException) { return false; }
+                catch (IOException) { if (attempt >= 40) throw; }
+                foreach (var p in Process.GetProcessesByName("Pistache")) { try { p.Kill(); p.WaitForExit(2000); } catch { } }
+                Thread.Sleep(400);
             }
-            catch { return false; }
         }
     }
 
