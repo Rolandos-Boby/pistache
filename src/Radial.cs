@@ -25,6 +25,13 @@ namespace Pistache
             if (current != null && !current.IsDisposed) { bool was = current.level == "work"; current.Close(); current = null; if (was) return; }
             current = new RadialMenu(f, head, scale, "work"); current.Open();
         }
+        // the tools all around the mouse, wherever it is
+        public static void ToggleRing(FrogForm f, Point at, int scale)
+        {
+            if (current != null && !current.IsDisposed) { bool was = current.ring; current.Close(); current = null; if (was) return; }
+            current = new RadialMenu(f, at, scale, "work", true); current.Open();
+        }
+        bool ring;
         public static void CloseAll() { if (current != null && !current.IsDisposed) current.Close(); current = null; }
         FrogForm frog;
         List<Btn> btns = new List<Btn>();
@@ -38,9 +45,10 @@ namespace Pistache
         string level = "root";
         bool dirty = true;
 
-        public RadialMenu(FrogForm f, Point headScreen, int scale, string start)
+        public RadialMenu(FrogForm f, Point headScreen, int scale, string start) : this(f, headScreen, scale, start, false) { }
+        public RadialMenu(FrogForm f, Point headScreen, int scale, string start, bool around)
         {
-            frog = f; s = Math.Max(3, scale);
+            frog = f; s = Math.Max(3, scale); ring = around;
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
             R = 48 * s; r = 9 * s;
             int pad = 6 * s, panelW = frog.S.Tamagotchi && start == "root" ? 214 : 0, panelH = 232;     // the panel keeps a readable size whatever her size
@@ -51,6 +59,11 @@ namespace Pistache
             int arcX = panelLeft ? panelW : 0;
             center = new PointF(arcX + arcW / 2f, h - r - pad);
             Location = new Point(headScreen.X - (int)center.X, headScreen.Y - (int)center.Y);
+            if (ring)
+            {   // a full circle centred on the mouse (kept inside the screen)
+                Size = new Size(arcW, arcW); center = new PointF(arcW / 2f, arcW / 2f);
+                Location = new Point(Math.Max(wa.Left, Math.Min(wa.Right - arcW, headScreen.X - arcW / 2)), Math.Max(wa.Top, Math.Min(wa.Bottom - arcW, headScreen.Y - arcW / 2)));
+            }
             panel = panelW > 0 ? new Rectangle(panelLeft ? 2 : arcW - 2, h - panelH - pad, panelW - 2, panelH) : Rectangle.Empty;
             Build(start);
             born = Program.NowMs();
@@ -104,7 +117,7 @@ namespace Pistache
                         Add("tool_cam", delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(false); }); }).Label = "Capture  " + Hotkeys.Show(frog.S.HotShot);
                         Add("tool_text", delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(true); }); }).Label = "Texte  " + Hotkeys.Show(frog.S.HotText);
                         Add("tool_pick", delegate { Close(); FrogForm.Later(160, delegate { fr.StartPick(); }); }).Label = "Pipette  " + Hotkeys.Show(frog.S.HotPick);
-                        Add("tool_swatch", delegate { Close(); fr.ShowSwatches(5000, false); }).Label = "Couleurs  " + Hotkeys.Show(frog.S.HotColors);
+                        Add("tool_swatch", delegate { Close(); fr.ShowSwatches(5000, false); }).Label = "Couleurs  " + (frog.S.HotColors == "none" ? "2× " + Hotkeys.Show(frog.S.HotPick) : Hotkeys.Show(frog.S.HotColors));
                         Add("tool_keys", delegate { Close(); fr.ShowToolSettings(); }).Label = "Raccourcis";
                         break;
                     }
@@ -115,6 +128,13 @@ namespace Pistache
                     break;
             }
             int n = btns.Count;
+            if (ring)
+            {
+                float rr = (float)Math.Max(34 * s, (2.3 * r + 3 * s) / (2 * Math.Sin(Math.PI / Math.Max(2, n))));
+                rr = Math.Min(rr, center.X - r * 1.25f);
+                for (int i = 0; i < n; i++) { double a = -Math.PI / 2 + 2 * Math.PI * i / n; btns[i].Target = new PointF(center.X + (float)(Math.Cos(a) * rr), center.Y + (float)(Math.Sin(a) * rr)); }
+                openAt = Program.NowMs(); hover = -1; dirty = true; return;
+            }
             double span = n <= 3 ? Math.PI * 0.55 : Math.PI * 0.82, stepA = n > 1 ? span / (n - 1) : 0;
             // radius so that two neighbours (even when hovered) keep a little gap
             float rad = n > 1 ? (float)Math.Min(R, Math.Max(36 * s, (2.3 * r + 3 * s) / (2 * Math.Sin(stepA / 2)))) : 36 * s;
@@ -144,7 +164,8 @@ namespace Pistache
         public void Open()
         {
             Step(); Show();
-            Native.SetWindowPos(Handle, frog.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);   // just behind the frog
+            if (ring) Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);          // above everything
+            else Native.SetWindowPos(Handle, frog.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);   // just behind the frog
         }
         protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); timer.Dispose(); if (current == this) current = null; base.OnFormClosed(e); }
 
@@ -229,7 +250,7 @@ namespace Pistache
             using (var f = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
             {
                 var sz = g.MeasureString(text, f);
-                float w = sz.Width + 16, h = 24, x = center.X - w / 2, y = center.Y - R * 0.5f - h / 2;
+                float w = sz.Width + 16, h = 24, x = center.X - w / 2, y = ring ? center.Y - h / 2 : center.Y - R * 0.5f - h / 2;
                 x = Math.Max(2, Math.Min(Width - w - 2, x));
                 using (var path = Theme.Round(new RectangleF(x, y, w, h), 10))
                 {

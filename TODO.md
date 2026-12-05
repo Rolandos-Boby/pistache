@@ -68,6 +68,19 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Pouf uni offert ; poufs rangés dans Soins
 - ✅ Atelier : +10 / +100 / +1000 pièces, pièces illimitées
 
+## Fait en 0.17.0
+- ✅ Bulle glissée vers sa bouche : elle rétrécit en approchant (on voit sa grande bouche ouverte) ; mangée seulement si elle est toute petite et dans la bouche, sinon elle revient au-dessus d'elle
+- ✅ Queue de la bulle d'un seul trait avec le rectangle (plus de ligne entre les deux)
+- ✅ Mes couleurs : appuyer 2 fois sur Alt+Maj+C (pipette puis couleurs) ; Alt+Maj+V retiré, raccourci séparé optionnel
+- ✅ Menu des outils en cercle autour de la souris, n'importe où : Alt+Maj+Espace (réglable dans Réglages › Outils)
+
+## Idées à venir (proposées en 0.17)
+- Historique du presse-papiers, coller en texte brut
+- Minuteur / « rappelle-moi dans 20 min », pomodoro
+- Capture épinglée au-dessus de tout, fenêtre active toujours au premier plan
+- Liste de tâches avec heures et rappels mignons, agenda Google en lecture (lien iCal privé)
+- Synchronisation entre PC via un dossier OneDrive / Google Drive / Dropbox
+
 ## Fait en 0.16.0
 - ✅ Décorations au sol supprimées (herbe, fleurs, champignons, cailloux, mode déco, rayon DÉCO de la boutique) ; le lit reste
 - ✅ Plus aucune notification Windows venant d'elle (évolution, visiteurs, connexion, mise à jour)

@@ -57,8 +57,9 @@ Version actuelle : **0.14.2** (décembre 2026).
 - Menu en arc : Claude, Capture, Texte, Pipette, Couleurs, Raccourcis (Réglages › Outils pour changer les raccourcis, le format de couleur et le dossier des captures).
 - Capture (Alt+Maj+S) : écran figé assombri, cadre en pointillés avec ses yeux qui dépassent, elle tient un appareil photo, flash ; image copiée + enregistrée, bulle d'aperçu à côté d'elle (clic = dossier).
 - Pipette (Alt+Maj+C) : loupe zoomée et langue dessinées dans la même fenêtre (le bout reste collé à la loupe), elle est rouge ; clic = couleur copiée (hex / rgb / hsl), elle prend la couleur 4 s.
-- Mes couleurs (Alt+Maj+V, ou menu « Couleurs ») : les 6 dernières en gros carrés au-dessus de sa tête, clic = recopier.
-- Après une capture ou un texte : bulle de BD au-dessus d'elle ; la glisser dans sa bouche = jointe dans la dernière conversation Claude.
+- Mes couleurs (2 fois Alt+Maj+C, ou menu « Couleurs » ; raccourci séparé optionnel) : les 6 dernières en gros carrés au-dessus de sa tête, clic = recopier.
+- Après une capture ou un texte : bulle de BD au-dessus d'elle (queue d'un seul trait) ; glissée, elle rétrécit vers sa bouche, et n'est mangée (jointe dans la dernière conversation Claude) que toute petite dans la bouche.
+- Menu sous la souris (Alt+Maj+Espace) : les outils en cercle autour du curseur, n'importe où.
 - Texte (Alt+Maj+T) : OCR de Windows (Windows.Media.Ocr via un petit script PowerShell écrit dans le dossier de données) ; elle tape à la machine à écrire ; texte copié.
 
 ### Bien-être
@@ -165,6 +166,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.17.0 : la bulle rétrécit vers sa bouche, queue sans couture, couleurs = 2 fois Alt+Maj+C, menu des outils autour de la souris (Alt+Maj+Espace).
 - 0.16.0 : décorations au sol et notifications Windows supprimées, langue toujours collée à la loupe, elle est vraiment rouge, couleurs au-dessus de sa tête (Alt+Maj+V), bulle de BD à glisser dans sa bouche pour l'envoyer à Claude, cadre à ses couleurs, réinitialiser les raccourcis.
 - 0.15.0 : outils de travail au clic gauche : capture d'écran (cadre pointillé, yeux qui dépassent, appareil photo + flash, bulle d'aperçu), pipette (langue + loupe, elle prend la couleur, couleurs récentes), texte de l'écran par OCR (machine à écrire), raccourcis globaux réglables (onglet Outils).
 - 0.14.2 : plus de fenêtres d’erreur .NET (gestion globale des erreurs → crash.log dans le dossier de données, sortie par Environment.Exit), mise à jour et installateur qui réessaient la copie, réglages lisibles (PTextM : minuscules pixel proportionnelles), choix Tamagotchi en tête des réglages, démarrage Windows réactivable.
