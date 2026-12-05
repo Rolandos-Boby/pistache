@@ -11,7 +11,7 @@ namespace Pistache
 {
     class RadialMenu : Form
     {
-        class Btn { public string Icon, Label; public Action Do; public PointF Target; public int Count = -1; public bool Off, Sub, On; }
+        class Btn { public string Icon, Label, Badge; public Action Do; public PointF Target; public int Count = -1; public bool Off, Sub, On; }
         static RadialMenu current;
         // right click on her: opens the menu, or closes it when it is already open
         public static void Toggle(FrogForm f, Point head, int scale)
@@ -26,11 +26,13 @@ namespace Pistache
             current = new RadialMenu(f, head, scale, "work"); current.Open();
         }
         // the tools all around the mouse, wherever it is
-        public static void ToggleRing(FrogForm f, Point at, int scale)
+        public static void ToggleRing(FrogForm f, Point at, int scale) { ToggleRing(f, at, scale, "work"); }
+        public static void ToggleRing(FrogForm f, Point at, int scale, string lvl)
         {
-            if (current != null && !current.IsDisposed) { bool was = current.ring; current.Close(); current = null; if (was) return; }
-            current = new RadialMenu(f, at, scale, "work", true); current.Open();
+            if (current != null && !current.IsDisposed) { bool was = current.ring && current.startLevel == lvl; current.Close(); current = null; if (was) return; }
+            current = new RadialMenu(f, at, scale, lvl, true, lvl); current.Open();
         }
+        string startLevel;
         bool ring;
         public static void CloseAll() { if (current != null && !current.IsDisposed) current.Close(); current = null; }
         FrogForm frog;
@@ -45,10 +47,11 @@ namespace Pistache
         string level = "root";
         bool dirty = true;
 
-        public RadialMenu(FrogForm f, Point headScreen, int scale, string start) : this(f, headScreen, scale, start, false) { }
-        public RadialMenu(FrogForm f, Point headScreen, int scale, string start, bool around)
+        public RadialMenu(FrogForm f, Point headScreen, int scale, string start) : this(f, headScreen, scale, start, false, start) { }
+        public RadialMenu(FrogForm f, Point headScreen, int scale, string start, bool around) : this(f, headScreen, scale, start, around, start) { }
+        public RadialMenu(FrogForm f, Point headScreen, int scale, string start, bool around, string first)
         {
-            frog = f; s = Math.Max(3, scale); ring = around;
+            frog = f; s = Math.Max(3, scale); ring = around; startLevel = first;
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
             R = 48 * s; r = 9 * s;
             int pad = 6 * s, panelW = frog.S.Tamagotchi && start == "root" ? 214 : 0, panelH = 232;     // the panel keeps a readable size whatever her size
@@ -111,14 +114,38 @@ namespace Pistache
                     Add("btn_book", delegate { Close(); frog.ShowCarnet(); });
                     break;
                 case "work":
+                case "work2":
                     {   // a tool runs a moment after the menu is gone (so it is not in the frozen picture)
                         var fr = frog;
+                        if (lvl == "work2") Add("m_back", delegate { Go("work"); });
+                        if (lvl == "work") {
                         Add("btn_claude", delegate { Close(); fr.OpenClaude(); fr.CheerUp(); }).Label = "Claude";
                         Add("tool_cam", delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(false); }); }).Label = "Capture  " + Hotkeys.Show(frog.S.HotShot);
                         Add("tool_text", delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(true); }); }).Label = "Texte  " + Hotkeys.Show(frog.S.HotText);
                         Add("tool_pick", delegate { Close(); FrogForm.Later(160, delegate { fr.StartPick(); }); }).Label = "Pipette  " + Hotkeys.Show(frog.S.HotPick);
                         Add("tool_swatch", delegate { Close(); fr.ShowSwatches(5000, false); }).Label = "Couleurs  " + (frog.S.HotColors == "none" ? "2× " + Hotkeys.Show(frog.S.HotPick) : Hotkeys.Show(frog.S.HotColors));
-                        Add("tool_keys", delegate { Close(); fr.ShowToolSettings(); }).Label = "Raccourcis";
+                        }
+                        if (ring || lvl == "work2")
+                        {   // around the mouse: everything; above her: the second page
+                            Add("tool_sign", delegate { Close(); fr.ShowReminder(); }).Label = "Rappel  " + Hotkeys.Show(frog.S.HotRemind);
+                            Add("tool_clip", delegate { Close(); FrogForm.Later(80, delegate { ClipForm.Toggle(fr); }); }).Label = "Presse-papiers  " + Hotkeys.Show(frog.S.HotClip);
+                            bool around = ring;
+                            Add("tool_folder", delegate { if (around) Go("folders"); else { Close(); fr.ShowFolders(Cursor.Position); } }).Label = "Dossiers  " + Hotkeys.Show(frog.S.HotFolders);
+                            Add("tool_agenda", delegate { Close(); fr.ShowAgenda(); }).Label = "Mes tâches";
+                            Add("tool_keys", delegate { Close(); fr.ShowToolSettings(); }).Label = "Raccourcis";
+                        }
+                        else Add("tool_more", delegate { Go("work2"); }).Label = "Plus d'outils";
+                        break;
+                    }
+                case "folders":
+                    {   // the 3 last folders opened (clock), then the ones opened most (star)
+                        if (startLevel != "folders") Add("m_back", delegate { Go("work"); });
+                        foreach (var kv in Folders.Top())
+                        {
+                            string path = kv.Key.Path; var b = Add("tool_folder", delegate { Close(); Folders.Opened(path); });
+                            b.Label = System.IO.Path.GetFileName(path); if (string.IsNullOrEmpty(b.Label)) b.Label = path;
+                            b.Badge = kv.Value ? "tool_recent" : "tool_star";
+                        }
                         break;
                     }
                 case "dress":
@@ -228,6 +255,14 @@ namespace Pistache
                         if (btns[i].Off) { var cm = new ColorMatrix(); cm.Matrix33 = 0.35f; ia.SetColorMatrix(cm); }
                         g.DrawImage(frog.Spr.Over, Rectangle.Round(new RectangleF(p.X - iw / 2, p.Y - ih / 2, iw, ih)), ir.X, ir.Y, ir.Width, ir.Height, GraphicsUnit.Pixel, ia);
                         ia.Dispose();
+                        g.PixelOffsetMode = PixelOffsetMode.Default;
+                    }
+                    Rectangle bdr;
+                    if (btns[i].Badge != null && k > 0.9f && frog.Spr.Overlays.TryGetValue(btns[i].Badge, out bdr))
+                    {   // recent / most used
+                        g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                        float bz = Math.Max(2, s * 0.8f);
+                        g.DrawImage(frog.Spr.Over, Rectangle.Round(new RectangleF(p.X + rr * 0.3f, p.Y - rr * 0.98f, bdr.Width * bz, bdr.Height * bz)), bdr.X, bdr.Y, bdr.Width, bdr.Height, GraphicsUnit.Pixel);
                         g.PixelOffsetMode = PixelOffsetMode.Default;
                     }
                     if (btns[i].Count >= 0 && k > 0.9f)

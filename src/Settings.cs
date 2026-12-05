@@ -134,8 +134,8 @@ namespace Pistache
                 case 5:
                     {
                         var c = NewCard(l, "RACCOURCIS");
-                        string[] names = { "Capture d'écran", "Pipette", "Texte de l'écran", "Mes couleurs", "Menu sous la souris" };
-                        for (int i = 0; i < 5; i++)
+                        string[] names = { "Capture d'écran", "Pipette", "Texte de l'écran", "Mes couleurs", "Menu sous la souris", "Presse-papiers", "Rappel rapide", "Mes dossiers" };
+                        for (int i = 0; i < 8; i++)
                         {
                             int hi = i; string combo = frog.HotCombos[i];
                             string sub = listenHot == i ? "Appuie sur les touches…" : i == 3 && combo == "none" ? "2 fois " + Hotkeys.Show(frog.S.HotPick) : Hotkeys.Show(combo) + (frog.HotBusy[i] ? " (déjà pris)" : "");
@@ -144,6 +144,11 @@ namespace Pistache
                         }
                         var rs = Button("Tout remettre", "Les raccourcis de départ", "Réinitialiser", delegate { ResetHotkeys(); }); rs.Primary = false; c.Rows.Add(rs);
                         c.Rows.Add(Note("Clic gauche : tous ses outils."));
+                        c = NewCard(l, "TÂCHES ET AGENDA");
+                        c.Rows.Add(Button("Mes tâches", Agenda.Todo() + " à faire", "Ouvrir", delegate { frog.ShowAgenda(); }));
+                        var gr = Button("GitHub", GitSync.On ? (Agenda.Status == "" ? "Lié" : Agenda.Status) : "Pas encore lié", GitSync.On ? "Voir" : "Lier", delegate { frog.ShowAgendaSetup(false); });
+                        gr.Btn2 = "Tuto"; gr.Click2 = delegate { frog.ShowAgendaSetup(true); }; gr.Primary = !GitSync.On; c.Rows.Add(gr);
+                        c.Rows.Add(Note("Dépôt privé conseillé."));
                         c = NewCard(l, "PIPETTE");
                         string[] fmts = { "hex", "rgb", "hsl" };
                         c.Rows.Add(Steps("Couleur copiée", "Hex, rgb() ou hsl()", new[] { 0, 1, 2 }, delegate { return Math.Max(0, Array.IndexOf(fmts, s.ColorFormat)); },
@@ -303,7 +308,7 @@ namespace Pistache
                 string combo = e.KeyCode == Keys.Delete || e.KeyCode == Keys.Back ? "none" : Hotkeys.FromKeys(e.KeyData);
                 if (combo == null) return;
                 var s = frog.S;
-                if (listenHot == 0) s.HotShot = combo; else if (listenHot == 1) s.HotPick = combo; else if (listenHot == 2) s.HotText = combo; else if (listenHot == 3) s.HotColors = combo; else s.HotMenu = combo;
+                if (listenHot == 0) s.HotShot = combo; else if (listenHot == 1) s.HotPick = combo; else if (listenHot == 2) s.HotText = combo; else if (listenHot == 3) s.HotColors = combo; else if (listenHot == 4) s.HotMenu = combo; else if (listenHot == 5) s.HotClip = combo; else if (listenHot == 6) s.HotRemind = combo; else s.HotFolders = combo;
                 s.Save(); ListenHot(-1);
                 return;
             }
@@ -325,7 +330,7 @@ namespace Pistache
         void ResetHotkeys()
         {
             var s = frog.S; var d = new Settings();
-            s.HotShot = d.HotShot; s.HotPick = d.HotPick; s.HotText = d.HotText; s.HotColors = d.HotColors; s.HotMenu = d.HotMenu; s.Save();
+            s.HotShot = d.HotShot; s.HotPick = d.HotPick; s.HotText = d.HotText; s.HotColors = d.HotColors; s.HotMenu = d.HotMenu; s.HotClip = d.HotClip; s.HotRemind = d.HotRemind; s.HotFolders = d.HotFolders; s.Save();
             listenHot = -1; var m = FrogForm.Main ?? frog; m.RegisterHotkeys();
         }
         void ChooseShotDir()

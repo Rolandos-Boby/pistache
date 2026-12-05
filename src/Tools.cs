@@ -102,10 +102,10 @@ namespace Pistache
         long toolSince, toolUntil, tintAt = -1;
         Color tintColor; Bitmap tintSheet, tintFrom; Color tintSheetColor;
         Form toolForm;                            // the selection / picker window while one is open
-        public bool[] HotBusy = new bool[5];      // a shortcut another app already owns
+        public bool[] HotBusy = new bool[8];      // a shortcut another app already owns
         SwatchForm swatchForm;
 
-        public string[] HotCombos { get { return new[] { S.HotShot, S.HotPick, S.HotText, S.HotColors, S.HotMenu }; } }
+        public string[] HotCombos { get { return new[] { S.HotShot, S.HotPick, S.HotText, S.HotColors, S.HotMenu, S.HotClip, S.HotRemind, S.HotFolders }; } }
         public bool ToolBusy { get { return toolForm != null && !toolForm.IsDisposed; } }
 
         // ---------------------------------------------------------- shortcuts (whole Windows)
@@ -115,22 +115,24 @@ namespace Pistache
             hotkeysDone = true;
             UnregisterHotkeys();
             string[] c = HotCombos;
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 8; i++)
             {
                 uint mods; Keys k; HotBusy[i] = false;
                 if (!Hotkeys.Parse(c[i], out mods, out k)) continue;
                 if (!Hotkeys.RegisterHotKey(Handle, 0x5101 + i, mods | 0x4000, (uint)k)) { HotBusy[i] = true; Program.Log("hotkey taken: " + c[i]); }
             }
         }
-        public void UnregisterHotkeys() { if (!IsHandleCreated) return; for (int i = 0; i < 5; i++) Hotkeys.UnregisterHotKey(Handle, 0x5101 + i); }
+        public void UnregisterHotkeys() { if (!IsHandleCreated) return; for (int i = 0; i < 8; i++) Hotkeys.UnregisterHotKey(Handle, 0x5101 + i); }
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == 0x0312)
             {
                 int id = m.WParam.ToInt32();
                 if (id == 0x5101) StartShot(false); else if (id == 0x5102) PickKey(); else if (id == 0x5103) StartShot(true); else if (id == 0x5104) ToggleSwatches(); else if (id == 0x5105) RadialMenu.ToggleRing(this, Cursor.Position, scale);
+                else if (id == 0x5106) ClipForm.Toggle(this); else if (id == 0x5107) ShowReminder(); else if (id == 0x5108) ShowFolders(Cursor.Position);
                 return;
             }
+            if (m.Msg == 0x031D) ClipStore.Capture();          // something was copied
             base.WndProc(ref m);
         }
 
@@ -155,6 +157,7 @@ namespace Pistache
                 if (was == "flash") { happyUntil = now + 1500; Hop(230); }
             }
             if (toolMode != null) lastActivity = now;
+            OrgTick(now);
         }
         string ToolFrame(long now, List<KeyValuePair<string, Point>> ov)
         {
@@ -179,6 +182,12 @@ namespace Pistache
                 case "pick":
                     // cross and red, tongue out (the tongue itself is drawn by the picker, in front of her)
                     return "attack";
+                case "remind":
+                    {   // excited, holding up her "!" sign
+                        int bob = (int)((now / 160) % 2);
+                        ov.Add(new KeyValuePair<string, Point>("tool_sign", new Point(FX + 25, FY - 5 - bob)));
+                        return now - toolSince < 3200 ? ((now / 160) % 2 == 0 ? "laugh_0" : "happy_0") : "happy_" + ((now / 300) % 2);
+                    }
                 case "look":
                     // happy, looking up at her colours
                     return now - toolSince < 450 ? "happy_0" : LookFrame("idle", new Point(CenterX, (int)py - 60 * scale), breath);
@@ -190,7 +199,7 @@ namespace Pistache
         string ToolKey(long now)
         {
             if (toolMode == null && tintAt < 0) return "";
-            int fl = toolMode == "flash" ? (int)Math.Min(20, (now - toolSince) / 40) : toolMode == "type" && typing ? (int)((now / 110) % 2) : 0;
+            int fl = toolMode == "flash" ? (int)Math.Min(20, (now - toolSince) / 40) : toolMode == "type" && typing ? (int)((now / 110) % 2) : toolMode == "remind" ? (int)((now / 160) % 2 + 2 * ((now / 300) % 2)) : 0;
             return "T" + toolMode + fl + ":" + (int)(TintAlpha(now) * 24) + ":" + tintColor.ToArgb();
         }
         // the camera flash: a white star bursting out of the lens
@@ -198,6 +207,7 @@ namespace Pistache
         {
             if (toolMode == "camera" || toolMode == "flash") { DrawPaw(g, FX + 11, FY + 26); DrawPaw(g, FX + 25, FY + 26); }
             if (toolMode == "type") { int ph = typing ? (int)((now / 110) % 2) : 2; DrawPaw(g, FX + 13, FY + 32 - (ph == 0 ? 2 : 0)); DrawPaw(g, FX + 22, FY + 32 - (ph == 1 ? 2 : 0)); }
+            if (toolMode == "remind") DrawPaw(g, FX + 27, FY + 7 - (int)((now / 160) % 2));
             if (toolMode != "flash") return;
             long t = Math.Max(0, now - toolSince); if (t > 420) return;
             float k = t / 420f, cx = (FX + 20) * scale, cy = (FY + 27) * scale;
@@ -464,8 +474,8 @@ namespace Pistache
             Program.Log("ocr: " + (txt == null ? "null" : txt.Length + " chars"));
             if (string.IsNullOrEmpty(txt) || txt.Trim().Length == 0)
             {
-                ShowNote("tool_text", "Aucun texte", "Rien à lire ici");
-                grumbleUntil = now + 900;
+                ShowNote("tool_x", "Rien à lire ici...", null);       // and she sulks a little
+                grumpyUntil = now + 2000;
                 return;
             }
             try { Clipboard.SetText(txt); } catch (Exception e) { Program.Log("clipboard: " + e.Message); }
@@ -616,6 +626,27 @@ namespace Pistache
                 case "t_home": ResetPosition(); break;
                 case "t_ring": RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale); break;
                 case "t_pick2": PickKey(); break;
+                case "t_giant": StartGiant(); break;
+                case "t_remind": StartRemind(new AgItem { Text = "Sortir le linge", HasDue = true, Due = DateTime.Now }); break;
+                case "t_clip": ClipForm.Toggle(this); break;
+                case "t_folders": ShowFolders(new Point(wa.X + 700, wa.Y + 500)); break;
+                case "t_agenda": ShowAgenda(); break;
+                case "t_quick": ShowReminder(); break;
+                case "t_setup": ShowAgendaSetup(false); break;
+                case "t_tuto": ShowAgendaSetup(true); break;
+                case "t_note": OcrDone(""); break;
+                case "t_link":
+                    {   // tests: links the agenda to a local test repository, adds a task, sends it
+                        string u = Environment.GetEnvironmentVariable("PISTACHE_TESTREPO");
+                        var th = new Thread(() =>
+                        {
+                            string r = GitSync.Link(u, s => Program.Log("link: " + s));
+                            Program.Log("link result: " + (r ?? "ok"));
+                            BeginInvoke((Action)(() => { Agenda.Load(); GitSync.MergeLocal(); Agenda.Items.Add(new AgItem { Text = "Test synchro", HasDue = true, Due = DateTime.Now.AddHours(2) }); Agenda.Save("Test : synchro"); }));
+                        });
+                        th.IsBackground = true; th.Start();
+                    }
+                    break;
                 case "t_drag": { var tb = bubble as TalkBubble; if (tb != null) tb.DemoDrag(MouthScreen(), 0.35); } break;
                 case "t_drag2": { var tb = bubble as TalkBubble; if (tb != null) tb.DemoDrag(MouthScreen(), 0); } break;
             }
@@ -1032,93 +1063,90 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
         protected static Color A(Color c, float a) { return Color.FromArgb(Math.Max(0, Math.Min(255, (int)(c.A * a))), c.R, c.G, c.B); }
     }
 
-    // a short message next to her (no colour yet, no text found)
+    // a short message from her, in a pixel speech bubble above her (nothing to read, no colour yet, noted…)
     class ToolBubble : NearFrogForm
     {
-        string icon, title, sub;
+        string icon, title, sub; bool right = true; const int Z = 2, TXU = 14; int wu, hu, iw;
         public ToolBubble(FrogForm f, string ic, string ti, string su) : base(f)
         {
-            icon = ic; title = ti; sub = su; life = 3500;
-            using (var g = Graphics.FromHwnd(IntPtr.Zero))
-            using (var f1 = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel)) using (var f2 = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
-            {
-                float tw = Math.Max(g.MeasureString(title ?? "", f1).Width, g.MeasureString(sub ?? "", f2).Width);
-                W = (int)((icon != null ? 40 : 12) + tw + 14); H = 48;
-            }
+            icon = ic; title = ti ?? ""; sub = su; life = 3500;
+            var isz = icon != null ? PixDraw.SpriteSize(f, icon) : Size.Empty; iw = isz.Width > 0 ? isz.Width + 4 : 0;
+            wu = Math.Max(34, iw + Math.Max(PixDraw.TextW(title), sub != null ? PixDraw.TextW(sub) : 0) + 11);
+            hu = Math.Max(sub != null ? 28 : 17, isz.Height + 8);
+            W = wu * Z; H = (hu + 3) * Z;
         }
+        protected override Point Place(int w, int h) { return TalkBubble.Above(frog, WorkArea(), w, h, TXU * Z, out right); }
         protected override void OnMouseUp(MouseEventArgs e) { Close(); }
         protected override void Draw(Graphics g, long now)
         {
-            float a = Fade(now);
-            using (var path = Theme.Round(new RectangleF(1, 1, W - 3, H - 3), 10))
-            {
-                using (var br = new SolidBrush(A(Color.FromArgb(248, 255, 253, 244), a))) g.FillPath(br, path);
-                using (var pen = new Pen(A(Theme.Green, a), 2f)) g.DrawPath(pen, path);
-            }
-            int x = 12;
-            Rectangle ir;
-            if (icon != null && frog.Spr.Overlays.TryGetValue(icon, out ir))
-            {
-                g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                float z = 20f / Math.Max(ir.Width, ir.Height);
-                var cm = new ColorMatrix(); cm.Matrix33 = a;
-                using (var ia = new ImageAttributes()) { ia.SetColorMatrix(cm); g.DrawImage(frog.Spr.Over, Rectangle.Round(new RectangleF(12, (H - ir.Height * z) / 2, ir.Width * z, ir.Height * z)), ir.X, ir.Y, ir.Width, ir.Height, GraphicsUnit.Pixel, ia); }
-                g.PixelOffsetMode = PixelOffsetMode.Default;
-                x = 40;
-            }
-            using (var f1 = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel)) using (var f2 = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
-            using (var b1 = new SolidBrush(A(Theme.Ink, a))) using (var b2 = new SolidBrush(A(Theme.GreenDark, a)))
-            {
-                g.DrawString(title ?? "", f1, b1, x, H / 2 - 18);
-                g.DrawString(sub ?? "", f2, b2, x, H / 2 + 1);
-            }
+            float a = Fade(now); g.SmoothingMode = SmoothingMode.None;
+            var skin = frog.SkinOf();
+            PixDraw.Bubble(g, 0, 0, wu, hu, Z, A(skin, a), A(Color.White, a), right ? TXU : wu - TXU, right ? -1 : 1);
+            int x = 5;
+            if (iw > 0) { var isz = PixDraw.SpriteSize(frog, icon); if (a > 0.5f) PixDraw.Sprite(g, frog, icon, x * Z, (hu - isz.Height) / 2 * Z, Z); x += iw; }
+            int ty = sub != null ? (hu - 20) / 2 : (hu - 8) / 2;
+            PixDraw.Text(g, title, x * Z, ty * Z, A(Color.FromArgb(43, 35, 64), a), Z);
+            if (sub != null) PixDraw.Text(g, sub, x * Z, (ty + 11) * Z, A(PixDraw.Dark(skin, 70), a), Z);
         }
     }
 
-    // comic speech bubble above her head, on the side with room: the capture (or the start of the text read).
-    // Click: open the folder. Hold and drag it into her mouth: she eats it and it goes into the last Claude conversation.
+    // comic speech bubble above her head, on the side with room: the capture (or the first lines of the text read), in pixels.
+    // Click: open the folder. Hold and drag it into her mouth: it shrinks as it gets close; dropped small in her mouth, she eats it
+    // and it goes into the last Claude conversation. Dropped anywhere else, it goes back.
     class TalkBubble : NearFrogForm
     {
-        Bitmap thumb; string text, file; bool right = true, down, dragging; Point downAt;
-        int BW, BH; float zoom = 1;
-        const int PAD = 8, TAIL = 14, TX = 28;
+        Bitmap thumb; string text, file; string[] lines; bool right = true, down, dragging; Point downAt;
+        int BW, BH, wu, hu; float zoom = 1;
+        const int Z = 2, TAIL = 3 * Z, TXU = 14, TX = TXU * Z;
         public TalkBubble(FrogForm f, Bitmap th, string txt, string path) : base(f)
         {
             thumb = th; text = txt; file = path; life = 4000;
-            if (thumb != null) { BW = thumb.Width + PAD * 2; BH = thumb.Height + PAD * 2 + TAIL; }
-            else { BW = 190; BH = 4 * 15 + PAD * 2 + 4 + TAIL; }
-            W = BW; H = BH;
+            if (thumb != null) { wu = (thumb.Width + Z - 1) / Z + 8; hu = (thumb.Height + Z - 1) / Z + 8; }
+            else
+            {
+                var all = (text ?? "").Replace("\r", "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                var l = new List<string>();
+                for (int i = 0; i < Math.Min(2, all.Length); i++) l.Add(PixDraw.Fit(i == 1 && all.Length > 2 ? all[i] + " ..." : all[i], 130));
+                if (l.Count == 0) l.Add("");
+                lines = l.ToArray();
+                int mw = 0; foreach (var s in lines) mw = Math.Max(mw, PixDraw.TextW(s));
+                wu = Math.Max(40, mw + 11); hu = lines.Length * 11 + 7;
+            }
+            BW = wu * Z; BH = hu * Z + TAIL; W = BW; H = BH;
             Cursor = Cursors.Hand;
         }
-        protected override Point Place(int w, int h)
+        // above her head, the tail toward her, on the side where there is room
+        public static Point Above(FrogForm frog, Rectangle wa, int w, int h, int tx, out bool right)
         {
-            var fr = frog.BodyRect(); var wa = WorkArea();
+            var fr = frog.BodyRect();
             int headX = fr.X + fr.Width / 2, top = fr.Top - 2 * frog.Scale;
-            right = headX + w - TX <= wa.Right - 4;
-            int x = right ? headX - TX : headX - w + TX;
+            right = headX + w - tx <= wa.Right - 4;
+            int x = right ? headX - tx : headX - w + tx;
             x = Math.Max(wa.Left + 4, Math.Min(wa.Right - w - 4, x));
-            int y = Math.Max(wa.Top + 4, top - h);
-            return new Point(x, y);
+            return new Point(x, Math.Max(wa.Top + 4, top - h));
         }
+        protected override Point Place(int w, int h) { return Above(frog, WorkArea(), w, h, TX, out right); }
         protected override bool Alive(long now) { return down || base.Alive(now); }
         protected override void OnMouseDown(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
             down = true; downAt = Cursor.Position;
         }
-        // while dragged: centred on the mouse, and the closer to her mouth, the smaller (so she shows her big open mouth)
+        void Follow(Point c)
+        {
+            int s = frog.Scale; double d = frog.MouthDistance(c);
+            zoom = (float)Math.Max(0.36, Math.Min(1, (d - 8 * s) / (90.0 * s)));
+            W = Math.Max(8, (int)(BW * zoom)); H = Math.Max(8, (int)((BH - TAIL) * zoom));
+            Location = new Point(c.X - W / 2, c.Y - H / 2);
+            frog.BubbleNear(c);
+            Redraw();
+        }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             if (!down) return;
             var c = Cursor.Position;
             if (!dragging && (Math.Abs(c.X - downAt.X) > 6 || Math.Abs(c.Y - downAt.Y) > 6)) { dragging = true; frozen = true; }
-            if (!dragging) return;
-            int s = frog.Scale; double d = frog.MouthDistance(c);
-            zoom = (float)Math.Max(0.12, Math.Min(1, (d - 8 * s) / (90.0 * s)));
-            W = Math.Max(8, (int)(BW * zoom)); H = Math.Max(8, (int)((BH - TAIL) * zoom));
-            Location = new Point(c.X - W / 2, c.Y - H / 2);
-            frog.BubbleNear(c);
-            Redraw();
+            if (dragging) Follow(c);
         }
         protected override void OnMouseUp(MouseEventArgs e)
         {
@@ -1126,8 +1154,7 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
             down = false;
             if (!dragging) { if (file != null) try { Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { } Close(); return; }
             dragging = false;
-            // only eaten when it got really small, right in her mouth; otherwise it goes back above her
-            if (zoom <= 0.2f && frog.EatBubble(Cursor.Position, file, text)) { Close(); return; }
+            if (zoom <= 0.4f && frog.EatBubble(Cursor.Position, file, text)) { Close(); return; }
             zoom = 1; W = BW; H = BH; frozen = false; born = Program.NowMs() - Math.Max(0, life - 1500); frog.BubbleAway();
             var p = Place(W, H); Location = p; Redraw();
         }
@@ -1138,54 +1165,28 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
             var start = new Point(Left + W / 2, Top + H / 2);
             var c = new Point((int)(mouth.X + (start.X - mouth.X) * k), (int)(mouth.Y + (start.Y - mouth.Y) * k));
             dragging = true; frozen = true; down = true;
-            int s = frog.Scale; double d = frog.MouthDistance(c);
-            zoom = (float)Math.Max(0.12, Math.Min(1, (d - 8 * s) / (90.0 * s)));
-            W = Math.Max(8, (int)(BW * zoom)); H = Math.Max(8, (int)((BH - TAIL) * zoom));
-            Location = new Point(c.X - W / 2, c.Y - H / 2); frog.BubbleNear(c); Redraw();
-        }
-        // one outline: rounded box with the tail coming out of its bottom edge (no line between them)
-        GraphicsPath Shape(bool tail)
-        {
-            float x = 1, y = 1, w = BW - 3, h = (tail ? BH - TAIL : BH - TAIL) - 2, r = 12, d = r * 2, b = y + h;
-            var p = new GraphicsPath();
-            p.AddArc(x, y, d, d, 180, 90);
-            p.AddArc(x + w - d, y, d, d, 270, 90);
-            p.AddArc(x + w - d, b - d, d, d, 0, 90);
-            if (tail)
-            {
-                float tx = right ? TX : BW - TX, tip = right ? tx - 5 : tx + 5;
-                p.AddLine(tx + 8, b, tip, BH - 2);
-                p.AddLine(tip, BH - 2, tx - 8, b);
-            }
-            p.AddArc(x, b - d, d, d, 90, 90);
-            p.CloseFigure();
-            return p;
+            Follow(c);
         }
         protected override void Draw(Graphics g, long now)
         {
             float a = dragging ? 1 : Fade(now);
+            g.SmoothingMode = SmoothingMode.None;
             if (dragging) g.ScaleTransform(W / (float)BW, H / (float)(BH - TAIL));
             var skin = frog.SkinOf();
-            using (var path = Shape(!dragging))
-            {
-                using (var br = new SolidBrush(A(Color.FromArgb(252, 255, 255, 255), a))) g.FillPath(br, path);
-                using (var pen = new Pen(A(Color.FromArgb(14, 13, 21), a), 2.5f) { LineJoin = LineJoin.Round }) g.DrawPath(pen, path);
-            }
+            PixDraw.Bubble(g, 0, 0, wu, hu, Z, A(skin, a), A(Color.White, a), dragging ? -1 : right ? TXU : wu - TXU, right ? -1 : 1);
             if (thumb != null)
             {
                 var cm = new ColorMatrix(); cm.Matrix33 = a;
                 g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                using (var ia = new ImageAttributes()) { ia.SetColorMatrix(cm); g.DrawImage(thumb, new Rectangle(PAD, PAD, thumb.Width, thumb.Height), 0, 0, thumb.Width, thumb.Height, GraphicsUnit.Pixel, ia); }
-                using (var pen = new Pen(A(skin, a), 1.5f)) g.DrawRectangle(pen, PAD, PAD, thumb.Width - 1, thumb.Height - 1);
+                int ox = 4 * Z, oy = 4 * Z;
+                using (var ia = new ImageAttributes()) { ia.SetColorMatrix(cm); g.DrawImage(thumb, new Rectangle(ox, oy, thumb.Width, thumb.Height), 0, 0, thumb.Width, thumb.Height, GraphicsUnit.Pixel, ia); }
+                using (var b = new SolidBrush(A(skin, a)))
+                {
+                    g.FillRectangle(b, ox - Z, oy - Z, thumb.Width + 2 * Z, Z); g.FillRectangle(b, ox - Z, oy + thumb.Height, thumb.Width + 2 * Z, Z);
+                    g.FillRectangle(b, ox - Z, oy, Z, thumb.Height); g.FillRectangle(b, ox + thumb.Width, oy, Z, thumb.Height);
+                }
             }
-            else
-            {   // the first lines of what she read
-                var lines = (text ?? "").Replace("\r", "").Split('\n');
-                using (var f = new Font("Segoe UI", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel)) using (var b = new SolidBrush(A(Theme.Ink, a)))
-                using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                    for (int i = 0; i < Math.Min(4, lines.Length); i++)
-                        g.DrawString(i == 3 && lines.Length > 4 ? "…" : lines[i], f, b, new RectangleF(PAD + 2, PAD + 2 + i * 15, BW - PAD * 2 - 4, 15), sf);
-            }
+            else for (int i = 0; i < lines.Length; i++) PixDraw.Text(g, lines[i], 5 * Z, (4 + i * 11) * Z, A(Color.FromArgb(43, 35, 64), a), Z);
         }
     }
 

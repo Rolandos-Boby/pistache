@@ -68,18 +68,29 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Pouf uni offert ; poufs rangés dans Soins
 - ✅ Atelier : +10 / +100 / +1000 pièces, pièces illimitées
 
+## Fait en 0.18.0
+- ✅ Molette sur elle : plus grande / plus petite (tailles 1 à 5) ; forcée au-delà de la taille 5 (3 crans d'un coup) : elle devient énorme, grosse et sale (petits yeux méchants, grande bouche pleine de bave, gros ventre, mouches), 2 s, roule hors de l'écran à gauche et revient par la droite en taille 2, en roulant, puis rigole
+- ✅ Bulle à manger : taille finale 3 fois plus grande avant d'être mangée
+- ✅ Bulles en pixel art : coins en escalier, police pixel, bord à sa couleur, queue d'un seul trait ; texte copié = 2 premières lignes ; « Rien à lire ici... » avec une petite croix, elle boude
+- ✅ Rappels : Alt+Maj+A (Alt+Maj+R était pris par une autre appli), durée au choix (15 min, 30 min, 1 h, ce soir, demain 9 h, ou jour et heure exacts) ; à l'heure, elle sautille avec son panneau « ! » et une bulle OK / +10 min
+- ✅ Mes tâches : fenêtre pixel (tâches, rendez-vous, fait), rappel 10 min avant un rendez-vous
+- ✅ Agenda sur GitHub : question au premier démarrage (avec GitHub / juste sur ce PC / plus tard), elle crée elle-même un dépôt privé « pistache-agenda » (GitHub CLI connecté, ou Git + page de connexion GitHub), sinon mini-tuto (compte, Git, créer le dépôt, coller l'adresse) ; fichiers taches.md, agenda.md, README.md bien rangés ; synchro auto (envoi à chaque changement, récupération toutes les 5 min)
+- ✅ Historique du presse-papiers : Alt+Maj+V, liste pixel à côté de la souris, 1-9 ou clic = collé où tu étais, clic droit = épinglé ; 2 jours / 25 max ; jamais ce que les gestionnaires de mots de passe marquent
+- ✅ Dossiers : Alt+Maj+D, cercle autour de la souris avec les 3 derniers ouverts (horloge) et les plus utilisés (étoile)
+- ✅ Menu outils : tout dans le cercle autour de la souris ; au-dessus d'elle, page « Plus d'outils »
+
 ## Fait en 0.17.0
 - ✅ Bulle glissée vers sa bouche : elle rétrécit en approchant (on voit sa grande bouche ouverte) ; mangée seulement si elle est toute petite et dans la bouche, sinon elle revient au-dessus d'elle
 - ✅ Queue de la bulle d'un seul trait avec le rectangle (plus de ligne entre les deux)
 - ✅ Mes couleurs : appuyer 2 fois sur Alt+Maj+C (pipette puis couleurs) ; Alt+Maj+V retiré, raccourci séparé optionnel
 - ✅ Menu des outils en cercle autour de la souris, n'importe où : Alt+Maj+Espace (réglable dans Réglages › Outils)
 
-## Idées à venir (proposées en 0.17)
-- Historique du presse-papiers, coller en texte brut
-- Minuteur / « rappelle-moi dans 20 min », pomodoro
+## Idées à venir
+- Coller en texte brut, majuscules / minuscules sur le texte sélectionné
+- Pomodoro (petit chrono, elle ne dérange pas), rappels récurrents (boire, pause)
+- Rappel depuis un texte sélectionné
 - Capture épinglée au-dessus de tout, fenêtre active toujours au premier plan
-- Liste de tâches avec heures et rappels mignons, agenda Google en lecture (lien iCal privé)
-- Synchronisation entre PC via un dossier OneDrive / Google Drive / Dropbox
+- Bulle du matin avec la journée (tâches + rendez-vous)
 
 ## Fait en 0.16.0
 - ✅ Décorations au sol supprimées (herbe, fleurs, champignons, cailloux, mode déco, rayon DÉCO de la boutique) ; le lit reste

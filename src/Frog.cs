@@ -326,7 +326,7 @@ namespace Pistache
                 case "drop": platform = IntPtr.Zero; py -= 300; fallTopY = py; vy = 0; vx = 0; grounded = false; thrown = true; impactVy = 0; throwSpeed = 0; break;
                 case "hang": if (hangPhase == 0) StartHang(now); break;
                 case "tongue": if (tonguePhase == 0) StartTongue(Cursor.Position, false, now); break;
-                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": case "t_ring": case "t_pick2": case "t_drag": case "t_drag2": ToolDev(k); break;
+                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": case "t_ring": case "t_pick2": case "t_drag": case "t_drag2": case "t_giant": case "t_remind": case "t_clip": case "t_folders": case "t_agenda": case "t_quick": case "t_setup": case "t_tuto": case "t_note": case "t_link": ToolDev(k); break;
                 case "idle": cryUntil = clapUntil = seasickUntil = panicUntil = angryUntil = grumpyUntil = laughUntil = joyUntil = doneUntil = danceUntil = happyUntil = 0; forceSleep = false; agitation = 0; redness = 0; cooling = false; break;
             }
         }
@@ -505,6 +505,18 @@ namespace Pistache
 
         // ---------------------------------------------------------- mouse on the frog
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; }
+        // the mouse wheel on her: bigger / smaller (one notch = one size)
+        int wheelAcc;
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if (IsCompanion || dragging || giant != null) return;
+            wheelAcc += e.Delta;
+            int step = wheelAcc / 120; if (step == 0) return; wheelAcc -= step * 120;
+            int ns = Math.Max(1, Math.Min(5, scale + step));
+            if (ns != scale) SetScale(ns);
+            else if (step > 0 && scale == 5) WheelForce(step);       // forced past her biggest size: she bursts
+        }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; }
         protected override void OnMouseDown(MouseEventArgs e)
         {
@@ -931,7 +943,7 @@ namespace Pistache
                 {
                     hiddenFull = full;
                     if (full) { Hide(); if (flyForm != null) flyForm.Hide(); }
-                    else if (allowShow) { Show(); lastKey = ""; if (flyActive && flyForm != null) flyForm.Show(); }
+                    else if (allowShow && giant == null) { Show(); lastKey = ""; if (flyActive && flyForm != null) flyForm.Show(); }
                 }
             }
         }
@@ -1032,7 +1044,7 @@ namespace Pistache
                 omega = Math.Sign(diff) * spd * 0.97;
                 if (px < leftLimit) { px = leftLimit; rollTarget = Math.Round(angle / 360) * 360; }
                 if (px > rightLimit) { px = rightLimit; rollTarget = Math.Round(angle / 360) * 360; }
-                if (Math.Abs(rollTarget - angle) < 0.5) { angle = 0; omega = 0; rolling = false; defY = Math.Max(defY, 0.16); defYv = 0; }
+                if (Math.Abs(rollTarget - angle) < 0.5) { angle = 0; omega = 0; rolling = false; defY = Math.Max(defY, 0.16); defYv = 0; if (giantBack) { giantBack = false; laughUntil = now + 1800; happyUntil = now + 2800; } }
             }
 
             if (thrown && grounded && !rolling)

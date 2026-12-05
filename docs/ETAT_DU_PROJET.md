@@ -59,7 +59,13 @@ Version actuelle : **0.14.2** (décembre 2026).
 - Pipette (Alt+Maj+C) : loupe zoomée et langue dessinées dans la même fenêtre (le bout reste collé à la loupe), elle est rouge ; clic = couleur copiée (hex / rgb / hsl), elle prend la couleur 4 s.
 - Mes couleurs (2 fois Alt+Maj+C, ou menu « Couleurs » ; raccourci séparé optionnel) : les 6 dernières en gros carrés au-dessus de sa tête, clic = recopier.
 - Après une capture ou un texte : bulle de BD au-dessus d'elle (queue d'un seul trait) ; glissée, elle rétrécit vers sa bouche, et n'est mangée (jointe dans la dernière conversation Claude) que toute petite dans la bouche.
-- Menu sous la souris (Alt+Maj+Espace) : les outils en cercle autour du curseur, n'importe où.
+- Menu sous la souris (Alt+Maj+Espace) : tous les outils en cercle autour du curseur (au-dessus d'elle : 6 + « Plus d'outils »).
+- Molette sur elle : taille 1 à 5 ; forcée au-delà de 5 (3 crans en 0,7 s) : GiantForm (grenouille énorme dessinée en code, bave animée, roule à gauche), puis retour en taille 2 en roulant (rollTarget -720) et rire.
+- Bulles (ToolBubble, TalkBubble, RemindBubble) en pixel art via PixDraw (police de PixelBase, coins en escalier, queue intégrée), bord à sa couleur.
+- Rappels / Mes tâches (Organizer.cs) : Alt+Maj+A ou menu ; AgendaForm (pixel) ; Agenda.Due() vérifié chaque seconde ; toolMode "remind" (panneau « ! », sauts) ; rappels vus dans rappels-vus.txt.
+- Agenda sur GitHub (GitSync) : %LOCALAPPDATA%Pistacheagenda est un clone du dépôt privé pistache-agenda (taches.md, agenda.md, README.md) ; création par gh, sinon git credential fill (Git Credential Manager) + API GitHub ; question au démarrage (AgendaSetupForm, réglage agendaMode) ; tuto dans Réglages › Outils.
+- Presse-papiers (Alt+Maj+V) : ClipStore (AddClipboardFormatListener), ClipForm sans focus, collage par Ctrl+V simulé une fois Alt/Maj relâchés.
+- Dossiers (Alt+Maj+D) : Folders lit les raccourcis de Windows « Récents » (dossiers ouverts + dossiers des fichiers récents), compte dans dossiers.txt.
 - Texte (Alt+Maj+T) : OCR de Windows (Windows.Media.Ocr via un petit script PowerShell écrit dans le dossier de données) ; elle tape à la machine à écrire ; texte copié.
 
 ### Bien-être
@@ -166,6 +172,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.18.0 : molette = taille, grenouille géante qui roule, bulles en pixel art, rappels avec panneau, mes tâches, agenda dans un dépôt GitHub privé (question au démarrage + tuto), historique du presse-papiers, dossiers récents en cercle.
 - 0.17.0 : la bulle rétrécit vers sa bouche, queue sans couture, couleurs = 2 fois Alt+Maj+C, menu des outils autour de la souris (Alt+Maj+Espace).
 - 0.16.0 : décorations au sol et notifications Windows supprimées, langue toujours collée à la loupe, elle est vraiment rouge, couleurs au-dessus de sa tête (Alt+Maj+V), bulle de BD à glisser dans sa bouche pour l'envoyer à Claude, cadre à ses couleurs, réinitialiser les raccourcis.
 - 0.15.0 : outils de travail au clic gauche : capture d'écran (cadre pointillé, yeux qui dépassent, appareil photo + flash, bulle d'aperçu), pipette (langue + loupe, elle prend la couleur, couleurs récentes), texte de l'écran par OCR (machine à écrire), raccourcis globaux réglables (onglet Outils).

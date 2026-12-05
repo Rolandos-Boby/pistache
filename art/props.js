@@ -270,6 +270,15 @@ P.tool_swatch = { pal: { a: 'E0574A', b: 'F0C43C', c: '6EC1F0', d: '9B6BD6' }, r
 P.tool_anger = { pal: { r: 'E0402E' }, rows: ['.rr.rr.', 'r.r.r.r', 'rr...rr', '.......', 'rr...rr', 'r.r.r.r', '.rr.rr.'] };
 P.tool_paw = { pal: { g: '95D150', d: '4E9A3C' }, rows: ['.ooo.', 'oggdo', 'ogggo', '.ooo.'] };
 
+P.tool_sign = { pal: { y: "F0C43C", r: "E0402E", b: "8A5A2B" }, rows: ["ooooooooooo", "oyyyyrryyyo", "oyyyyrryyyo", "oyyyyrryyyo", "oyyyyrryyyo", "oyyyyyyyyyo", "oyyyyrryyyo", "ooooooooooo", "....obbo...", "....obbo...", "....obbo...", "....oooo..."] };
+P.tool_clip = { pal: { g: "BFC3CC", b: "B07A44", w: "FFFDF4", k: "8A8798" }, rows: ["...oooo...", ".ooggggoo.", "obbbbbbbbo", "obwwwwwwbo", "obwkkkkwbo", "obwwwwwwbo", "obwkkkwwbo", "obwwwwwwbo", "obwkkkkwbo", "obwwwwwwbo", "obbbbbbbbo", "oooooooooo"] };
+P.tool_folder = { pal: { d: "D9A43A", y: "F7C948" }, rows: [".oooo.......", "oddddoooooo.", "oddddddddddo", "oyyyyyyyyyyo", "oyyyyyyyyyyo", "oyyyyyyyyyyo", "oyyyyyyyyyyo", "oyyyyyyyyyyo", "oooooooooooo"] };
+P.tool_agenda = { pal: { r: "E0574A", w: "FFFDF4", k: "8A8798", g: "95D150" }, rows: ["..o....o..", "oooooooooo", "orrrrrrrro", "orrrrrrrro", "oooooooooo", "owkwkwkwko", "owwwwwwwwo", "owkwgwkwko", "owwwwwwwwo", "oooooooooo"] };
+P.tool_more = { pal: { g: "95D150" }, rows: ["...ooo...", "...ogo...", "...ogo...", "oooogoooo", "ogggggggo", "oooogoooo", "...ogo...", "...ogo...", "...ooo..."] };
+P.tool_x = { pal: { r: "E0402E" }, rows: ["oo...oo", "oroooro", ".orrro.", "..oro..", ".orrro.", "oroooro", "oo...oo"] };
+P.tool_recent = { pal: { w: "FFFFFF", k: "3B3A48" }, rows: [".ooo.", "owkwo", "owkko", "owwwo", ".ooo."] };
+P.tool_star = { pal: { y: "F7A33A" }, rows: ["..o..", "ooyoo", "oyyyo", ".oyo.", "oo.oo"] };
+
 module.exports = P;
 
 // ---- mouse cursors: open hand (to take / pet) and closed hand (holding) ----

@@ -149,7 +149,7 @@ namespace Pistache
         };
         // text in normal case (capitals + lowercase), much easier to read than all capitals; returns the end x
         // (proportional: each letter takes only its own width + 1 pixel, like a book font)
-        static string[] GlyphM(char ch0)
+        internal static string[] GlyphM(char ch0)
         {
             string[] gl;
             if (LFont.TryGetValue(ch0, out gl)) return gl;
@@ -158,12 +158,12 @@ namespace Pistache
             if (!PFont.TryGetValue(ch, out gl)) gl = PFont[' '];
             return gl;
         }
-        static void GlyphSpan(string[] gl, out int left, out int right)
+        internal static void GlyphSpan(string[] gl, out int left, out int right)
         {
             left = 5; right = -1;
             foreach (var row in gl) for (int dx = 0; dx < 5; dx++) if (row[dx] == '#') { if (dx < left) left = dx; if (dx > right) right = dx; }
         }
-        protected static int TextWM(string s)
+        internal static int TextWM(string s)
         {
             int w = 0;
             foreach (char c in s) { int l, r; GlyphSpan(GlyphM(c), out l, out r); w += r < 0 ? 3 : r - l + 2; }
