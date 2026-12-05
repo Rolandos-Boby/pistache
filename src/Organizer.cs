@@ -864,6 +864,7 @@ namespace Pistache
     static class Folders
     {
         public class F { public string Path; public int Count, Files; public DateTime Seen; }
+        public static List<KeyValuePair<string, DateTime>> RecentFiles = new List<KeyValuePair<string, DateTime>>();   // the last files opened (newest first)
         static Dictionary<string, F> all;
         static readonly object gate = new object();
         static string FilePath { get { return Path.Combine(Program.DataDir, "dossiers.txt"); } }
@@ -911,16 +912,18 @@ namespace Pistache
             {
                 LoadOnce();
                 foreach (var f in all.Values) f.Files = 0;
+                var rf = new List<KeyValuePair<string, DateTime>>();
                 foreach (var kv in found)
                 {
                     string t = kv.Value; bool folder;
-                    try { folder = Directory.Exists(t); if (!folder) { if (!File.Exists(t)) continue; t = System.IO.Path.GetDirectoryName(t); } } catch { continue; }
+                    try { folder = Directory.Exists(t); if (!folder) { if (!File.Exists(t)) continue; if (rf.Count < 12) rf.Add(new KeyValuePair<string, DateTime>(t, kv.Key.LastWriteTime)); t = System.IO.Path.GetDirectoryName(t); } } catch { continue; }
                     if (string.IsNullOrEmpty(t) || t.Length <= 3) continue;
                     t = t.TrimEnd('\\'); string key = t.ToLowerInvariant();
                     F f; if (!all.TryGetValue(key, out f)) { f = new F { Path = t }; all[key] = f; }
                     if (folder) { if (kv.Key.LastWriteTime > f.Seen) { f.Count++; f.Seen = kv.Key.LastWriteTime; } }
                     else f.Files++;
                 }
+                RecentFiles = rf;
                 Save();
             }
         }
@@ -970,7 +973,7 @@ namespace Pistache
             if (!orgReady)
             {
                 orgReady = true; orgStart = now;
-                Agenda.Load(); ClipStore.Load(); Folders.ScanAsync();
+                Agenda.Load(); ClipStore.Load(); Folders.ScanAsync(); NoteForm.Restore(this);
                 try { ClipStore.AddClipboardFormatListener(Handle); } catch { }
                 nextSync = now + 3000;
                 // already linked to a repository (settings lost or older): keep it, never ask again
@@ -1001,7 +1004,7 @@ namespace Pistache
         // a new reminder from the keyboard (Alt+Shift+R)
         public void ShowReminder() { var m = Main; if (IsCompanion && m != null) { m.ShowReminder(); return; } Front(new AgendaForm(this, true)); }
         // in front of everything when it opens (she is in the background), then a normal window
-        static void Front(Form f) { f.TopMost = true; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); Later(400, delegate { if (!f.IsDisposed) f.TopMost = false; }); }
+        static void Front(Form f) { f.TopMost = true; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); if (!(f is AgendaForm)) Later(400, delegate { if (!f.IsDisposed) f.TopMost = false; }); }
         public void ShowAgenda()
         {
             var m = Main; if (IsCompanion && m != null) { m.ShowAgenda(); return; }
@@ -1016,7 +1019,6 @@ namespace Pistache
         }
         public void ShowFolders(Point at)
         {
-            if (Folders.Top().Count == 0) { ShowNote("tool_folder", "Pas encore de dossiers", "Ouvre des dossiers, je les retiens"); Folders.ScanAsync(); return; }
             RadialMenu.ToggleRing(this, at, scale, "folders");
             Folders.ScanAsync();
         }
@@ -1198,9 +1200,9 @@ namespace Pistache
     // Small version (quick reminder): what + a few durations.
     class AgendaForm : PixelBase
     {
-        const int W = 216, HF = 280, HQ = 116;
-        bool quick; int H;
-        Rectangle closeRect = new Rectangle(W - 17, 6, 12, 12), minRect = new Rectangle(W - 31, 6, 12, 12);
+        const int W = 200, T = 9, HF = 120, HQ = 80;     // content width, tail width (bubble pixels, 1 = 3 screen pixels)
+        bool quick; int H; bool tailLeft; int tailY = 20;
+        Rectangle closeRect = new Rectangle(W - 14, 5, 9, 9);
         List<KeyValuePair<Rectangle, Action>> hits = new List<KeyValuePair<Rectangle, Action>>();
         string text = "", msg; int scroll, listH; long msgUntil; Point mouse = new Point(-1, -1);
         // what you chose by hand (it wins over what she read in the text)
@@ -1209,15 +1211,74 @@ namespace Pistache
         bool picker; DateTime pMonth, pDay; int pTime = -1;
         static readonly string[] QuickChips = { "15 min", "30 min", "1 h", "Ce soir", "Demain 9h" };
         System.Windows.Forms.Timer t; Action onChange;
-        public AgendaForm(FrogForm f, bool small) : base(f, W, small ? HQ : HF)
+        static readonly Color Key = Color.FromArgb(255, 0, 255);
+        public AgendaForm(FrogForm f, bool small) : base(f, W + T, small ? HQ : HF, 2)
         {
             quick = small; H = small ? HQ : HF; Text = small ? "Pistache - Rappelle-moi" : "Pistache - Mes tâches";
             if (quick) chip = 0;
-            t = new System.Windows.Forms.Timer { Interval = 500 }; t.Tick += delegate { Invalidate(); }; t.Start();
+            // a speech bubble coming out of her: no frame, no taskbar button, the outside is see-through
+            ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Key; TransparencyKey = Key;
+            Location = PlaceAt();
+            long lastBlink = 0;
+            t = new System.Windows.Forms.Timer { Interval = 60 };
+            t.Tick += delegate
+            {
+                var p = PlaceAt(); if (p != Location) { Location = p; Invalidate(); }
+                if (Program.NowMs() / 500 != lastBlink) { lastBlink = Program.NowMs() / 500; Invalidate(); }
+            };
+            t.Start();
             onChange = delegate { if (!IsDisposed) BeginInvoke((Action)Invalidate); };
             Agenda.Changed += onChange;
         }
         protected override void OnFormClosed(FormClosedEventArgs e) { t.Stop(); Agenda.Changed -= onChange; base.OnFormClosed(e); }
+        protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ClassStyle &= ~0x20000; cp.ExStyle |= 0x80; return cp; } }   // no square shadow, tool window
+        // a click anywhere else closes it
+        long shownAt = Program.NowMs();
+        protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); if (!IsDisposed && Program.NowMs() - shownAt > 600) BeginInvoke((Action)delegate { if (!IsDisposed && Form.ActiveForm != this) Close(); }); }
+        // beside her, its tail at her mouth: on her left when there is room, else on her right
+        Point PlaceAt()
+        {
+            var fr = frog.BodyRect(); var wa = Screen.FromPoint(new Point(fr.X + fr.Width / 2, fr.Y)).WorkingArea;
+            int w = pw * S, h = ph * S, mouth = fr.Top + fr.Height * 55 / 100;
+            tailLeft = fr.Left - w + 4 * S < wa.Left;
+            int x = tailLeft ? fr.Right - 4 * S : fr.Left - w + 4 * S;
+            int y = mouth - h + 14 * S;
+            y = Math.Max(wa.Top + 4, Math.Min(wa.Bottom - h - 4, y));
+            tailY = Math.Max(8, Math.Min(ph - 8, (mouth - y) / S));
+            return new Point(Math.Max(wa.Left, Math.Min(wa.Right - w, x)), y);
+        }
+        void FitHeight(int need)
+        {
+            need = Math.Max(40, need);
+            if (need == ph) return;
+            ph = need; ClientSize = new Size(pw * S, ph * S); Location = PlaceAt(); Invalidate();
+        }
+        // the bubble: white, border in her colour, stepped corners, a tail toward her mouth
+        void DrawBubble()
+        {
+            ox = 0; clip = Rectangle.Empty;
+            int key = Rgb(0xFF00FF), skin = Rgb(SkinHex()), white = Rgb(0xFFFFFF);
+            for (int i = 0; i < px.Length; i++) px[i] = key;
+            int bx = tailLeft ? T : 0, bw = W;
+            for (int y = 0; y < ph; y++) for (int x = 0; x < bw; x++)
+            {
+                int cut = y < 2 ? 2 - y : y > ph - 3 ? y - (ph - 3) : 0;          // stepped corners
+                int dx = Math.Min(x, bw - 1 - x);
+                if (dx < cut) continue;
+                bool edge = dx == cut || y == 0 || y == ph - 1 || (cut > 0 && dx == cut);
+                Set(bx + x, y, edge ? skin : white);
+            }
+            // the tail
+            for (int i = 0; i < T; i++)
+            {
+                int half = (T - i) * 4 / T, xx = tailLeft ? T - 1 - i : bx + bw - 1 + i + 1;
+                for (int yy = tailY - half; yy <= tailY + half; yy++) Set(xx, yy, yy == tailY - half || yy == tailY + half ? skin : white);
+                if (half == 0) Set(xx, tailY, skin);
+            }
+            int ex = tailLeft ? T : bx + bw - 1;                                    // open the border where the tail starts
+            for (int yy = tailY - 3; yy <= tailY + 3; yy++) Set(ex, yy, white);
+            ox = bx;
+        }
         // ------------------------------------------------------------ what will be added
         NlDate.R parsed;
         void Effective(out bool hasDay, out DateTime day, out bool hasTime, out int minutes, out bool rdv)
@@ -1313,8 +1374,8 @@ namespace Pistache
         // the text field, with the words she understood highlighted
         void Field(int y)
         {
-            Box(6, y, W - 12, 15, CREAM, text.Length > 0 ? Darker(SkinHex()) : SOFT, 2);
-            int maxW = W - 26;
+            Box(6, y, W - 24, 15, CREAM, text.Length > 0 ? Darker(SkinHex()) : SOFT, 2);
+            int maxW = W - 38;
             string vis = text; while (vis.Length > 0 && TextWM(vis) > maxW) vis = vis.Substring(1);
             int off = text.Length - vis.Length;
             if (parsed != null)
@@ -1325,7 +1386,7 @@ namespace Pistache
                     int x0 = 10 + TextWM(vis.Substring(0, a)) - 1, x1 = 10 + TextWM(vis.Substring(0, b));
                     for (int yy = y + 2; yy < y + 13; yy++) for (int xx = x0; xx < x1; xx++) Set(xx, yy, Rgb(SkinLight()));
                 }
-            if (text.Length == 0) PTextM(quick ? "Sortir le linge... dans 20 min" : "Ajouter... ex : Dentiste demain 15h", 12, y + 3, 0xB5AC92, 0);
+            if (text.Length == 0) PTextM(quick ? "Sortir le linge... dans 20 min" : "Ex : Dentiste demain 15h", 12, y + 3, 0xB5AC92, 0);
             int ex = PTextM(vis, 10, y + 3, INK, 0);
             if ((Program.NowMs() / 500) % 2 == 0) for (int yy = y + 2; yy < y + 12; yy++) Set(text.Length == 0 ? 9 : ex + 1, yy, Rgb(INK));
         }
@@ -1335,11 +1396,12 @@ namespace Pistache
             px = new int[pw * ph]; hits.Clear(); clip = Rectangle.Empty;
             bool hasDay, hasTime, rdv; DateTime day; int minutes;
             Effective(out hasDay, out day, out hasTime, out minutes, out rdv);
-            Header(picker ? "QUAND ?" : quick ? "RAPPELLE-MOI" : "MES TÂCHES");
-            HeaderButtons(closeRect, minRect);
-            Hit(closeRect, delegate { if (picker) { picker = false; Invalidate(); } else Close(); }); Hit(minRect, delegate { WindowState = FormWindowState.Minimized; });
-            if (picker) { PaintPicker(); Blit(e); return; }
-            int y = 26;
+            DrawBubble();
+            PText("X", closeRect.X + 2, closeRect.Y + 1, 0xB5AC92, 0);
+            Hit(closeRect, delegate { if (picker) { picker = false; Invalidate(); } else Close(); });
+            if (picker) { int need = PaintPicker(); Blit(e); FitHeight(need); return; }
+            int y = 5;
+            if (quick) { PText("RAPPELLE-MOI", 8, y + 1, 0x2F6B3A, 0); y += 12; }
             Field(y); y += 19;
             if (quick)
             {
@@ -1352,10 +1414,10 @@ namespace Pistache
                 }
                 y += 17;
                 string when = hasDay ? "Je te le rappelle " + (day.Date == DateTime.Today ? "à " : PixDraw.Day(day) + " à ") + HM(minutes) : "";
-                PTextM(when, 8, y, SOFT, 0);
-                if (msg != null && Program.NowMs() < msgUntil) PTextM(msg, 8, ph - 16, RED, 0);
-                Btn(W - 50, ph - 18, 44, "OK", true, delegate { Add(); Invalidate(); });
-                Blit(e); return;
+                PTextM(when, 8, y, SOFT, 0); y += 12;
+                if (msg != null && Program.NowMs() < msgUntil) PTextM(msg, 8, y + 2, RED, 0);
+                Btn(W - 50, y, 44, "OK", true, delegate { Add(); Invalidate(); });
+                Blit(e); FitHeight(y + 17); return;
             }
             bool composing = text.Length > 0 || manDay || manTimeSet;
             if (composing)
@@ -1366,28 +1428,27 @@ namespace Pistache
                 if (hasDay) cx = Btn(cx, cy, 0, DayLabel(day), true, delegate { OpenPicker(); }) + 3;
                 if (hasTime) cx = Btn(cx, cy, 0, HM(minutes), true, delegate { OpenPicker(); }) + 3;
                 bool r0 = rdv;
-                Btn(W - 10 - 74, cy, 34, "Tâche", !r0, delegate { rdvSet = true; rdvMan = false; Invalidate(); });
-                Btn(W - 10 - 38, cy, 28, "RDV", r0, delegate { rdvSet = true; rdvMan = true; Invalidate(); });
                 y += 34;
                 if (hasDay)
                 {
                     var it = new AgItem { Rdv = rdv, HasDue = true, HasTime = hasTime, Due = hasTime ? day.Date.AddMinutes(minutes) : day.Date };
-                    PTextM("Rappel avec mon panneau " + RemindText(it), 8, y, SOFT, 0); y += 11;
+                    PTextM("Rappel : " + RemindText(it), 8, y, SOFT, 0); y += 11;
                 }
                 int bx = 6; var today = DateTime.Today;
                 bx = Btn(bx, y, 0, "Aujourd'hui", hasDay && day.Date == today, delegate { manDay = true; mDay = DateTime.Today; Invalidate(); }) + 3;
                 bx = Btn(bx, y, 0, "Demain", hasDay && day.Date == today.AddDays(1), delegate { manDay = true; mDay = DateTime.Today.AddDays(1); Invalidate(); }) + 3;
-                bx = Btn(bx, y, 0, "Date...", false, delegate { OpenPicker(); }) + 3;
-                Btn(bx, y, 0, "Heure...", false, delegate { OpenPicker(); });
+                Btn(bx, y, 0, "Autre...", false, delegate { OpenPicker(); });
                 y += 15;
-                if (msg != null && Program.NowMs() < msgUntil) PTextM(msg, 8, y + 2, RED, 0);
+                Btn(6, y, 34, "Tâche", !r0, delegate { rdvSet = true; rdvMan = false; Invalidate(); });
+                Btn(43, y, 28, "RDV", r0, delegate { rdvSet = true; rdvMan = true; Invalidate(); });
+                if (msg != null && Program.NowMs() < msgUntil) { y += 15; PTextM(msg, 8, y + 2, RED, 0); }
                 Btn(W - 66, y, 60, "Ajouter", true, delegate { Add(); Invalidate(); });
                 PTextM("Entrée", W - 70 - TextWM("Entrée"), y + 2, PALE, 0);
                 y += 15;
             }
             HLine(y, LINE);
             // the list, by day (scrolls)
-            int top = y + 2, bottom = ph - 18;
+            int top = y + 2, bottom = top + Math.Min(Math.Max(listH, 16), 150);
             clip = new Rectangle(4, top, W - 8, bottom - top);
             int ly = top + 2 - scroll;
             var now = DateTime.Now; var tdy = DateTime.Today;
@@ -1418,9 +1479,10 @@ namespace Pistache
             clip = Rectangle.Empty;
             HLine(bottom + 1, LINE);
             string st = GitSync.On ? "GitHub : " + (Agenda.Status == "" ? "lié" : Agenda.Status) : "Sur ce PC seulement";
-            PTextM(st, 8, ph - 13, PALE, 0);
-            Btn(W - 52, ph - 15, 46, "Synchro", false, delegate { if (GitSync.On) GitSync.SyncAsync(null); else frog.ShowAgendaSetup(false); });
-            Blit(e);
+            PTextM(st, 8, bottom + 5, PALE, 0);
+            string sy = "Synchro"; int sx = W - 8 - TextWM(sy); PTextM(sy, sx, bottom + 5, 0x7E7660, 0);
+            Hit(new Rectangle(sx - 2, bottom + 3, TextWM(sy) + 4, 11), delegate { if (GitSync.On) GitSync.SyncAsync(null); else frog.ShowAgendaSetup(false); });
+            Blit(e); FitHeight(bottom + 17);
         }
         int Section(int y, string title, List<AgItem> l, int color)
         {
@@ -1483,9 +1545,10 @@ namespace Pistache
             if (ok) { manDay = true; mDay = pDay; manTimeSet = true; manTime = pTime; }
             picker = false;
         }
-        void PaintPicker()
+        int PaintPicker()
         {
-            int y = 28, c = SkinHex();
+            PText("QUAND ?", 8, 6, 0x2F6B3A, 0);
+            int y = 17, c = SkinHex();
             Btn(8, y, 14, "<", false, delegate { pMonth = pMonth.AddMonths(-1); });
             string mt = PixDraw.MonthTitle(pMonth).ToUpperInvariant(); PText(mt, (W - TextWM(mt)) / 2, y + 3, INK, 0);
             Btn(W - 22, y, 14, ">", false, delegate { pMonth = pMonth.AddMonths(1); });
@@ -1521,15 +1584,17 @@ namespace Pistache
             string ht = pTime < 0 ? "--:--" : HM(pTime); PText(ht, 28 + (34 - TextWM(ht)) / 2, y + 3, INK, 0);
             Btn(64, y, 14, "+", false, delegate { pTime = pTime < 0 ? 9 * 60 : (pTime + 15) % 1440; });
             PTextM("par 15 min", 84, y + 2, PALE, 0);
-            Btn(W - 92, ph - 18, 44, "Annuler", false, delegate { picker = false; });
-            Btn(W - 44, ph - 18, 38, "OK", true, delegate { ClosePicker(true); });
+            y += 17;
+            Btn(W - 92, y, 44, "Annuler", false, delegate { picker = false; });
+            Btn(W - 44, y, 38, "OK", true, delegate { ClosePicker(true); });
+            return y + 17;
         }
         Action HitAt(Point p) { for (int i = hits.Count - 1; i >= 0; i--) if (hits[i].Key.Contains(p)) return hits[i].Value; return null; }
-        protected override void OnMouseDown(MouseEventArgs e) { var pt = new Point(e.X / S, e.Y / S); if (e.Button == MouseButtons.Left && pt.Y < 22 && HitAt(pt) == null) DragWindow(); }
-        protected override void OnMouseUp(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; var a = HitAt(new Point(e.X / S, e.Y / S)); if (a != null) { a(); Invalidate(); } }
+        Point At(MouseEventArgs e) { return new Point(e.X / S - (tailLeft ? T : 0), e.Y / S); }
+        protected override void OnMouseUp(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; var a = HitAt(At(e)); if (a != null) { a(); Invalidate(); } }
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            var p = new Point(e.X / S, e.Y / S);
+            var p = At(e);
             Cursor = HitAt(p) != null ? Cursors.Hand : Cursors.Default;
             if (p != mouse) { mouse = p; Invalidate(); }
         }

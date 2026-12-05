@@ -87,10 +87,20 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 
 ## Idées à venir
 - Coller en texte brut, majuscules / minuscules sur le texte sélectionné
-- Pomodoro (petit chrono, elle ne dérange pas), rappels récurrents (boire, pause)
+- Rappels récurrents (boire, pause)
 - Rappel depuis un texte sélectionné
 - Capture épinglée au-dessus de tout, fenêtre active toujours au premier plan
 - Bulle du matin avec la journée (tâches + rendez-vous)
+
+## Fait en 0.19.0 : outils du quotidien
+- ✅ Fichiers récents (Alt+Maj+F) : 4 derniers téléchargements (flèche verte) + derniers fichiers ouverts ; clic = dossier ouvert avec le fichier sélectionné
+- ✅ Dossier « Captures » avec son icône, toujours dans le cercle des dossiers
+- ✅ Caractères spéciaux (Alt+Maj+E) : É È À — € … œ ° → ; clic = tapé là où on écrit
+- ✅ Minuteur (Alt+Maj+M) : 5 / 10 / 15 / 25 / 45 min, petit sablier en pixel art à côté de sa tête (clic = pause, clic droit = arrêt) ; à la fin : son, sauts, bulle
+- ✅ Textes tout prêts (Alt+Maj+X) : adresse, signature, mails… avec titre, icône et couleur ; réglés dans Réglages › Outils ; gardés sur ce PC seulement (textes.txt)
+- ✅ Cercle d'outils personnalisable (Réglages › Outils › Mon cercle d'outils) : cocher, ranger avec < >, aperçu en direct
+- ✅ Pense-bête : post-it jaune à côté d'elle (clic = écrire, X = effacer), revient au démarrage
+- ✅ Mes tâches devient une bulle de BD qui sort d'elle : plus petite, suit la grenouille, se ferme au clic ailleurs ou sur le X
 
 ## Fait en 0.18.2 : nouvelle fenêtre Mes tâches
 - ✅ Une seule ligne de saisie qui comprend le français : « Dentiste demain 15h », « dans 20 min », « lundi 9h30 », « le 14 », « 14/12 », « ce soir », « après-demain à midi »… (mots compris surlignés)

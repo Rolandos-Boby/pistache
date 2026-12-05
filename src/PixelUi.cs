@@ -12,15 +12,16 @@ namespace Pistache
 {
     class PixelBase : Form
     {
-        protected const int S = 3;
+        protected readonly int S = 3;               // screen pixels per pixel (the tasks bubble is smaller: 2)
         protected FrogForm frog;
         [DllImport("user32.dll")] static extern bool ReleaseCapture();
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, int wp, int lp);
         protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ClassStyle |= 0x20000; return cp; } }   // soft shadow
         public PixelBase() { }
-        public PixelBase(FrogForm f, int w, int h)
+        public PixelBase(FrogForm f, int w, int h) : this(f, w, h, 3) { }
+        public PixelBase(FrogForm f, int w, int h, int scale)
         {
-            frog = f; Icon = f.AppIcon; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; ShowInTaskbar = true; KeyPreview = true;
+            S = scale; frog = f; Icon = f.AppIcon; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; ShowInTaskbar = true; KeyPreview = true;
             ClientSize = new Size(w * S, h * S); DoubleBuffered = true; BackColor = Color.FromArgb(247, 241, 220); pw = w; ph = h;
         }
         protected void DragWindow() { ReleaseCapture(); SendMessage(Handle, 0xA1, 2, 0); }
@@ -82,6 +83,12 @@ namespace Pistache
             { 'X', new[] { "#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#" } },
             { 'Y', new[] { "#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.." } },
             { 'Z', new[] { "#####", "....#", "...#.", "..#..", ".#...", "#....", "#####" } },
+            { '—', new[] { ".....", ".....", ".....", "#####", ".....", ".....", "....." } },
+            { '€', new[] { "..###", ".#...", "####.", ".#...", "####.", ".#...", "..###" } },
+            { '…', new[] { ".....", ".....", ".....", ".....", ".....", ".....", "#.#.#" } },
+            { 'Œ', new[] { ".####", "#.#..", "#.#..", "#.###", "#.#..", "#.#..", ".####" } },
+            { '°', new[] { ".##..", "#..#.", ".##..", ".....", ".....", ".....", "....." } },
+            { '→', new[] { ".....", "...#.", "....#", "#####", "....#", "...#.", "....." } },
             { 'É', new[] { "..#..", "#####", "#....", "####.", "#....", "#....", "#####" } },
             { 'È', new[] { ".#...", "#####", "#....", "####.", "#....", "#....", "#####" } },
             { 'À', new[] { ".#...", "..#..", ".###.", "#...#", "#####", "#...#", "#...#" } },
@@ -134,6 +141,7 @@ namespace Pistache
             { 'x', new[] { ".....", ".....", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", ".....", "....." } },
             { 'y', new[] { ".....", ".....", "#...#", "#...#", "#...#", "#...#", ".####", "....#", ".###." } },
             { 'z', new[] { ".....", ".....", "#####", "...#.", "..#..", ".#...", "#####", ".....", "....." } },
+            { 'œ', new[] { ".....", ".....", ".#.#.", "#.#.#", "#.###", "#.#..", ".#.##", ".....", "....." } },
             { 'é', new[] { "...#.", "..#..", ".###.", "#...#", "#####", "#....", ".###.", ".....", "....." } },
             { 'è', new[] { ".#...", "..#..", ".###.", "#...#", "#####", "#....", ".###.", ".....", "....." } },
             { 'ê', new[] { "..#..", ".#.#.", ".###.", "#...#", "#####", "#....", ".###.", ".....", "....." } },
@@ -154,7 +162,7 @@ namespace Pistache
             string[] gl;
             if (LFont.TryGetValue(ch0, out gl)) return gl;
             char ch = char.ToUpperInvariant(ch0);
-            ch = ch == 'Ë' ? 'E' : ch == 'Î' || ch == 'Ï' ? 'I' : ch == 'Û' || ch == 'Ù' || ch == 'Ü' ? 'U' : ch == 'Â' ? 'A' : ch == '…' ? '.' : ch == '’' ? '\'' : ch;
+            ch = ch == 'Ë' ? 'E' : ch == 'Î' || ch == 'Ï' ? 'I' : ch == 'Û' || ch == 'Ù' || ch == 'Ü' ? 'U' : ch == 'Â' ? 'A' : ch == '’' ? '\'' : ch;
             if (!PFont.TryGetValue(ch, out gl)) gl = PFont[' '];
             return gl;
         }
@@ -188,7 +196,18 @@ namespace Pistache
         // ------------------------------------------------------------ drawing (1 pixel = S screen pixels)
         protected int[] px; protected int pw, ph;
         protected Rectangle clip = Rectangle.Empty;   // when set, nothing is drawn outside it (scrolling areas)
-        protected void Set(int x, int y, int c) { if (x >= 0 && y >= 0 && x < pw && y < ph && (clip.IsEmpty || clip.Contains(x, y))) px[y * pw + x] = c; }
+        // brings a window in front even when Pistache is not the active app (then lets other windows go above again)
+        public static void Front(Form f) { f.TopMost = true; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); var t = new Timer { Interval = 400 }; t.Tick += delegate { t.Stop(); t.Dispose(); if (!f.IsDisposed) f.TopMost = false; }; t.Start(); }
+        protected int ox;                          // drawing origin (the tasks bubble draws its content beside its tail)
+        protected void Set(int x, int y, int c) { if (!clip.IsEmpty && !clip.Contains(x, y)) return; x += ox; if (x >= 0 && y >= 0 && x < pw && y < ph) px[y * pw + x] = c; }
+        // one of her pixel icons (from the overlay sheet), 1 icon pixel = 1 window pixel
+        protected void Sprite(string key, int x, int y)
+        {
+            Rectangle r; if (frog == null || !frog.Spr.Overlays.TryGetValue(key, out r)) return;
+            var sh = frog.Spr.Over;
+            for (int yy = 0; yy < r.Height; yy++) for (int xx = 0; xx < r.Width; xx++) { var c = sh.GetPixel(r.X + xx, r.Y + yy); if (c.A > 128) Set(x + xx, y + yy, c.ToArgb()); }
+        }
+        protected Size SpriteSize(string key) { Rectangle r; return frog != null && frog.Spr.Overlays.TryGetValue(key, out r) ? r.Size : Size.Empty; }
         protected static int Rgb(int c) { return unchecked((int)0xFF000000) | c; }
         protected void Box(int x, int y, int w, int h, int fill, int line, int r)
         {
@@ -204,7 +223,7 @@ namespace Pistache
         {
             foreach (char ch0 in s.ToUpperInvariant())
             {
-                char ch = ch0 == 'Ë' ? 'E' : ch0 == 'Î' || ch0 == 'Ï' ? 'I' : ch0 == 'Ü' ? 'U' : ch0 == '…' ? '.' : ch0 == 'Û' || ch0 == 'Ù' ? 'U' : ch0 == 'Â' ? 'A' : ch0;
+                char ch = ch0 == 'Ë' ? 'E' : ch0 == 'Î' || ch0 == 'Ï' ? 'I' : ch0 == 'Ü' ? 'U' :  ch0 == 'Û' || ch0 == 'Ù' ? 'U' : ch0 == 'Â' ? 'A' : ch0;
                 string[] gl; if (!PFont.TryGetValue(ch, out gl)) gl = PFont[' '];
                 for (int dy = 0; dy < 7; dy++) for (int dx = 0; dx < 5; dx++) if (gl[dy][dx] == '#')
                 {

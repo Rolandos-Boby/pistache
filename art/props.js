@@ -279,6 +279,29 @@ P.tool_x = { pal: { r: "E0402E" }, rows: ["oo...oo", "oroooro", ".orrro.", "..or
 P.tool_recent = { pal: { w: "FFFFFF", k: "3B3A48" }, rows: [".ooo.", "owkwo", "owkko", "owwwo", ".ooo."] };
 P.tool_star = { pal: { y: "F7A33A" }, rows: ["..o..", "ooyoo", "oyyyo", ".oyo.", "oo.oo"] };
 
+P.tool_shots = { pal: { d: "4A7FC0", b: "7FB2E8", k: "3B3A48", w: "FFFFFF" }, rows: [".oooo.......", "oddddoooooo.", "oddddddddddo", "obbbbbkkbbbo", "obbkkkkkkkbo", "obbkkwwwkkbo", "obbkkwkwkkbo", "obbkkwwwkkbo", "obbkkkkkkkbo", "oooooooooooo"] };
+P.tool_file = { pal: { w: "FFFDF4", g: "C9C4D6", k: "8A8798" }, rows: ["ooooooo...", "owwwwwgo..", "owwwwwggo.", "owwwwwoooo", "owkkkkkwwo", "owwwwwwwwo", "owkkkkkkwo", "owwwwwwwwo", "owkkkkwwwo", "owwwwwwwwo", "oooooooooo"] };
+P.tool_fimg = { pal: { w: "FFFDF4", g: "C9C4D6", b: "7FB2E8", v: "6BBF59", y: "F7C948" }, rows: ["ooooooo...", "owwwwwgo..", "owwwwwggo.", "owwwwwoooo", "obbbbbbbbo", "obbbbbbbyo", "obbvbbbbbo", "obvvvbbvbo", "ovvvvvvvvo", "owwwwwwwwo", "oooooooooo"] };
+P.tool_fpdf = { pal: { w: "FFFDF4", g: "C9C4D6", r: "E0402E", k: "8A8798" }, rows: ["ooooooo...", "owwwwwgo..", "owwwwwggo.", "owwwwwoooo", "owwwwwwwwo", "orrrrrrrro", "orrrrrrrro", "owkkkkkkwo", "owwwwwwwwo", "owkkkkwwwo", "oooooooooo"] };
+P.tool_files = { pal: { w: "FFFDF4", g: "C9C4D6", v: "4E9A3C" }, rows: ["ooooooo...", "owwwwwgo..", "owwwwwggo.", "owwwwwoooo", "owwwvvwwwo", "owwwvvwwwo", "owwwvvwwwo", "owvvvvvvwo", "owwvvvvwwo", "owwwvvwwwo", "oooooooooo"] };
+P.tool_dl = { pal: { v: "4E9A3C", w: "FFFFFF" }, rows: [".ooo.", ".ovo.", "oovoo", ".ovo.", "..o.."] };
+P.tool_chars = { pal: { w: "FFFDF4", k: "2B2340" }, rows: ["oooooooooo", "owwwwkwwwo", "owwwkwwwwo", "owkkkkkkwo", "owkwwwwwwo", "owkkkkkwwo", "owkwwwwwwo", "owkkkkkkwo", "owwwwwwwwo", "oooooooooo"] };
+P.tool_snip = { pal: { w: "FFFDF4", k: "8A8798" }, rows: ["oooooooooooo", "owwwwwwwwwwo", "owkkkkkkkwwo", "owwwwwwwwwwo", "owkkkkkwwwwo", "owwwwwwwwwwo", "oooooooooooo", "..owo.......", "..oo........"] };
+P.tool_timer = { pal: { b: "8B5A2B", g: "CFE8F5", y: "E9B949" }, rows: ["ooooooooo", "obbbbbbbo", ".ogyyygo.", ".ogyyygo.", "..ogygo..", "...oyo...", "..ogygo..", ".oggyggo.", ".ogyyygo.", "obbbbbbbo", "ooooooooo"] };
+P.tool_note = { pal: { y: "FFE873", d: "E8C83A", k: "8A7A3A" }, rows: ["oooooooooo", "oyyyyyyyyo", "oykkkkkkyo", "oyyyyyyyyo", "oykkkkkyyo", "oyyyyyyyyo", "oykkkyyddo", "oyyyyyddo.", "oyyyyydo..", "ooooooo..."] };
+P.sn_home = { pal: { r: "E0574A", w: "FFFDF4", b: "B07A44" }, rows: ["....o....", "...ooo...", "..orrro..", ".orrrrro.", "ooooooooo", ".owwwwwo.", ".owwbwwo.", ".owwbwwo.", ".ooooooo."] };
+P.sn_mail = { pal: { w: "FFFDF4" }, rows: ["ooooooooo", "oowwwwwoo", "owowwwowo", "owwowowwo", "owwwowwwo", "owwwwwwwo", "ooooooooo"] };
+P.sn_phone = { pal: { b: "7FB2E8" }, rows: ["ooooooo", "obbbbbo", "obbbbbo", "obbbbbo", "obbbbbo", "obbbbbo", "ooooooo", "ooooooo"] };
+P.sn_pen = { pal: { y: "F7C948", k: "3B3A48" }, rows: ["......oo.", ".....oyo.", "....oyo..", "...oyo...", "..oyo....", ".oko.....", "oo......."] };
+P.sn_case = { pal: { b: "B07A44", d: "7A5230" }, rows: ["...ooo...", "..o...o..", "ooooooooo", "obbbbbbbo", "obbbdbbbo", "obbbbbbbo", "ooooooooo"] };
+P.sn_heart = { pal: { r: "E0574A" }, rows: [".oo.oo.", "orrorro", "orrrrro", ".orrro.", "..oro..", "...o..."] };
+P.sn_globe = { pal: { b: "7FB2E8", g: "6BBF59" }, rows: ["..ooooo..", ".obbgbbo.", "obggbbbbo", "obbggbbbo", "obbbgggbo", "obbbbgbbo", ".obbbbbo.", "..ooooo.."] };
+P.sn_id = { pal: { w: "FFFDF4", b: "7FB2E8", k: "8A8798" }, rows: ["ooooooooooo", "obbbwwwwwwo", "obbbwkkkkwo", "obbbwwwwwwo", "obbbwkkkwwo", "owwwwwwwwwo", "ooooooooooo"] };
+P.sn_pin = { pal: { r: "E0574A", w: "FFFDF4" }, rows: ["..ooo..", ".orrro.", "orrwrro", "orrrrro", ".orrro.", "..oro..", "...o..."] };
+P.sn_user = { pal: { s: "F2C9A0", b: "7FB2E8" }, rows: ["..ooo..", ".ossso.", ".ossso.", "..ooo..", ".obbbo.", "obbbbbo", "ooooooo"] };
+P.sn_chat = { pal: { w: "FFFDF4", k: "8A8798" }, rows: ["ooooooooo", "owwwwwwwo", "owkwkwkwo", "owwwwwwwo", "ooooooooo", "..oo....."] };
+P.sn_star = { pal: { y: "F7C948" }, rows: ["...o...", "..oyo..", "ooyyyoo", ".oyyyo.", ".oyoyo.", "oo...oo"] };
+
 module.exports = P;
 
 // ---- mouse cursors: open hand (to take / pet) and closed hand (holding) ----

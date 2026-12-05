@@ -102,10 +102,10 @@ namespace Pistache
         long toolSince, toolUntil, tintAt = -1;
         Color tintColor; Bitmap tintSheet, tintFrom; Color tintSheetColor;
         Form toolForm;                            // the selection / picker window while one is open
-        public bool[] HotBusy = new bool[8];      // a shortcut another app already owns
+        public bool[] HotBusy = new bool[12];      // a shortcut another app already owns
         SwatchForm swatchForm;
 
-        public string[] HotCombos { get { return new[] { S.HotShot, S.HotPick, S.HotText, S.HotColors, S.HotMenu, S.HotClip, S.HotRemind, S.HotFolders }; } }
+        public string[] HotCombos { get { return new[] { S.HotShot, S.HotPick, S.HotText, S.HotColors, S.HotMenu, S.HotClip, S.HotRemind, S.HotFolders, S.HotFiles, S.HotChars, S.HotSnip, S.HotTimer }; } }
         public bool ToolBusy { get { return toolForm != null && !toolForm.IsDisposed; } }
 
         // ---------------------------------------------------------- shortcuts (whole Windows)
@@ -115,14 +115,14 @@ namespace Pistache
             hotkeysDone = true;
             UnregisterHotkeys();
             string[] c = HotCombos;
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 12; i++)
             {
                 uint mods; Keys k; HotBusy[i] = false;
                 if (!Hotkeys.Parse(c[i], out mods, out k)) continue;
                 if (!Hotkeys.RegisterHotKey(Handle, 0x5101 + i, mods | 0x4000, (uint)k)) { HotBusy[i] = true; Program.Log("hotkey taken: " + c[i]); }
             }
         }
-        public void UnregisterHotkeys() { if (!IsHandleCreated) return; for (int i = 0; i < 8; i++) Hotkeys.UnregisterHotKey(Handle, 0x5101 + i); }
+        public void UnregisterHotkeys() { if (!IsHandleCreated) return; for (int i = 0; i < 12; i++) Hotkeys.UnregisterHotKey(Handle, 0x5101 + i); }
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == 0x0312)
@@ -130,6 +130,10 @@ namespace Pistache
                 int id = m.WParam.ToInt32();
                 if (id == 0x5101) StartShot(false); else if (id == 0x5102) PickKey(); else if (id == 0x5103) StartShot(true); else if (id == 0x5104) ToggleSwatches(); else if (id == 0x5105) RadialMenu.ToggleRing(this, Cursor.Position, scale);
                 else if (id == 0x5106) ClipForm.Toggle(this); else if (id == 0x5107) ShowReminder(); else if (id == 0x5108) ShowFolders(Cursor.Position);
+                else if (id == 0x5109) RadialMenu.ToggleRing(this, Cursor.Position, scale, "files");
+                else if (id == 0x510A) RadialMenu.ToggleRing(this, Cursor.Position, scale, "chars");
+                else if (id == 0x510B) RadialMenu.ToggleRing(this, Cursor.Position, scale, "snippets");
+                else if (id == 0x510C) RadialMenu.ToggleRing(this, Cursor.Position, scale, "timer");
                 return;
             }
             if (m.Msg == 0x031D) ClipStore.Capture();          // something was copied
@@ -632,14 +636,29 @@ namespace Pistache
                 case "t_folders": ShowFolders(new Point(wa.X + 700, wa.Y + 500)); break;
                 case "t_agenda": ShowAgenda(); break;
                 case "t_quick": ShowReminder(); break;
+                case "t_files": RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale, "files"); break;
+                case "t_chars": RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale, "chars"); break;
+                case "t_timering": RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale, "timer"); break;
+                case "t_snipdemo":
+                    Snippets.Items.Clear();
+                    Snippets.Items.Add(new Snippets.Snip { Icon = "sn_home", Title = "Adresse", Text = "12 rue des Lilas\n75000 Paris", Color = 0xFFE8A3 });
+                    Snippets.Items.Add(new Snippets.Snip { Icon = "sn_mail", Title = "Mail perso", Text = "moi@exemple.fr", Color = 0xCFE3F7 });
+                    Snippets.Items.Add(new Snippets.Snip { Icon = "sn_case", Title = "Mail pro", Text = "prenom@travail.fr" });
+                    Snippets.Items.Add(new Snippets.Snip { Icon = "sn_pen", Title = "Signature", Text = "Bonne journée,\nPrénom Nom", Color = 0xD8F0C0 });
+                    RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale, "snippets"); break;
+                case "t_snipset": SnippetsForm.Open(this); break;
+                case "t_ringset": ToolsRingForm.Open(this); break;
+                case "t_timer": TimerForm.Start(this, 1); break;
+                case "t_postit": NoteForm.Toggle(this); break;
+                case "t_ringall": RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale, "work"); break;
                 case "t_agdemo":
                     {   // sample list, in memory only (nothing saved)
                         var td = DateTime.Today;
                         Agenda.Items = new List<AgItem> {
                             new AgItem { Text = "Payer la facture EDF", HasDue = true, HasTime = false, Due = td.AddDays(-1) },
-                            new AgItem { Text = "Appeler maman", HasDue = true, Due = td.AddHours(18) },
+                            new AgItem { Text = "Appeler maman", HasDue = true, Due = td.AddHours(23) },
                             new AgItem { Text = "Réunion projet", Rdv = true, HasDue = true, Due = td.AddHours(14.5) },
-                            new AgItem { Text = "Acheter du pain", HasDue = true, HasTime = false, Due = td },
+                            new AgItem { Text = "Acheter du pain", HasDue = true, HasTime = false, Due = td.AddDays(2) },
                             new AgItem { Text = "Dentiste", Rdv = true, HasDue = true, Due = td.AddDays(1).AddHours(15) },
                             new AgItem { Text = "Renouveler le passeport", HasDue = true, HasTime = false, Due = td.AddDays(6) },
                             new AgItem { Text = "Trier les photos de vacances" },

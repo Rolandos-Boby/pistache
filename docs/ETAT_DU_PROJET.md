@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.14.2** (décembre 2026).
+Version actuelle : **0.19.0** (décembre 2026).
 
 ---
 
@@ -66,6 +66,10 @@ Version actuelle : **0.14.2** (décembre 2026).
 - Agenda sur GitHub (GitSync) : %LOCALAPPDATA%Pistacheagenda est un clone du dépôt privé pistache-agenda (taches.md, agenda.md, README.md) ; création par gh, sinon git credential fill (Git Credential Manager) + API GitHub ; question au démarrage (AgendaSetupForm, réglage agendaMode) ; tuto dans Réglages › Outils.
 - Presse-papiers (Alt+Maj+V) : ClipStore (AddClipboardFormatListener), ClipForm sans focus, collage par Ctrl+V simulé une fois Alt/Maj relâchés.
 - Dossiers (Alt+Maj+D) : Folders lit les raccourcis de Windows « Récents » (dossiers ouverts + dossiers des fichiers récents), compte dans dossiers.txt.
+- Fichiers récents (Alt+Maj+F), caractères (Alt+Maj+E), textes tout prêts (Alt+Maj+X), minuteur (Alt+Maj+M) : niveaux du cercle (Radial.cs, `ToggleRing(..., "files" / "chars" / "snippets" / "timer")`) ; code dans Quick.cs (`RecentFiles`, `Typer.Paste` qui colle puis remet l'ancien presse-papiers, `Snippets` dans textes.txt, `TimerForm` sablier dessiné en code).
+- Cercle d'outils : `RadialMenu.ToolDefs` (15 outils) ; le réglage `ringTools` (ids séparés par des virgules, vide = tous) choisit lesquels et l'ordre ; fenêtre `ToolsRingForm`. Textes tout prêts : `SnippetsForm`.
+- Pense-bête : `NoteForm` (post-it à côté d'elle, pense-bete.txt, restauré au démarrage ; se décale si le sablier est à gauche).
+- Mes tâches : `AgendaForm` est une bulle de BD (échelle 2 au lieu de 3, fond transparent par TransparencyKey, queue vers sa bouche, suit la grenouille, se ferme quand elle perd le focus).
 - Texte (Alt+Maj+T) : OCR de Windows (Windows.Media.Ocr via un petit script PowerShell écrit dans le dossier de données) ; elle tape à la machine à écrire ; texte copié.
 
 ### Bien-être
@@ -110,6 +114,8 @@ Version actuelle : **0.14.2** (décembre 2026).
 | `src/Tools.cs` | Outils de travail : raccourcis globaux (`RegisterHotKey`), capture (`SelectForm`, `FlashForm`), pipette (`PickForm`, `PickTongue`, teinte de sa peau), OCR (`Ocr`), bulle et carrés de couleurs à côté d'elle (`ToolBubble`, `SwatchForm`). |
 | `src/Ui.cs` | Thème, contrôles « mignons », icône de notification, menu popup, choix du chapeau. |
 | `src/Settings.cs` | Fenêtre Réglages en pixel art (PixelSettings). |
+| `src/Organizer.cs` | Rappels, Mes tâches (bulle `AgendaForm`, analyseur `NlDate`), agenda GitHub (`GitSync`), presse-papiers, dossiers récents. |
+| `src/Quick.cs` | Outils rapides : fichiers récents, caractères et textes tout prêts (`Typer`, `Snippets`), minuteur sablier, pense-bête, fenêtres `ToolsRingForm` et `SnippetsForm`. |
 | `src/Services.cs` | Réglages (`settings.ini`), lancement avec Windows, raccourcis, connexion des hooks Claude, mises à jour. |
 | `setup/Setup.cs` | Installateur graphique (contient `Pistache.exe` en ressource). |
 | `assets/app.manifest` | Manifeste Windows des deux .exe (asInvoker + Windows 10/11 déclaré : pas d’Assistant Compatibilité des programmes). |
@@ -173,6 +179,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.19.0 : fichiers récents, dossier Captures, caractères spéciaux, minuteur sablier, textes tout prêts, cercle d'outils personnalisable, pense-bête, Mes tâches en bulle de BD (Quick.cs).
 - 0.18.2 : nouvelle fenêtre Mes tâches (saisie en français naturel avec aperçu, liste par jour, calendrier à la demande ; classe NlDate dans Organizer.cs).
 - 0.18.1 : désinstallation propre (accents, plus d’Assistant Compatibilité), installateur avec barre de progression qui se ferme seul, barre de progression pour GitHub, géante plus dure à déclencher, noms des dossiers visibles, menu autour de la souris qui se ferme au clic dehors.
 - 0.18.0 : molette = taille, grenouille géante qui roule, bulles en pixel art, rappels avec panneau, mes tâches, agenda dans un dépôt GitHub privé (question au démarrage + tuto), historique du presse-papiers, dossiers récents en cercle.

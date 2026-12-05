@@ -11,7 +11,57 @@ namespace Pistache
 {
     class RadialMenu : Form
     {
-        class Btn { public string Icon, Label, Badge; public Action Do; public PointF Target; public int Count = -1; public bool Off, Sub, On; }
+        class Btn { public string Icon, Label, Badge, Text; public Action Do; public PointF Target; public int Count = -1, Fill = -1; public bool Off, Sub, On, Name; }
+        // every tool that can be in the ring: id, icon, name (Settings › Outils › Mon cercle d'outils chooses which and in which order)
+        public static readonly string[][] ToolDefs = {
+            new[] { "claude", "btn_claude", "Claude" }, new[] { "shot", "tool_cam", "Capture" }, new[] { "text", "tool_text", "Texte de l'écran" },
+            new[] { "pick", "tool_pick", "Pipette" }, new[] { "colors", "tool_swatch", "Couleurs" }, new[] { "remind", "tool_sign", "Rappel" },
+            new[] { "clip", "tool_clip", "Presse-papiers" }, new[] { "folders", "tool_folder", "Dossiers" }, new[] { "files", "tool_files", "Fichiers récents" },
+            new[] { "chars", "tool_chars", "Caractères" }, new[] { "snippets", "tool_snip", "Textes tout prêts" }, new[] { "timer", "tool_timer", "Minuteur" },
+            new[] { "note", "tool_note", "Pense-bête" }, new[] { "agenda", "tool_agenda", "Mes tâches" }, new[] { "keys", "tool_keys", "Raccourcis" } };
+        public static string[] Def(string id) { foreach (var d in ToolDefs) if (d[0] == id) return d; return ToolDefs[0]; }
+        public static string[] RingIds(Settings s)
+        {
+            var l = new List<string>();
+            foreach (var id in (s.RingTools ?? "").Split(',')) { string t = id.Trim(); if (t.Length > 0 && !l.Contains(t)) foreach (var d in ToolDefs) if (d[0] == t) { l.Add(t); break; } }
+            if (l.Count == 0) foreach (var d in ToolDefs) l.Add(d[0]);
+            return l.ToArray();
+        }
+        static readonly string[] Chars = { "É", "È", "À", "—", "€", "…", "œ", "°", "→" };
+        string HotOf(string id)
+        {
+            var S0 = frog.S;
+            switch (id)
+            {
+                case "shot": return S0.HotShot; case "text": return S0.HotText; case "pick": return S0.HotPick; case "remind": return S0.HotRemind; case "clip": return S0.HotClip;
+                case "folders": return S0.HotFolders; case "files": return S0.HotFiles; case "chars": return S0.HotChars; case "snippets": return S0.HotSnip; case "timer": return S0.HotTimer;
+                case "colors": return S0.HotColors == "none" ? null : S0.HotColors;
+            }
+            return null;
+        }
+        void AddTool(string id)
+        {
+            var d = Def(id); var fr = frog; bool around = ring;
+            Action a;
+            switch (id)
+            {
+                case "claude": a = delegate { Close(); fr.OpenClaude(); fr.CheerUp(); }; break;
+                case "shot": a = delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(false); }); }; break;
+                case "text": a = delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(true); }); }; break;
+                case "pick": a = delegate { Close(); FrogForm.Later(160, delegate { fr.StartPick(); }); }; break;
+                case "colors": a = delegate { Close(); fr.ShowSwatches(5000, false); }; break;
+                case "remind": a = delegate { Close(); fr.ShowReminder(); }; break;
+                case "clip": a = delegate { Close(); FrogForm.Later(80, delegate { ClipForm.Toggle(fr); }); }; break;
+                case "folders": a = delegate { if (around) Go("folders"); else { Close(); fr.ShowFolders(Cursor.Position); } }; break;
+                case "files": case "chars": case "snippets": case "timer":
+                    a = delegate { if (around) Go(id); else { Close(); FrogForm.Later(60, delegate { ToggleRing(fr, Cursor.Position, fr.Scale, id); }); } }; break;
+                case "note": a = delegate { Close(); NoteForm.Toggle(fr); }; break;
+                case "agenda": a = delegate { Close(); fr.ShowAgenda(); }; break;
+                default: a = delegate { Close(); fr.ShowToolSettings(); }; break;
+            }
+            string hk = HotOf(id);
+            Add(d[1], a).Label = d[2] + (hk != null ? "  " + Hotkeys.Show(hk) : id == "colors" ? "  2× " + Hotkeys.Show(frog.S.HotPick) : "");
+        }
         static RadialMenu current;
         // right click on her: opens the menu, or closes it when it is already open
         public static void Toggle(FrogForm f, Point head, int scale)
@@ -45,7 +95,7 @@ namespace Pistache
         bool panelLeft; Rectangle wa;
         Timer timer;
         string level = "root";
-        bool dirty = true;
+        bool dirty = true, settled;
 
         public RadialMenu(FrogForm f, Point headScreen, int scale, string start) : this(f, headScreen, scale, start, false, start) { }
         public RadialMenu(FrogForm f, Point headScreen, int scale, string start, bool around) : this(f, headScreen, scale, start, around, start) { }
@@ -117,36 +167,65 @@ namespace Pistache
                 case "work":
                 case "work2":
                     {   // a tool runs a moment after the menu is gone (so it is not in the frozen picture)
-                        var fr = frog;
                         if (lvl == "work2") Add("m_back", delegate { Go("work"); });
-                        if (lvl == "work") {
-                        Add("btn_claude", delegate { Close(); fr.OpenClaude(); fr.CheerUp(); }).Label = "Claude";
-                        Add("tool_cam", delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(false); }); }).Label = "Capture  " + Hotkeys.Show(frog.S.HotShot);
-                        Add("tool_text", delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(true); }); }).Label = "Texte  " + Hotkeys.Show(frog.S.HotText);
-                        Add("tool_pick", delegate { Close(); FrogForm.Later(160, delegate { fr.StartPick(); }); }).Label = "Pipette  " + Hotkeys.Show(frog.S.HotPick);
-                        Add("tool_swatch", delegate { Close(); fr.ShowSwatches(5000, false); }).Label = "Couleurs  " + (frog.S.HotColors == "none" ? "2× " + Hotkeys.Show(frog.S.HotPick) : Hotkeys.Show(frog.S.HotColors));
-                        }
-                        if (ring || lvl == "work2")
-                        {   // around the mouse: everything; above her: the second page
-                            Add("tool_sign", delegate { Close(); fr.ShowReminder(); }).Label = "Rappel  " + Hotkeys.Show(frog.S.HotRemind);
-                            Add("tool_clip", delegate { Close(); FrogForm.Later(80, delegate { ClipForm.Toggle(fr); }); }).Label = "Presse-papiers  " + Hotkeys.Show(frog.S.HotClip);
-                            bool around = ring;
-                            Add("tool_folder", delegate { if (around) Go("folders"); else { Close(); fr.ShowFolders(Cursor.Position); } }).Label = "Dossiers  " + Hotkeys.Show(frog.S.HotFolders);
-                            Add("tool_agenda", delegate { Close(); fr.ShowAgenda(); }).Label = "Mes tâches";
-                            Add("tool_keys", delegate { Close(); fr.ShowToolSettings(); }).Label = "Raccourcis";
-                        }
-                        else Add("tool_more", delegate { Go("work2"); }).Label = "Plus d'outils";
+                        var ids = RingIds(frog.S);
+                        if (ring) { foreach (var id in ids) AddTool(id); break; }
+                        if (lvl == "work") { for (int i = 0; i < Math.Min(ids.Length, ids.Length > 7 ? 6 : 7); i++) AddTool(ids[i]); if (ids.Length > 7) Add("tool_more", delegate { Go("work2"); }).Label = "Plus d'outils"; }
+                        else for (int i = 6; i < ids.Length; i++) AddTool(ids[i]);
                         break;
                     }
                 case "folders":
                     {   // the 3 last folders opened (clock), then the ones opened most (star)
                         if (startLevel != "folders") Add("m_back", delegate { Go("work"); });
+                        {   // her captures, always there
+                            var fr = frog; var sb = Add("tool_shots", delegate { Close(); try { System.IO.Directory.CreateDirectory(fr.ShotDir()); System.Diagnostics.Process.Start("explorer.exe", "\"" + fr.ShotDir() + "\""); } catch { } });
+                            sb.Label = "Captures"; sb.Name = true;
+                        }
                         foreach (var kv in Folders.Top())
                         {
                             string path = kv.Key.Path; var b = Add("tool_folder", delegate { Close(); Folders.Opened(path); });
                             b.Label = System.IO.Path.GetFileName(path); if (string.IsNullOrEmpty(b.Label)) b.Label = path;
-                            b.Badge = kv.Value ? "tool_recent" : "tool_star";
+                            b.Badge = kv.Value ? "tool_recent" : "tool_star"; b.Name = true;
                         }
+                        break;
+                    }
+                case "files":
+                    {   // the last downloads (green arrow) and the last files opened (clock): a click shows it in its folder
+                        if (startLevel != "files") Add("m_back", delegate { Go("work"); });
+                        var l = RecentFiles.Top();
+                        foreach (var it in l)
+                        {
+                            string path = it.Path; var b = Add(RecentFiles.Icon(path), delegate { Close(); RecentFiles.Reveal(path); });
+                            b.Label = System.IO.Path.GetFileName(path); b.Name = true; b.Badge = it.Download ? "tool_dl" : "tool_recent";
+                        }
+                        if (l.Count == 0) { var b = Add("tool_file", delegate { Close(); }); b.Off = true; b.Label = "Rien de récent"; b.Name = true; }
+                        Folders.ScanAsync();
+                        break;
+                    }
+                case "chars":
+                    {   // a click types it where you are writing
+                        if (startLevel != "chars") Add("m_back", delegate { Go("work"); });
+                        foreach (var c0 in Chars) { string c = c0; var b = Add(null, delegate { Close(); Typer.Paste(c); }); b.Text = c; }
+                        break;
+                    }
+                case "snippets":
+                    {
+                        if (startLevel != "snippets") Add("m_back", delegate { Go("work"); });
+                        var fr = frog;
+                        foreach (var sn0 in Snippets.Items)
+                        {
+                            var sn = sn0; var b = Add(sn.Icon, delegate { Close(); Typer.Paste(sn.Text); });
+                            b.Label = sn.Title.Length > 0 ? sn.Title : "(sans titre)"; b.Name = true; b.Fill = sn.Color;
+                        }
+                        var m = Add("tool_more", delegate { Close(); SnippetsForm.Open(fr); }); m.Label = Snippets.Items.Count == 0 ? "Créer un texte" : "Modifier"; m.Name = true;
+                        break;
+                    }
+                case "timer":
+                    {
+                        if (startLevel != "timer") Add("m_back", delegate { Go("work"); });
+                        var fr = frog;
+                        foreach (int mn0 in new[] { 5, 10, 15, 25, 45 }) { int mn = mn0; var b = Add(null, delegate { Close(); TimerForm.Start(fr, mn); }); b.Text = mn.ToString(); b.Label = mn + " min"; b.Name = true; }
+                        if (TimerForm.Running) { var x = Add("tool_x", delegate { Close(); TimerForm.Stop(); }); x.Label = "Arrêter"; x.Name = true; }
                         break;
                     }
                 case "dress":
@@ -158,11 +237,11 @@ namespace Pistache
             int n = btns.Count;
             if (ring)
             {
-                bool names = level == "folders";      // the names (up to ~120 px wide) must not touch each other
+                bool names = false; foreach (var b0 in btns) if (b0.Name) names = true;      // the names (up to ~120 px wide) must not touch each other
                 float rr = (float)Math.Max(34 * s, (names ? 124 : 2.3 * r + 3 * s) / (2 * Math.Sin(Math.PI / Math.Max(2, n))));
                 rr = Math.Min(rr, names ? center.X - r - 2 * s - 28 : center.X - r * 1.25f);
                 for (int i = 0; i < n; i++) { double a = -Math.PI / 2 + 2 * Math.PI * i / n; btns[i].Target = new PointF(center.X + (float)(Math.Cos(a) * rr), center.Y + (float)(Math.Sin(a) * rr)); }
-                openAt = Program.NowMs(); hover = -1; dirty = true; return;
+                openAt = Program.NowMs(); hover = -1; dirty = true; settled = false; return;
             }
             double span = n <= 3 ? Math.PI * 0.55 : Math.PI * 0.82, stepA = n > 1 ? span / (n - 1) : 0;
             // radius so that two neighbours (even when hovered) keep a little gap
@@ -182,7 +261,7 @@ namespace Pistache
                 if (minX + dx < left) dx = left - minX;
                 if (dx != 0) foreach (var b in btns) b.Target = new PointF(b.Target.X + dx, b.Target.Y);
             }
-            openAt = Program.NowMs(); hover = -1; dirty = true;
+            openAt = Program.NowMs(); hover = -1; dirty = true; settled = false;
         }
 
         protected override CreateParams CreateParams
@@ -231,6 +310,7 @@ namespace Pistache
                 if ((Native.GetAsyncKeyState(0x1B) & 0x8000) != 0) { Close(); return; }
             }
             if (now - openAt < 450) dirty = true;
+            else if (!settled) { settled = true; dirty = true; }        // always one last frame, fully open (even if a tick was late)
             if (level == "root" && now % 1000 < 20) dirty = true;      // keep the needs panel fresh
             if (!dirty && hover == lastHover) return;
             dirty = false; lastHover = hover;
@@ -245,11 +325,19 @@ namespace Pistache
                     float k = (float)Math.Max(0, Math.Min(1, (now - openAt) / 200.0 - i * 0.05));
                     float rr = r * (0.45f + 0.55f * k) * (i == hover && !btns[i].Off ? 1.12f : 1f);
                     using (var b = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(b, p.X - rr + s * 0.5f, p.Y - rr + s, rr * 2, rr * 2);
-                    Color fill = btns[i].Off ? Color.FromArgb(235, 232, 220) : (btns[i].On ? Color.FromArgb(206, 236, 176) : (i == hover ? Theme.GreenLight : Color.White));
+                    Color fill = btns[i].Off ? Color.FromArgb(235, 232, 220) : (btns[i].On ? Color.FromArgb(206, 236, 176) : (i == hover ? Theme.GreenLight : btns[i].Fill >= 0 ? Color.FromArgb(255, (btns[i].Fill >> 16) & 255, (btns[i].Fill >> 8) & 255, btns[i].Fill & 255) : Color.White));
                     using (var b = new SolidBrush(fill)) g.FillEllipse(b, p.X - rr, p.Y - rr, rr * 2, rr * 2);
                     using (var pen = new Pen(btns[i].On ? Theme.Green : Color.FromArgb(120, 150, 150, 140), btns[i].On ? Math.Max(2f, s * 0.7f) : 1.2f)) g.DrawEllipse(pen, p.X - rr, p.Y - rr, rr * 2, rr * 2);
                     Rectangle ir;
-                    if (frog.Spr.Overlays.TryGetValue(btns[i].Icon, out ir))
+                    if (btns[i].Text != null && k > 0.3f)
+                    {   // a character or a number, in her pixel font
+                        int z = Math.Max(2, (int)(s * k)); string tx = btns[i].Text;
+                        float tw = PixDraw.TextW(tx) * z, th = 7 * z;
+                        var sm = g.SmoothingMode; g.SmoothingMode = SmoothingMode.None;
+                        PixDraw.Text(g, tx, (int)(p.X - tw / 2), (int)(p.Y - th / 2), Color.FromArgb(47, 107, 58), z);
+                        g.SmoothingMode = sm;
+                    }
+                    else if (btns[i].Icon != null && frog.Spr.Overlays.TryGetValue(btns[i].Icon, out ir))
                     {
                         g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
                         float zoom = Math.Min(1.15f, 12f / Math.Max(ir.Width, ir.Height)) * s * k;
@@ -277,8 +365,8 @@ namespace Pistache
                         { g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.DrawString(btns[i].Count > 99 ? "99" : btns[i].Count.ToString(), f, Brushes.White, new RectangleF(cx - cr, cy - cr, cr * 2, cr * 2), sf); }
                     }
                 }
-                if (level == "folders" && now - openAt > 200)
-                    for (int i = 0; i < btns.Count; i++) if (btns[i].Icon == "tool_folder" && btns[i].Label != null) DrawName(g, Pos(i, now), btns[i].Label);
+                if (now - openAt > 200)
+                    for (int i = 0; i < btns.Count; i++) if (btns[i].Name && btns[i].Label != null) DrawName(g, Pos(i, now), btns[i].Label);
                 if (hover >= 0 && btns[hover].Label != null && now - openAt > 150) DrawLabel(g, btns[hover].Label);
                 Native.Present(this, bmp, Left, Top);
             }
