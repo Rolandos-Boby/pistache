@@ -1071,166 +1071,470 @@ namespace Pistache
     }
 
     // ------------------------------------------------------------------ the pixel windows: my tasks (or the small "remind me")
+    // reads a day and a time in what you type, in French: "Dentiste demain 15h", "dans 20 min", "lundi 9h", "le 14 à 10h30", "ce soir"
+    static class NlDate
+    {
+        public class R
+        {
+            public string Title = ""; public bool HasDay, HasTime, Relative; public DateTime Day; public int Minutes;
+            public List<int[]> Spans = new List<int[]>();       // the words she understood (start, length), to highlight them
+            public bool Any { get { return HasDay || HasTime; } }
+        }
+        static readonly string[] Wd = { "dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi" };
+        static readonly string[] Mo = { "janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre" };
+        // lower case, no accents, same length (so positions match the typed text)
+        static string Plain(string s)
+        {
+            var c = s.ToLowerInvariant().ToCharArray();
+            for (int i = 0; i < c.Length; i++)
+            {
+                switch (c[i])
+                {
+                    case 'à': case 'â': case 'ä': c[i] = 'a'; break;
+                    case 'é': case 'è': case 'ê': case 'ë': c[i] = 'e'; break;
+                    case 'î': case 'ï': c[i] = 'i'; break;
+                    case 'ô': case 'ö': c[i] = 'o'; break;
+                    case 'ù': case 'û': case 'ü': c[i] = 'u'; break;
+                    case 'ç': c[i] = 'c'; break;
+                    case '’': c[i] = '\''; break;
+                }
+            }
+            return new string(c);
+        }
+        static Match Take(string s, bool[] used, string pattern, R r)
+        {
+            foreach (Match m in Regex.Matches(s, pattern))
+            {
+                bool free = true;
+                for (int i = m.Index; i < m.Index + m.Length; i++) if (used[i]) { free = false; break; }
+                if (!free) continue;
+                for (int i = m.Index; i < m.Index + m.Length; i++) used[i] = true;
+                r.Spans.Add(new[] { m.Index, m.Length });
+                return m;
+            }
+            return null;
+        }
+        static int Num(string s) { return s == "1er" ? 1 : int.Parse(s); }
+        static DateTime? SafeDate(int y, int m, int d) { if (m < 1 || m > 12 || d < 1 || d > DateTime.DaysInMonth(y, m)) return null; return new DateTime(y, m, d); }
+        public static R Parse(string text, DateTime now)
+        {
+            var r = new R(); text = text ?? "";
+            string s = Plain(text); bool[] used = new bool[s.Length];
+            DateTime today = now.Date; DateTime? day = null; int time = -1, part = -1; Match m;
+            m = Take(s, used, @"\bdans\s+(\d{1,3})\s*(h|heures?|min|minutes?|mn)(?:\s*(\d{1,2}))?\b", r);
+            if (m != null)
+            {
+                int n = int.Parse(m.Groups[1].Value), extra = m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0;
+                var at = now.AddMinutes(m.Groups[2].Value.StartsWith("h") ? n * 60 + extra : n);
+                r.Relative = true; r.HasDay = r.HasTime = true; r.Day = at.Date; r.Minutes = at.Hour * 60 + at.Minute;
+            }
+            else
+            {
+                m = Take(s, used, @"\b(?:pour\s+)?(apres[- ]demain|demain|aujourd'hui|auj)\b", r);
+                if (m != null) { string w = m.Groups[1].Value; day = today.AddDays(w.StartsWith("apres") ? 2 : w == "demain" ? 1 : 0); }
+                m = Take(s, used, @"\b(?:le\s+|ce\s+)?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?:\s+prochain)?\b", r);
+                if (m != null && day == null)
+                {
+                    int target = Array.IndexOf(Wd, m.Groups[1].Value), diff = (target - (int)today.DayOfWeek + 7) % 7;
+                    day = today.AddDays(diff == 0 ? 7 : diff);
+                }
+                m = Take(s, used, @"\b(?:le\s+)?(\d{1,2}|1er)\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?:\s+(\d{4}))?\b", r);
+                if (m != null && day == null)
+                {
+                    int mo = Array.IndexOf(Mo, m.Groups[2].Value) + 1, y = m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : today.Year;
+                    var d = SafeDate(y, mo, Num(m.Groups[1].Value));
+                    if (d != null && d.Value < today && !m.Groups[3].Success) d = SafeDate(y + 1, mo, Num(m.Groups[1].Value));
+                    day = d;
+                }
+                m = Take(s, used, @"\b(?:le\s+)?(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b", r);
+                if (m != null && day == null)
+                {
+                    int y = today.Year; if (m.Groups[3].Success) { y = int.Parse(m.Groups[3].Value); if (y < 100) y += 2000; }
+                    var d = SafeDate(y, int.Parse(m.Groups[2].Value), int.Parse(m.Groups[1].Value));
+                    if (d != null && d.Value < today && !m.Groups[3].Success) d = SafeDate(y + 1, d.Value.Month, d.Value.Day);
+                    day = d;
+                }
+                m = Take(s, used, @"\ble\s+(\d{1,2}|1er)\b(?!\s*(?:h|:|/))", r);
+                if (m != null && day == null)
+                {
+                    int dd = Num(m.Groups[1].Value);
+                    var d = SafeDate(today.Year, today.Month, dd);
+                    if (d == null || d.Value < today) { var nm = today.AddMonths(1); d = SafeDate(nm.Year, nm.Month, dd); }
+                    day = d;
+                }
+                m = Take(s, used, @"\b(?:a\s+|vers\s+)?(\d{1,2})\s*(?:h|:)\s*(\d{2})?(?![\d:])", r);
+                if (m != null)
+                {
+                    int h = int.Parse(m.Groups[1].Value), mi = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 0;
+                    if (h < 24 && mi < 60) time = h * 60 + mi;
+                }
+                m = Take(s, used, @"\b(?:a\s+)?(midi|minuit)\b", r);
+                if (m != null && time < 0) time = m.Groups[1].Value == "midi" ? 720 : 0;
+                m = Take(s, used, @"\b(ce\s+|cet\s+|le\s+|du\s+|en\s+)?(soir|matin|apres[- ]midi|aprem)\b", r);
+                if (m != null)
+                {
+                    string w = m.Groups[2].Value; part = w == "soir" ? 19 * 60 : w == "matin" ? 9 * 60 : 14 * 60;
+                    if (day == null && m.Groups[1].Value.Trim().StartsWith("ce")) day = today;
+                }
+                if (time < 0 && part >= 0) time = part;
+                if (time >= 0)
+                {
+                    r.HasTime = true; r.Minutes = time;
+                    if (day == null) { day = today; if (today.AddMinutes(time) <= now) day = today.AddDays(1); }
+                }
+                if (day != null) { r.HasDay = true; r.Day = day.Value; }
+            }
+            var sb = new StringBuilder(); for (int i = 0; i < text.Length; i++) sb.Append(used[i] ? ' ' : text[i]);
+            string t = Regex.Replace(sb.ToString(), @"\s+", " ").Trim();
+            t = Regex.Replace(t, @"(\s+(à|a|le|pour|de|du|vers|ce|cet|en|,))+$", "", RegexOptions.IgnoreCase);
+            t = Regex.Replace(t, @"^((à|le|pour|ce|,)\s+)+", "", RegexOptions.IgnoreCase).Trim(' ', ',');
+            r.Title = t;
+            return r;
+        }
+    }
+
+    // your tasks and appointments: one line where you type ("Dentiste demain 15h": she understands the day and the time),
+    // the list sorted by day (late, today, tomorrow, later, no date), and a calendar only when you ask for it.
+    // Small version (quick reminder): what + a few durations.
     class AgendaForm : PixelBase
     {
-        const int W = 216, HF = 250, HQ = 112;
+        const int W = 216, HF = 280, HQ = 116;
         bool quick; int H;
         Rectangle closeRect = new Rectangle(W - 17, 6, 12, 12), minRect = new Rectangle(W - 31, 6, 12, 12);
         List<KeyValuePair<Rectangle, Action>> hits = new List<KeyValuePair<Rectangle, Action>>();
-        string text = "", msg; bool rdv, hasWhen; int chip, scroll, listH; DateTime when; long msgUntil;
-        static readonly string[] Chips = { "Sans heure", "15 min", "30 min", "1 h", "Ce soir", "Demain 9h" };
+        string text = "", msg; int scroll, listH; long msgUntil; Point mouse = new Point(-1, -1);
+        // what you chose by hand (it wins over what she read in the text)
+        bool manDay, manTimeSet, rdvSet, rdvMan, showDone; DateTime mDay; int manTime = -1, chip = -1;
+        // the calendar
+        bool picker; DateTime pMonth, pDay; int pTime = -1;
+        static readonly string[] QuickChips = { "15 min", "30 min", "1 h", "Ce soir", "Demain 9h" };
         System.Windows.Forms.Timer t; Action onChange;
         public AgendaForm(FrogForm f, bool small) : base(f, W, small ? HQ : HF)
         {
             quick = small; H = small ? HQ : HF; Text = small ? "Pistache - Rappelle-moi" : "Pistache - Mes tâches";
-            SetChip(small ? 1 : 0);
+            if (quick) chip = 0;
             t = new System.Windows.Forms.Timer { Interval = 500 }; t.Tick += delegate { Invalidate(); }; t.Start();
             onChange = delegate { if (!IsDisposed) BeginInvoke((Action)Invalidate); };
             Agenda.Changed += onChange;
         }
         protected override void OnFormClosed(FormClosedEventArgs e) { t.Stop(); Agenda.Changed -= onChange; base.OnFormClosed(e); }
-        void SetChip(int i)
+        // ------------------------------------------------------------ what will be added
+        NlDate.R parsed;
+        void Effective(out bool hasDay, out DateTime day, out bool hasTime, out int minutes, out bool rdv)
         {
-            chip = i; var now = DateTime.Now; now = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
-            hasWhen = i != 0;
+            var now = DateTime.Now; parsed = NlDate.Parse(text, now);
+            hasDay = parsed.HasDay; day = parsed.Day; hasTime = parsed.HasTime; minutes = parsed.Minutes;
+            if (quick && !parsed.Any && chip >= 0)
+            {
+                var at = ChipAt(chip, now); hasDay = hasTime = true; day = at.Date; minutes = at.Hour * 60 + at.Minute;
+            }
+            if (manDay) { hasDay = true; day = mDay; }
+            if (manTimeSet)
+            {
+                hasTime = manTime >= 0; minutes = Math.Max(0, manTime);
+                if (hasTime && !hasDay) { hasDay = true; day = DateTime.Today; if (DateTime.Today.AddMinutes(minutes) <= now) day = day.AddDays(1); }
+            }
+            if (!hasDay) hasTime = false;
+            rdv = !quick && (rdvSet ? rdvMan : hasTime && !parsed.Relative);
+        }
+        static DateTime ChipAt(int i, DateTime now)
+        {
+            now = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
             switch (i)
             {
-                case 1: when = now.AddMinutes(15); break;
-                case 2: when = now.AddMinutes(30); break;
-                case 3: when = now.AddHours(1); break;
-                case 4: when = DateTime.Today.AddHours(18); if (when <= now) when = when.AddDays(1); break;
-                case 5: when = DateTime.Today.AddDays(1).AddHours(9); break;
+                case 0: return now.AddMinutes(15);
+                case 1: return now.AddMinutes(30);
+                case 2: return now.AddHours(1);
+                case 3: { var d = DateTime.Today.AddHours(18); return d <= now ? d.AddDays(1) : d; }
+                default: return DateTime.Today.AddDays(1).AddHours(9);
             }
         }
-        void Shift(int days, int minutes)
-        {
-            if (!hasWhen) { hasWhen = true; when = DateTime.Today.AddHours(DateTime.Now.Hour + 1); }
-            when = when.AddDays(days).AddMinutes(minutes); chip = -1;
-        }
+        void Reset() { text = ""; manDay = manTimeSet = rdvSet = false; manTime = -1; chip = quick ? 0 : -1; picker = false; }
         void Add()
         {
-            string s = text.Trim();
+            bool hasDay, hasTime, rdv; DateTime day; int minutes;
+            Effective(out hasDay, out day, out hasTime, out minutes, out rdv);
+            string s = parsed.Title.Length > 0 ? parsed.Title : text.Trim();
             if (s.Length == 0) { msg = "Écris d'abord quoi"; msgUntil = Program.NowMs() + 2000; return; }
-            var it = new AgItem { Text = s, Rdv = rdv && !quick, HasDue = hasWhen, HasTime = true, Due = when };
+            var it = new AgItem { Text = s, Rdv = rdv, HasDue = hasDay, HasTime = hasTime, Due = hasTime ? day.Date.AddMinutes(minutes) : day.Date };
             Agenda.Items.Add(it);
-            Agenda.Save((it.Rdv ? "Rendez-vous : " : hasWhen ? "Rappel : " : "Tâche : ") + s);
-            frog.Say("tool_sign", "C'est noté !", hasWhen ? "Je te le rappelle " + PixDraw.When(it) : null);
-            text = "";
-            if (quick) Close(); else { SetChip(0); rdv = false; }
+            Agenda.Save((it.Rdv ? "Rendez-vous : " : hasDay ? "Rappel : " : "Tâche : ") + s);
+            frog.Say("tool_sign", "C'est noté !", hasDay ? "Je te le rappelle " + RemindText(it) : null);
+            Reset();
+            if (quick) Close();
         }
+        static string RemindText(AgItem it)
+        {
+            var r = it.RemindAt;
+            return (r.Date == DateTime.Today ? "à " : PixDraw.Day(r) + " à ") + r.ToString("H:mm");
+        }
+        // tests
+        public void DemoType(string s) { text = s; Invalidate(); }
+        public void DemoPicker() { if (text.Length == 0) text = "Dentiste demain 15h"; OpenPicker(); Invalidate(); }
         // ------------------------------------------------------------ keyboard
         protected override void OnKeyPress(KeyPressEventArgs e) { if (e.KeyChar >= ' ' && text.Length < 90) { text += e.KeyChar; Invalidate(); } }
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (e.KeyCode == System.Windows.Forms.Keys.Back && text.Length > 0) { text = e.Control ? "" : text.Substring(0, text.Length - 1); Invalidate(); }
-            else if (e.KeyCode == System.Windows.Forms.Keys.Enter) { Add(); Invalidate(); }
-            else if (e.KeyCode == System.Windows.Forms.Keys.Escape) Close();
+            if (e.KeyCode == System.Windows.Forms.Keys.Back && text.Length > 0) { text = e.Control ? "" : text.Substring(0, text.Length - 1); if (text.Length == 0 && !quick) Reset(); Invalidate(); }
+            else if (e.KeyCode == System.Windows.Forms.Keys.Enter) { if (picker) ClosePicker(true); else Add(); Invalidate(); }
+            else if (e.KeyCode == System.Windows.Forms.Keys.Escape) { if (picker) { picker = false; Invalidate(); } else if (text.Length > 0 && !quick) { Reset(); Invalidate(); } else Close(); }
             else if (e.Control && e.KeyCode == System.Windows.Forms.Keys.V) { try { string c = Clipboard.GetText().Replace("\r", "").Split('\n')[0]; text = (text + c).Substring(0, Math.Min(90, (text + c).Length)); } catch { } Invalidate(); e.SuppressKeyPress = true; }
         }
-        // ------------------------------------------------------------ drawing
+        // ------------------------------------------------------------ drawing helpers
+        const int INK = 0x2B2340, SOFT = 0x7E7660, PALE = 0xA39878, LINE = 0xC9BC8E, CREAM = 0xFFFDF4, CHIP = 0xEFE7C8, RED = 0xC0392B;
         void Hit(Rectangle r, Action a) { hits.Add(new KeyValuePair<Rectangle, Action>(r, a)); }
-        void Btn(int x, int y, int w, string s, bool on, Action a)
+        int Btn(int x, int y, int w, string s, bool on, Action a)
         {
-            int c = SkinHex();
-            Box(x, y, w, 12, on ? c : 0xEFE7C8, on ? Darker(c) : 0xC9BC8E, 2);
+            int c = SkinHex(); if (w <= 0) w = TextWM(s) + 10;
+            Box(x, y, w, 12, on ? c : CHIP, on ? Darker(c) : LINE, 2);
             PTextM(s, x + (w - TextWM(s)) / 2, y + 2, on ? 0xFFFFFF : 0x4F4836, 0);
             Hit(new Rectangle(x, y, w, 12), a);
+            return x + w;
         }
         int SkinHex() { var c = frog.SkinOf(); return (c.R << 16) | (c.G << 8) | c.B; }
+        int SkinLight() { int c = SkinHex(); return (((c >> 16 & 255) + 255 * 3) / 4 << 16) | (((c >> 8 & 255) + 255 * 3) / 4 << 8) | ((c & 255) + 255 * 3) / 4; }
         static int Darker(int c) { return ((c >> 16 & 255) * 6 / 10 << 16) | ((c >> 8 & 255) * 6 / 10 << 8) | ((c & 255) * 6 / 10); }
+        void HLine(int y, int c) { for (int x = 6; x < W - 6; x++) Set(x, y, Rgb(c)); }
+        void Dashed(int x, int y, int w, int h, int c)
+        {
+            for (int i = 0; i < w; i++) if (i / 3 % 2 == 0) { Set(x + i, y, Rgb(c)); Set(x + i, y + h - 1, Rgb(c)); }
+            for (int i = 0; i < h; i++) if (i / 3 % 2 == 0) { Set(x, y + i, Rgb(c)); Set(x + w - 1, y + i, Rgb(c)); }
+            for (int yy = y + 1; yy < y + h - 1; yy++) for (int xx = x + 1; xx < x + w - 1; xx++) Set(xx, yy, Rgb(CREAM));
+        }
+        static string Cap(string s) { return s.Length == 0 ? s : char.ToUpper(s[0]) + s.Substring(1); }
+        static string DayLabel(DateTime d)
+        {
+            var today = DateTime.Today; string[] dn = { "dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam." };
+            if (d.Date == today) return "Aujourd'hui";
+            if (d.Date == today.AddDays(1)) return "Demain, " + dn[(int)d.DayOfWeek] + " " + d.Day;
+            return Cap(PixDraw.Day(d));
+        }
+        static string HM(int m) { return (m / 60) + ":" + (m % 60).ToString("00"); }
+        // the text field, with the words she understood highlighted
+        void Field(int y)
+        {
+            Box(6, y, W - 12, 15, CREAM, text.Length > 0 ? Darker(SkinHex()) : SOFT, 2);
+            int maxW = W - 26;
+            string vis = text; while (vis.Length > 0 && TextWM(vis) > maxW) vis = vis.Substring(1);
+            int off = text.Length - vis.Length;
+            if (parsed != null)
+                foreach (var sp in parsed.Spans)
+                {
+                    int a = Math.Max(sp[0], off) - off, b = Math.Min(sp[0] + sp[1], text.Length) - off;
+                    if (b <= a) continue;
+                    int x0 = 10 + TextWM(vis.Substring(0, a)) - 1, x1 = 10 + TextWM(vis.Substring(0, b));
+                    for (int yy = y + 2; yy < y + 13; yy++) for (int xx = x0; xx < x1; xx++) Set(xx, yy, Rgb(SkinLight()));
+                }
+            if (text.Length == 0) PTextM(quick ? "Sortir le linge... dans 20 min" : "Ajouter... ex : Dentiste demain 15h", 12, y + 3, 0xB5AC92, 0);
+            int ex = PTextM(vis, 10, y + 3, INK, 0);
+            if ((Program.NowMs() / 500) % 2 == 0) for (int yy = y + 2; yy < y + 12; yy++) Set(text.Length == 0 ? 9 : ex + 1, yy, Rgb(INK));
+        }
+        // ------------------------------------------------------------ paint
         protected override void OnPaint(PaintEventArgs e)
         {
             px = new int[pw * ph]; hits.Clear(); clip = Rectangle.Empty;
-            Header(quick ? "RAPPELLE-MOI" : "MES TÂCHES");
+            bool hasDay, hasTime, rdv; DateTime day; int minutes;
+            Effective(out hasDay, out day, out hasTime, out minutes, out rdv);
+            Header(picker ? "QUAND ?" : quick ? "RAPPELLE-MOI" : "MES TÂCHES");
             HeaderButtons(closeRect, minRect);
-            Hit(closeRect, delegate { Close(); }); Hit(minRect, delegate { WindowState = FormWindowState.Minimized; });
+            Hit(closeRect, delegate { if (picker) { picker = false; Invalidate(); } else Close(); }); Hit(minRect, delegate { WindowState = FormWindowState.Minimized; });
+            if (picker) { PaintPicker(); Blit(e); return; }
             int y = 26;
-            PTextM("Quoi ?", 8, y, 0x4F4836, 0);
-            Box(6, y + 10, W - 12, 15, 0xFFFDF4, 0x7E7660, 2);
-            bool caret = (Program.NowMs() / 500) % 2 == 0;
-            if (text.Length == 0) PTextM(quick ? "Sortir le linge..." : "Une tâche ou un rendez-vous...", 10, y + 13, 0xB5AC92, 0);
-            int ex = PTextM(Tail(text, W - 26), 10, y + 13, 0x2B2340, 0);
-            if (caret) for (int yy = y + 12; yy < y + 22; yy++) Set(ex + 1, yy, Rgb(0x2B2340));
-            y += 30;
-            PTextM("Quand ?", 8, y, 0x4F4836, 0);
-            int cx = 8, cy = y + 10;
-            for (int i = 0; i < Chips.Length; i++)
-            {
-                int ci = i, w = TextWM(Chips[i]) + 10;
-                if (cx + w > W - 6) { cx = 8; cy += 14; }
-                Btn(cx, cy, w, Chips[i], chip == i, delegate { SetChip(ci); Invalidate(); });
-                cx += w + 3;
-            }
-            y = cy + 16;
-            if (hasWhen)
-            {
-                PTextM("Le", 8, y + 2, 0x4F4836, 0);
-                Btn(22, y, 12, "<", false, delegate { Shift(-1, 0); Invalidate(); });
-                string d = PixDraw.Day(when); PTextM(d, 37 + (58 - TextWM(d)) / 2, y + 2, 0x2B2340, 0);
-                Btn(97, y, 12, ">", false, delegate { Shift(1, 0); Invalidate(); });
-                PTextM("à", 116, y + 2, 0x4F4836, 0);
-                Btn(126, y, 12, "-", false, delegate { Shift(0, -5); Invalidate(); });
-                string hm = when.ToString("HH:mm"); PTextM(hm, 141 + (28 - TextWM(hm)) / 2, y + 2, 0x2B2340, 0);
-                Btn(171, y, 12, "+", false, delegate { Shift(0, 5); Invalidate(); });
-            }
-            else PTextM("Sans heure : juste dans la liste", 8, y + 2, 0xA39878, 0);
-            y += 16;
+            Field(y); y += 19;
             if (quick)
             {
+                int cx = 8;
+                for (int i = 0; i < QuickChips.Length; i++)
+                {
+                    int ci = i, w = TextWM(QuickChips[i]) + 10;
+                    if (cx + w > W - 6) { cx = 8; y += 15; }
+                    cx = Btn(cx, y, w, QuickChips[i], chip == i && !parsed.Any, delegate { chip = ci; text = parsed.Any ? parsed.Title : text; Invalidate(); }) + 3;
+                }
+                y += 17;
+                string when = hasDay ? "Je te le rappelle " + (day.Date == DateTime.Today ? "à " : PixDraw.Day(day) + " à ") + HM(minutes) : "";
+                PTextM(when, 8, y, SOFT, 0);
+                if (msg != null && Program.NowMs() < msgUntil) PTextM(msg, 8, ph - 16, RED, 0);
                 Btn(W - 50, ph - 18, 44, "OK", true, delegate { Add(); Invalidate(); });
-                if (msg != null && Program.NowMs() < msgUntil) PTextM(msg, 8, ph - 16, 0xC0392B, 0);
                 Blit(e); return;
             }
-            Btn(8, y, 40, "Tâche", !rdv, delegate { rdv = false; Invalidate(); });
-            Btn(51, y, 72, "Rendez-vous", rdv, delegate { rdv = true; if (!hasWhen) Shift(0, 0); Invalidate(); });
-            Btn(W - 58, y, 52, "AJOUTER", true, delegate { Add(); Invalidate(); });
-            if (msg != null && Program.NowMs() < msgUntil) PTextM(msg, 127, y + 2, 0xC0392B, 0);
-            y += 18;
-            for (int x = 6; x < W - 6; x++) Set(x, y, Rgb(0xC9BC8E));
-            // the list (scrolls)
-            int top = y + 3, bottom = ph - 18;
+            bool composing = text.Length > 0 || manDay || manTimeSet;
+            if (composing)
+            {   // what she understood
+                Dashed(6, y, W - 12, 31, LINE);
+                PTextM(parsed.Any || manDay || manTimeSet ? "Elle a compris :" : "Pas de date : va dans Sans date", 10, y + 3, SOFT, 0);
+                int cx = 10, cy = y + 14;
+                if (hasDay) cx = Btn(cx, cy, 0, DayLabel(day), true, delegate { OpenPicker(); }) + 3;
+                if (hasTime) cx = Btn(cx, cy, 0, HM(minutes), true, delegate { OpenPicker(); }) + 3;
+                bool r0 = rdv;
+                Btn(W - 10 - 74, cy, 34, "Tâche", !r0, delegate { rdvSet = true; rdvMan = false; Invalidate(); });
+                Btn(W - 10 - 38, cy, 28, "RDV", r0, delegate { rdvSet = true; rdvMan = true; Invalidate(); });
+                y += 34;
+                if (hasDay)
+                {
+                    var it = new AgItem { Rdv = rdv, HasDue = true, HasTime = hasTime, Due = hasTime ? day.Date.AddMinutes(minutes) : day.Date };
+                    PTextM("Rappel avec mon panneau " + RemindText(it), 8, y, SOFT, 0); y += 11;
+                }
+                int bx = 6; var today = DateTime.Today;
+                bx = Btn(bx, y, 0, "Aujourd'hui", hasDay && day.Date == today, delegate { manDay = true; mDay = DateTime.Today; Invalidate(); }) + 3;
+                bx = Btn(bx, y, 0, "Demain", hasDay && day.Date == today.AddDays(1), delegate { manDay = true; mDay = DateTime.Today.AddDays(1); Invalidate(); }) + 3;
+                bx = Btn(bx, y, 0, "Date...", false, delegate { OpenPicker(); }) + 3;
+                Btn(bx, y, 0, "Heure...", false, delegate { OpenPicker(); });
+                y += 15;
+                if (msg != null && Program.NowMs() < msgUntil) PTextM(msg, 8, y + 2, RED, 0);
+                Btn(W - 66, y, 60, "Ajouter", true, delegate { Add(); Invalidate(); });
+                PTextM("Entrée", W - 70 - TextWM("Entrée"), y + 2, PALE, 0);
+                y += 15;
+            }
+            HLine(y, LINE);
+            // the list, by day (scrolls)
+            int top = y + 2, bottom = ph - 18;
             clip = new Rectangle(4, top, W - 8, bottom - top);
-            int ly = top - scroll;
-            ly = Section(ly, "À FAIRE", Agenda.Tasks().FindAll(delegate (AgItem i) { return !i.Done; }));
-            ly = Section(ly, "AGENDA", Agenda.Rdvs().FindAll(delegate (AgItem i) { return !i.Done && i.Due.Date >= DateTime.Today; }));
-            var done = Agenda.Items.FindAll(delegate (AgItem i) { return i.Done; }); if (done.Count > 6) done = done.GetRange(done.Count - 6, 6);
-            ly = Section(ly, "FAIT", done);
+            int ly = top + 2 - scroll;
+            var now = DateTime.Now; var tdy = DateTime.Today;
+            var open = Agenda.Items.FindAll(delegate (AgItem i) { return !i.Done && !(i.Rdv && i.HasDue && i.Due.Date < tdy); });
+            open.Sort(delegate (AgItem a, AgItem b)
+            {
+                if (a.HasDue != b.HasDue) return a.HasDue ? -1 : 1;
+                int c = a.Due.CompareTo(b.Due); return c != 0 ? c : string.Compare(a.Text, b.Text, StringComparison.CurrentCulture);
+            });
+            var late = open.FindAll(delegate (AgItem i) { return i.HasDue && !i.Rdv && (i.HasTime ? i.Due < now : i.Due.Date < tdy); });
+            var rest = open.FindAll(delegate (AgItem i) { return !late.Contains(i); });
+            if (open.Count == 0) { PTextM("Rien à faire, profite !", 10, ly + 4, PALE, 0); ly += 16; }
+            ly = Section(ly, "EN RETARD", late, RED);
+            ly = Section(ly, "AUJOURD'HUI", rest.FindAll(delegate (AgItem i) { return i.HasDue && i.Due.Date == tdy; }), 0x2F6B3A);
+            ly = Section(ly, "DEMAIN", rest.FindAll(delegate (AgItem i) { return i.HasDue && i.Due.Date == tdy.AddDays(1); }), 0x2F6B3A);
+            ly = Section(ly, "PLUS TARD", rest.FindAll(delegate (AgItem i) { return i.HasDue && i.Due.Date > tdy.AddDays(1); }), 0x2F6B3A);
+            ly = Section(ly, "SANS DATE", rest.FindAll(delegate (AgItem i) { return !i.HasDue; }), 0x2F6B3A);
+            var done = Agenda.Items.FindAll(delegate (AgItem i) { return i.Done; });
+            if (done.Count > 0)
+            {
+                string ft = "FAIT (" + done.Count + ") " + (showDone ? "v" : ">");
+                PText(ft, 8, ly + 2, PALE, 0);
+                if (clip.Contains(8, ly + 4)) Hit(new Rectangle(6, ly, TextWM(ft) + 8, 11), delegate { showDone = !showDone; });
+                ly += 13;
+                if (showDone) { if (done.Count > 8) done = done.GetRange(done.Count - 8, 8); ly = Rows(ly, done); }
+            }
             listH = ly + scroll - top; scroll = Math.Max(0, Math.Min(scroll, Math.Max(0, listH - (bottom - top))));
             clip = Rectangle.Empty;
-            for (int x = 6; x < W - 6; x++) Set(x, bottom + 1, Rgb(0xC9BC8E));
+            HLine(bottom + 1, LINE);
             string st = GitSync.On ? "GitHub : " + (Agenda.Status == "" ? "lié" : Agenda.Status) : "Sur ce PC seulement";
-            PTextM(st, 8, ph - 13, 0xA39878, 0);
-            Btn(W - 52, ph - 15, 46, "Synchro", false, delegate { frog.ShowAgendaSetup(false); });
+            PTextM(st, 8, ph - 13, PALE, 0);
+            Btn(W - 52, ph - 15, 46, "Synchro", false, delegate { if (GitSync.On) GitSync.SyncAsync(null); else frog.ShowAgendaSetup(false); });
             Blit(e);
         }
-        static string Tail(string s, int maxW) { while (s.Length > 0 && TextWM(s) > maxW) s = s.Substring(1); return s; }
-        int Section(int y, string title, List<AgItem> l)
+        int Section(int y, string title, List<AgItem> l, int color)
         {
-            if (l.Count == 0 && title == "FAIT") return y;
-            PText(title, 8, y + 2, 0x2F6B3A, 0); y += 12;
-            if (l.Count == 0) { PTextM(title == "À FAIRE" ? "Rien à faire, profite !" : "Aucun rendez-vous", 12, y, 0xA39878, 0); return y + 12; }
+            if (l.Count == 0) return y;
+            PText(title, 8, y + 2, color, 0); y += 13;
+            return Rows(y, l) + 2;
+        }
+        // the little label on the right of a line: its time, "RDV 14:30", "ven. 12", "hier"
+        static string Pill(AgItem it, out bool red)
+        {
+            red = false; if (!it.HasDue) return "";
+            var tdy = DateTime.Today; string hm = it.HasTime ? it.Due.ToString("H:mm") : "";
+            string d;
+            if (!it.Done && !it.Rdv && (it.HasTime ? it.Due < DateTime.Now : it.Due.Date < tdy))
+            {
+                red = true;
+                d = it.Due.Date == tdy ? hm : it.Due.Date == tdy.AddDays(-1) ? "hier" : it.Due.Day + "/" + it.Due.Month;
+            }
+            else if (it.Due.Date == tdy || it.Due.Date == tdy.AddDays(1)) d = hm;
+            else { string[] dn = { "dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam." }; d = dn[(int)it.Due.DayOfWeek] + " " + it.Due.Day + (it.Due.Month != tdy.Month ? "/" + it.Due.Month : ""); }
+            if (it.Rdv) d = "RDV" + (d.Length > 0 ? " " + d : "");
+            return d;
+        }
+        int Rows(int y, List<AgItem> l)
+        {
             foreach (var it0 in l)
             {
                 var it = it0;
-                bool late = !it.Done && it.HasDue && it.RemindAt < DateTime.Now;
-                Box(10, y, 9, 9, 0xFFFDF4, 0x7E7660, 1);
+                bool hover = mouse.Y >= y - 2 && mouse.Y < y + 11 && clip.Contains(mouse);
+                Box(10, y, 9, 9, CREAM, SOFT, 1);
                 if (it.Done) { for (int i = 0; i < 4; i++) { Set(12 + i / 2, y + 4 + i / 2, Rgb(0x4E9A3C)); Set(14 + i, y + 6 - i, Rgb(0x4E9A3C)); } }
                 if (clip.Contains(10, y + 4)) Hit(new Rectangle(8, y - 1, 13, 11), delegate { it.Done = !it.Done; Agenda.Save((it.Done ? "Fait : " : "À refaire : ") + it.Text); if (it.Done) frog.CheerUp(); });
-                string w = PixDraw.When(it);
-                int ww = w.Length > 0 ? TextWM(w) + 6 : 0;
-                PTextM(PixDraw.Fit(it.Text, W - 44 - ww), 23, y, it.Done ? 0xA39878 : 0x2B2340, 0);
-                if (w.Length > 0) PTextM(w, W - 20 - ww, y, late ? 0xC0392B : 0x7E7660, 0);
-                PText("X", W - 15, y + 1, 0xC9BC8E, 0);
-                if (clip.Contains(W - 15, y + 4)) Hit(new Rectangle(W - 17, y - 1, 10, 11), delegate { Agenda.Items.Remove(it); Agenda.Save("Supprimé : " + it.Text); });
+                bool red; string p = Pill(it, out red);
+                int pw2 = p.Length > 0 ? TextWM(p) + 6 : 0, right = hover ? W - 20 : W - 9;
+                PTextM(PixDraw.Fit(it.Text, right - 26 - pw2 - 4), 23, y, it.Done ? PALE : INK, 0);
+                if (p.Length > 0)
+                {
+                    Box(right - pw2, y - 1, pw2, 11, it.Rdv && !it.Done ? SkinLight() : CREAM, red ? 0xE5A39A : LINE, 1);
+                    PTextM(p, right - pw2 + 3, y, red ? RED : 0x4F4836, 0);
+                }
+                if (hover)
+                {
+                    PText("X", W - 15, y + 1, 0xB5AC92, 0);
+                    if (clip.Contains(W - 15, y + 4)) Hit(new Rectangle(W - 17, y - 1, 10, 11), delegate { Agenda.Items.Remove(it); Agenda.Save("Supprimé : " + it.Text); });
+                }
                 y += 13;
             }
-            return y + 3;
+            return y;
+        }
+        // ------------------------------------------------------------ the calendar (Date... / Heure...)
+        void OpenPicker()
+        {
+            bool hasDay, hasTime, rdv; DateTime day; int minutes;
+            Effective(out hasDay, out day, out hasTime, out minutes, out rdv);
+            pDay = hasDay ? day.Date : DateTime.Today; pMonth = new DateTime(pDay.Year, pDay.Month, 1);
+            pTime = hasTime ? minutes : -1; picker = true;
+        }
+        void ClosePicker(bool ok)
+        {
+            if (ok) { manDay = true; mDay = pDay; manTimeSet = true; manTime = pTime; }
+            picker = false;
+        }
+        void PaintPicker()
+        {
+            int y = 28, c = SkinHex();
+            Btn(8, y, 14, "<", false, delegate { pMonth = pMonth.AddMonths(-1); });
+            string mt = PixDraw.MonthTitle(pMonth).ToUpperInvariant(); PText(mt, (W - TextWM(mt)) / 2, y + 3, INK, 0);
+            Btn(W - 22, y, 14, ">", false, delegate { pMonth = pMonth.AddMonths(1); });
+            y += 18;
+            string[] heads = { "L", "M", "M", "J", "V", "S", "D" };
+            int cw = (W - 20) / 7, x0 = 10;
+            for (int i = 0; i < 7; i++) PTextM(heads[i], x0 + i * cw + (cw - TextWM(heads[i])) / 2, y, SOFT, 0);
+            y += 12;
+            int first = ((int)pMonth.DayOfWeek + 6) % 7, days = DateTime.DaysInMonth(pMonth.Year, pMonth.Month);
+            var tdy = DateTime.Today;
+            for (int d = 1; d <= days; d++)
+            {
+                int cell = first + d - 1, cx = x0 + cell % 7 * cw, cy = y + cell / 7 * 13;
+                var date = new DateTime(pMonth.Year, pMonth.Month, d); bool sel = date == pDay, past = date < tdy;
+                if (sel) Box(cx + 1, cy - 2, cw - 2, 12, c, Darker(c), 2);
+                else if (date == tdy) Box(cx + 1, cy - 2, cw - 2, 12, CREAM, c, 2);
+                string s = d.ToString();
+                PTextM(s, cx + (cw - TextWM(s)) / 2, cy, sel ? 0xFFFFFF : past ? 0xC9BC8E : INK, 0);
+                if (!past) { var dd = date; Hit(new Rectangle(cx, cy - 2, cw, 12), delegate { pDay = dd; }); }
+            }
+            y += 6 * 13 + 2;
+            PText("HEURE", 8, y, SOFT, 0); y += 12;
+            int[] times = { -1, 540, 720, 900, 1080, 1200 };
+            int bx = 8;
+            foreach (int tm0 in times)
+            {
+                int tm = tm0; string s = tm < 0 ? "Sans heure" : HM(tm);
+                if (bx + TextWM(s) + 10 > W - 6) { bx = 8; y += 15; }
+                bx = Btn(bx, y, 0, s, pTime == tm, delegate { pTime = tm; }) + 3;
+            }
+            y += 17;
+            Btn(8, y, 14, "-", false, delegate { pTime = pTime < 0 ? 9 * 60 : (pTime + 1440 - 15) % 1440; });
+            string ht = pTime < 0 ? "--:--" : HM(pTime); PText(ht, 28 + (34 - TextWM(ht)) / 2, y + 3, INK, 0);
+            Btn(64, y, 14, "+", false, delegate { pTime = pTime < 0 ? 9 * 60 : (pTime + 15) % 1440; });
+            PTextM("par 15 min", 84, y + 2, PALE, 0);
+            Btn(W - 92, ph - 18, 44, "Annuler", false, delegate { picker = false; });
+            Btn(W - 44, ph - 18, 38, "OK", true, delegate { ClosePicker(true); });
         }
         Action HitAt(Point p) { for (int i = hits.Count - 1; i >= 0; i--) if (hits[i].Key.Contains(p)) return hits[i].Value; return null; }
         protected override void OnMouseDown(MouseEventArgs e) { var pt = new Point(e.X / S, e.Y / S); if (e.Button == MouseButtons.Left && pt.Y < 22 && HitAt(pt) == null) DragWindow(); }
         protected override void OnMouseUp(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; var a = HitAt(new Point(e.X / S, e.Y / S)); if (a != null) { a(); Invalidate(); } }
-        protected override void OnMouseMove(MouseEventArgs e) { Cursor = HitAt(new Point(e.X / S, e.Y / S)) != null ? Cursors.Hand : Cursors.Default; }
-        protected override void OnMouseWheel(MouseEventArgs e) { scroll -= e.Delta / 120 * 13; Invalidate(); base.OnMouseWheel(e); }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            var p = new Point(e.X / S, e.Y / S);
+            Cursor = HitAt(p) != null ? Cursors.Hand : Cursors.Default;
+            if (p != mouse) { mouse = p; Invalidate(); }
+        }
+        protected override void OnMouseLeave(EventArgs e) { mouse = new Point(-1, -1); Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseWheel(MouseEventArgs e) { if (!picker) { scroll -= e.Delta / 120 * 13; Invalidate(); } base.OnMouseWheel(e); }
     }
 
     // ------------------------------------------------------------------ the first-start question, and the little GitHub tutorial

@@ -173,6 +173,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.18.2 : nouvelle fenêtre Mes tâches (saisie en français naturel avec aperçu, liste par jour, calendrier à la demande ; classe NlDate dans Organizer.cs).
 - 0.18.1 : désinstallation propre (accents, plus d’Assistant Compatibilité), installateur avec barre de progression qui se ferme seul, barre de progression pour GitHub, géante plus dure à déclencher, noms des dossiers visibles, menu autour de la souris qui se ferme au clic dehors.
 - 0.18.0 : molette = taille, grenouille géante qui roule, bulles en pixel art, rappels avec panneau, mes tâches, agenda dans un dépôt GitHub privé (question au démarrage + tuto), historique du presse-papiers, dossiers récents en cercle.
 - 0.17.0 : la bulle rétrécit vers sa bouche, queue sans couture, couleurs = 2 fois Alt+Maj+C, menu des outils autour de la souris (Alt+Maj+Espace).

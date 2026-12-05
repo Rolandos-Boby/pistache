@@ -326,7 +326,7 @@ namespace Pistache
                 case "drop": platform = IntPtr.Zero; py -= 300; fallTopY = py; vy = 0; vx = 0; grounded = false; thrown = true; impactVy = 0; throwSpeed = 0; break;
                 case "hang": if (hangPhase == 0) StartHang(now); break;
                 case "tongue": if (tonguePhase == 0) StartTongue(Cursor.Position, false, now); break;
-                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": case "t_ring": case "t_pick2": case "t_drag": case "t_drag2": case "t_giant": case "t_remind": case "t_clip": case "t_folders": case "t_agenda": case "t_quick": case "t_setup": case "t_tuto": case "t_note": case "t_link": ToolDev(k); break;
+                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": case "t_ring": case "t_pick2": case "t_drag": case "t_drag2": case "t_giant": case "t_remind": case "t_clip": case "t_folders": case "t_agenda": case "t_quick": case "t_agdemo": case "t_agtype": case "t_agpick": case "t_setup": case "t_tuto": case "t_note": case "t_link": ToolDev(k); break;
                 case "idle": cryUntil = clapUntil = seasickUntil = panicUntil = angryUntil = grumpyUntil = laughUntil = joyUntil = doneUntil = danceUntil = happyUntil = 0; forceSleep = false; agitation = 0; redness = 0; cooling = false; break;
             }
         }

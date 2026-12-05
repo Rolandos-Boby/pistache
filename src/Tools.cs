@@ -632,6 +632,23 @@ namespace Pistache
                 case "t_folders": ShowFolders(new Point(wa.X + 700, wa.Y + 500)); break;
                 case "t_agenda": ShowAgenda(); break;
                 case "t_quick": ShowReminder(); break;
+                case "t_agdemo":
+                    {   // sample list, in memory only (nothing saved)
+                        var td = DateTime.Today;
+                        Agenda.Items = new List<AgItem> {
+                            new AgItem { Text = "Payer la facture EDF", HasDue = true, HasTime = false, Due = td.AddDays(-1) },
+                            new AgItem { Text = "Appeler maman", HasDue = true, Due = td.AddHours(18) },
+                            new AgItem { Text = "Réunion projet", Rdv = true, HasDue = true, Due = td.AddHours(14.5) },
+                            new AgItem { Text = "Acheter du pain", HasDue = true, HasTime = false, Due = td },
+                            new AgItem { Text = "Dentiste", Rdv = true, HasDue = true, Due = td.AddDays(1).AddHours(15) },
+                            new AgItem { Text = "Renouveler le passeport", HasDue = true, HasTime = false, Due = td.AddDays(6) },
+                            new AgItem { Text = "Trier les photos de vacances" },
+                            new AgItem { Text = "Arroser les plantes", Done = true } };
+                        ShowAgenda();
+                    }
+                    break;
+                case "t_agtype": ShowAgenda(); if (agendaForm != null) agendaForm.DemoType(Environment.GetEnvironmentVariable("PISTACHE_TESTTEXT") ?? "Dentiste demain 15h"); break;
+                case "t_agpick": ShowAgenda(); if (agendaForm != null) agendaForm.DemoPicker(); break;
                 case "t_setup": ShowAgendaSetup(false); break;
                 case "t_tuto": ShowAgendaSetup(true); break;
                 case "t_note": OcrDone(""); break;

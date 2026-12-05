@@ -92,6 +92,13 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - Capture épinglée au-dessus de tout, fenêtre active toujours au premier plan
 - Bulle du matin avec la journée (tâches + rendez-vous)
 
+## Fait en 0.18.2 : nouvelle fenêtre Mes tâches
+- ✅ Une seule ligne de saisie qui comprend le français : « Dentiste demain 15h », « dans 20 min », « lundi 9h30 », « le 14 », « 14/12 », « ce soir », « après-demain à midi »… (mots compris surlignés)
+- ✅ Aperçu « Elle a compris » : jour, heure, Tâche / RDV (RDV automatique avec une heure précise), heure du rappel
+- ✅ Boutons Aujourd’hui / Demain / Date... / Heure... ; calendrier du mois + heures rapides + −/+ 15 min, seulement si on le demande
+- ✅ Liste rangée par jour : En retard, Aujourd’hui, Demain, Plus tard, Sans date, Fait (replié) ; étiquette à droite (heure, RDV 14:30, ven. 11, hier) ; croix de suppression au survol
+- ✅ Rappel rapide : durées 15 min / 30 min / 1 h / Ce soir / Demain 9h, et on peut aussi écrire « dans 2h »
+
 ## Fait en 0.18.1
 - ✅ Désinstallation : textes avec les bons accents ; plus de fenêtre « Assistant Compatibilité des programmes » à la fin (manifeste Windows 10/11 dans les deux .exe) ; le dossier est supprimé après le dernier message
 - ✅ Installateur : petite barre de progression, se ferme tout seul une fois installé, puis lance Pistache (le clic sur « Terminé » relançait l’installation et fermait la fenêtre de bienvenue)
@@ -100,7 +107,6 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Cercle des dossiers : nom visible sous chaque dossier (3 mots max, coupé si trop long)
 - ✅ Menu autour de la souris : un clic hors des boutons le referme
 - ✅ Dépôt déjà lié mais réglage perdu : elle le reprend toute seule au démarrage, sans reposer la question
-- 🚧 Fenêtre Mes tâches à refaire : saisie en langage naturel (« Dentiste demain 15h »), sections En retard / Aujourd’hui / Demain / Plus tard, sélecteur Date / Heure séparé (maquette proposée)
 
 ## Fait en 0.16.0
 - ✅ Décorations au sol supprimées (herbe, fleurs, champignons, cailloux, mode déco, rayon DÉCO de la boutique) ; le lit reste
