@@ -104,7 +104,7 @@ namespace Pistache
                         Add("tool_cam", delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(false); }); }).Label = "Capture  " + Hotkeys.Show(frog.S.HotShot);
                         Add("tool_text", delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(true); }); }).Label = "Texte  " + Hotkeys.Show(frog.S.HotText);
                         Add("tool_pick", delegate { Close(); FrogForm.Later(160, delegate { fr.StartPick(); }); }).Label = "Pipette  " + Hotkeys.Show(frog.S.HotPick);
-                        Add("tool_swatch", delegate { Close(); fr.ShowSwatches(6000, false); }).Label = "Couleurs";
+                        Add("tool_swatch", delegate { Close(); fr.ShowSwatches(5000, false); }).Label = "Couleurs  " + Hotkeys.Show(frog.S.HotColors);
                         Add("tool_keys", delegate { Close(); fr.ShowToolSettings(); }).Label = "Raccourcis";
                         break;
                     }
@@ -316,7 +316,7 @@ namespace Pistache
             new[] { "eat", "Bouche grande ouverte" }, new[] { "gulp", "Gobe un fichier" },
             new[] { "#Jouets et soins" }, new[] { "ball", "Balle en main" }, new[] { "balldrop", "Lâcher la balle" }, new[] { "ballfar", "Balle loin" }, new[] { "tugsim", "Pendule (langue)" },
             new[] { "tramp", "Trampoline on/off" }, new[] { "bounce", "Tomber sur le trampoline" }, new[] { "hoop", "Panier on/off" }, new[] { "dunk", "Panier marqué" },
-            new[] { "bonk", "Rebond sur l'arceau" }, new[] { "shower", "Douche" }, new[] { "jet", "Jet d'eau" }, new[] { "bubbles", "Bulles de savon" }, new[] { "frisbee", "Frisbee" }, new[] { "pouf", "Poser un pouf" }, new[] { "tub", "Bassine on/off" }, new[] { "tubdrop", "Plouf dans la bassine" }, new[] { "decoedit", "Mode déco" }, new[] { "showerface", "Tête sous la douche" }, new[] { "clean", "Toute propre" },
+            new[] { "bonk", "Rebond sur l'arceau" }, new[] { "shower", "Douche" }, new[] { "jet", "Jet d'eau" }, new[] { "bubbles", "Bulles de savon" }, new[] { "frisbee", "Frisbee" }, new[] { "pouf", "Poser un pouf" }, new[] { "tub", "Bassine on/off" }, new[] { "tubdrop", "Plouf dans la bassine" }, new[] { "showerface", "Tête sous la douche" }, new[] { "clean", "Toute propre" },
             new[] { "#Corps" }, new[] { "drop", "Tomber du haut" }, new[] { "hang", "S'accrocher (langue)" }, new[] { "tongue", "Langue sur la souris" }, new[] { "idle", "Revenir à la normale" },
             new[] { "#Petits effets" }, new[] { "hearts", "Cœurs" }, new[] { "sparkles", "Brillances" }, new[] { "confetti", "Confettis" }, new[] { "coin", "Pièce" },
             new[] { "ha", "« Ha ha »" }, new[] { "steam", "Vapeur + sueur" },

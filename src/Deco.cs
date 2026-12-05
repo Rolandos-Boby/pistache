@@ -81,7 +81,7 @@ namespace Pistache
             {
                 var kv = part.Split('@'); int x; if (kv.Length != 2 || !int.TryParse(kv[1], out x)) continue;
                 if (IsPouf(kv[0])) { if (string.IsNullOrEmpty(PetData.Bed)) PetData.Bed = kv[0]; continue; }
-                decos.Add(new DecoPiece { Kind = kv[0], X = x });
+                // ground decorations (grass, flowers, mushrooms, pebbles) no longer exist: dropped
             }
         }
         void SaveDecos()

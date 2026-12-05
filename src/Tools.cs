@@ -102,10 +102,10 @@ namespace Pistache
         long toolSince, toolUntil, tintAt = -1;
         Color tintColor; Bitmap tintSheet, tintFrom; Color tintSheetColor;
         Form toolForm;                            // the selection / picker window while one is open
-        public bool[] HotBusy = new bool[3];      // a shortcut another app already owns
+        public bool[] HotBusy = new bool[4];      // a shortcut another app already owns
         SwatchForm swatchForm;
 
-        public string[] HotCombos { get { return new[] { S.HotShot, S.HotPick, S.HotText }; } }
+        public string[] HotCombos { get { return new[] { S.HotShot, S.HotPick, S.HotText, S.HotColors }; } }
         public bool ToolBusy { get { return toolForm != null && !toolForm.IsDisposed; } }
 
         // ---------------------------------------------------------- shortcuts (whole Windows)
@@ -115,20 +115,20 @@ namespace Pistache
             hotkeysDone = true;
             UnregisterHotkeys();
             string[] c = HotCombos;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
                 uint mods; Keys k; HotBusy[i] = false;
                 if (!Hotkeys.Parse(c[i], out mods, out k)) continue;
                 if (!Hotkeys.RegisterHotKey(Handle, 0x5101 + i, mods | 0x4000, (uint)k)) { HotBusy[i] = true; Program.Log("hotkey taken: " + c[i]); }
             }
         }
-        public void UnregisterHotkeys() { if (!IsHandleCreated) return; for (int i = 0; i < 3; i++) Hotkeys.UnregisterHotKey(Handle, 0x5101 + i); }
+        public void UnregisterHotkeys() { if (!IsHandleCreated) return; for (int i = 0; i < 4; i++) Hotkeys.UnregisterHotKey(Handle, 0x5101 + i); }
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == 0x0312)
             {
                 int id = m.WParam.ToInt32();
-                if (id == 0x5101) StartShot(false); else if (id == 0x5102) StartPick(); else if (id == 0x5103) StartShot(true);
+                if (id == 0x5101) StartShot(false); else if (id == 0x5102) StartPick(); else if (id == 0x5103) StartShot(true); else if (id == 0x5104) ToggleSwatches();
                 return;
             }
             base.WndProc(ref m);
@@ -178,8 +178,10 @@ namespace Pistache
                     }
                 case "pick":
                     // cross and red, tongue out (the tongue itself is drawn by the picker, in front of her)
-                    ov.Add(new KeyValuePair<string, Point>("tool_anger", new Point(FX + 30, FY + 4 - (int)((now / 260) % 2))));
                     return "attack";
+                case "look":
+                    // happy, looking up at her colours
+                    return now - toolSince < 450 ? "happy_0" : LookFrame("idle", new Point(CenterX, (int)py - 60 * scale), breath);
                 case "got":
                     return now - toolSince < 1500 ? "laugh_" + ((now / 130) % 2) : "happy_" + ((now / 300) % 2);
             }
@@ -370,7 +372,7 @@ namespace Pistache
             var vs = SystemInformation.VirtualScreen;
             Bitmap shot;
             try { shot = GrabScreen(vs); } catch (Exception e) { Program.Log("grab: " + e.Message); return; }
-            toolMode = ocr ? "type" : "camera"; typing = false; toolSince = Program.NowMs(); toolUntil = 0;
+            toolMode = ocr ? "type" : "camera"; typing = ocr; toolSince = Program.NowMs(); toolUntil = 0;
             var f = new SelectForm(this, shot, vs, ocr); toolForm = f;
             f.Show(); f.Activate(); ToolFront(true);
         }
@@ -382,11 +384,9 @@ namespace Pistache
             new FlashForm(screen).Go();
             string path = SaveShot(crop);
             try { Clipboard.SetImage(crop); } catch (Exception e) { Program.Log("clipboard: " + e.Message); }
-            var thumb = Thumb(crop, 132, 84); string size = crop.Width + " × " + crop.Height;
+            var thumb = Thumb(crop, 150, 100);
             crop.Dispose();
-            Action open = null;
-            if (path != null) open = delegate { try { Process.Start("explorer.exe", "/select,\"" + path + "\""); } catch { } };
-            ShowBubble(thumb, null, size, "Copiée", open);
+            ShowTalk(thumb, null, path);
         }
         string SaveShot(Bitmap b)
         {
@@ -464,13 +464,12 @@ namespace Pistache
             Program.Log("ocr: " + (txt == null ? "null" : txt.Length + " chars"));
             if (string.IsNullOrEmpty(txt) || txt.Trim().Length == 0)
             {
-                ShowBubble(null, "tool_text", "Aucun texte", "Rien à lire ici", null);
+                ShowNote("tool_text", "Aucun texte", "Rien à lire ici");
                 grumbleUntil = now + 900;
                 return;
             }
             try { Clipboard.SetText(txt); } catch (Exception e) { Program.Log("clipboard: " + e.Message); }
-            int n = txt.Split('\n').Length;
-            ShowBubble(null, "tool_text", "Texte copié", n + (n > 1 ? " lignes" : " ligne"), null);
+            ShowTalk(null, txt, null);
             happyUntil = now + 1500; Hop(200);
         }
 
@@ -521,11 +520,12 @@ namespace Pistache
             swatchForm = null;
             if (cols.Count == 0)
             {
-                if (!passive) ShowBubble(null, "tool_pick", "Pas encore de couleur", Hotkeys.Show(S.HotPick) + " pour en prendre", null);
+                if (!passive) ShowNote("tool_pick", "Pas encore de couleur", Hotkeys.Show(S.HotPick) + " pour en prendre");
                 return;
             }
             swatchForm = new SwatchForm(this, cols, ms, passive);
             swatchForm.Open();
+            if (!passive && toolMode == null && ms > 0) { long now = Program.NowMs(); toolMode = "look"; toolSince = now; toolUntil = now + Math.Min(ms, 3500); }
         }
         internal void CopyRecent(Color c)
         {
@@ -535,13 +535,54 @@ namespace Pistache
         }
         internal void CloseSwatches() { if (swatchForm != null && !swatchForm.IsDisposed) swatchForm.Close(); swatchForm = null; }
 
-        // ---------------------------------------------------------- the little result bubble next to her
-        ToolBubble bubble;
-        public void ShowBubble(Bitmap thumb, string icon, string title, string sub, Action click)
+        public void ToggleSwatches()
+        {
+            if (IsCompanion) { var m = Main; if (m != null) m.ToggleSwatches(); return; }
+            if (swatchForm != null && !swatchForm.IsDisposed) { CloseSwatches(); if (toolMode == "look") toolMode = null; return; }
+            ShowSwatches(5000, false);
+        }
+        // ---------------------------------------------------------- bubbles: a short note next to her, a speech bubble above her
+        NearFrogForm bubble;
+        public void ShowNote(string icon, string title, string sub)
         {
             if (bubble != null && !bubble.IsDisposed) bubble.Close();
-            bubble = new ToolBubble(this, thumb, icon, title, sub, click);
-            bubble.Open();
+            bubble = new ToolBubble(this, icon, title, sub); bubble.Open();
+        }
+        public void ShowTalk(Bitmap thumb, string text, string file)
+        {
+            if (bubble != null && !bubble.IsDisposed) bubble.Close();
+            bubble = new TalkBubble(this, thumb, text, file); bubble.Open();
+        }
+        public System.Drawing.Color SkinOf() { return SkinColor(Spr.Sheets[0]); }
+        // the speech bubble dragged toward her: the closer to her mouth, the wider it opens
+        internal void BubbleNear(Point at)
+        {
+            if (toolMode != null) { toolMode = null; toolUntil = 0; }
+            eating = true; Wake();
+            gapeTarget = Clamp(1 - (Distance(at, MouthScreen()) - 10 * scale) / (40 * scale), 0.15, 1);
+        }
+        internal void BubbleAway() { eating = false; }
+        // dropped on her: gulp, then into the last Claude conversation (attached / pasted, never sent)
+        internal bool EatBubble(Point at, string file, string text)
+        {
+            eating = false;
+            if (Distance(at, MouthScreen()) > 45 * scale && !FrogScreenRect().Contains(at)) return false;
+            long now = Program.NowMs();
+            dropAt = now; dropPt = at; swallowUntil = now + 170; chompUntil = now + 420; gulpUntil = now + 900; happyUntil = now + 2700; lastActivity = now;
+            Later(950, delegate { if (file != null) AttachToClaude(new[] { file }); else if (!string.IsNullOrEmpty(text)) AttachText(text); });
+            return true;
+        }
+        void AttachText(string text)
+        {
+            try { Clipboard.SetText(text); } catch { return; }
+            bool running = false;
+            foreach (var p in Process.GetProcessesByName("claude")) if (p.MainWindowHandle != IntPtr.Zero) running = true;
+            OpenClaude();
+            Later(running ? 450 : 4000, delegate
+            {
+                Native.keybd_event(0x11, 0, 0, UIntPtr.Zero); Native.keybd_event(0x56, 0, 0, UIntPtr.Zero);
+                Native.keybd_event(0x56, 0, 2, UIntPtr.Zero); Native.keybd_event(0x11, 0, 2, UIntPtr.Zero);
+            });
         }
 
         // ---------------------------------------------------------- tests (PISTACHE_DEVCMD)
@@ -564,6 +605,7 @@ namespace Pistache
                 case "t_pickend": { var f = toolForm as PickForm; if (f != null) f.DemoClick(); } break;
                 case "t_swatch": ShowSwatches(6000, false); break;
                 case "t_esc": if (ToolBusy) toolForm.Close(); break;
+                case "t_home": ResetPosition(); break;
             }
         }
     }
@@ -701,8 +743,9 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
             }
             // dashed frame (marching ants): white under, green dashes over
             float off = (Program.NowMs() / 70) % 8;
+            var skin = frog.SkinOf(); var dark = Color.FromArgb(skin.R * 6 / 10, skin.G * 6 / 10, skin.B * 6 / 10);
             using (var pw = new Pen(Color.White, 2f)) g.DrawRectangle(pw, r.X, r.Y, r.Width - 1, r.Height - 1);
-            using (var pg = new Pen(Theme.Green, 2f) { DashPattern = new float[] { 3, 3 }, DashOffset = off }) g.DrawRectangle(pg, r.X, r.Y, r.Width - 1, r.Height - 1);
+            using (var pg = new Pen(skin, 2f) { DashPattern = new float[] { 3, 3 }, DashOffset = off }) g.DrawRectangle(pg, r.X, r.Y, r.Width - 1, r.Height - 1);
             // size pill (with the text icon for the OCR)
             g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             using (var f = new Font("Segoe UI", 12f, FontStyle.Bold, GraphicsUnit.Pixel))
@@ -715,8 +758,8 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
                 if (x < 4) x = 4;
                 using (var path = Theme.Round(new RectangleF(x, y, w, h), 8))
                 {
-                    using (var br = new SolidBrush(Color.FromArgb(240, 255, 253, 244))) g.FillPath(br, path);
-                    using (var pen = new Pen(Theme.Green, 1.5f)) g.DrawPath(pen, path);
+                    using (var br = new SolidBrush(Color.FromArgb(245, 255, 255, 255))) g.FillPath(br, path);
+                    using (var pen = new Pen(skin, 2f)) g.DrawPath(pen, path);
                 }
                 if (ocr)
                 {
@@ -728,7 +771,7 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
                         g.PixelOffsetMode = PixelOffsetMode.Default;
                     }
                 }
-                using (var br = new SolidBrush(Theme.GreenDark)) g.DrawString(txt, f, br, x + 7 + iconW, y + 3);
+                using (var br = new SolidBrush(dark)) g.DrawString(txt, f, br, x + 7 + iconW, y + 3);
             }
             g.SmoothingMode = SmoothingMode.None;
         }
@@ -760,47 +803,33 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
     }
 
     // ------------------------------------------------------------------ colour picker: frozen screen, a big lens, her tongue on it
+    // The frozen screen is a plain window that never repaints; the tongue AND the lens are drawn together in one layered
+    // window above her, in the same frame, so the tongue tip is always stuck to the lens rim.
     class PickForm : Form
     {
-        FrogForm frog; Bitmap shot; Rectangle vs; System.Windows.Forms.Timer t; PickTongue tongue;
-        Point last = new Point(-99999, -99999); PointF tip, tipV; bool tipInit, done, cursorHidden;
+        FrogForm frog; Bitmap shot; Rectangle vs; System.Windows.Forms.Timer t; PickLens lens;
+        bool done, cursorHidden;
         public Point? Demo;
-        int Z, N = 11;
-        int LR { get { return N * Z / 2 + 1; } }
         public PickForm(FrogForm f, Bitmap screen, Rectangle virt)
         {
-            frog = f; shot = screen; vs = virt; Z = Math.Max(8, f.Scale * 3 + 1);
+            frog = f; shot = screen; vs = virt;
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
             Bounds = vs; DoubleBuffered = true; KeyPreview = true; Text = "Pistache";
-            tongue = new PickTongue();
+            lens = new PickLens(f, shot, vs);
             t = new System.Windows.Forms.Timer { Interval = 15 };
             t.Tick += delegate { Step(); };
         }
         public void TongueOnTop()
         {
-            tongue.Show(); tongue.Clear();
-            Native.SetWindowPos(tongue.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+            lens.Show(); lens.Clear();
+            Native.SetWindowPos(lens.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
             if (!cursorHidden) { Cursor.Hide(); cursorHidden = true; }
             t.Start(); Step();
         }
         Point Cur() { return Demo.HasValue ? Demo.Value : Cursor.Position; }
-        Color At(Point screen) { int x = screen.X - vs.X, y = screen.Y - vs.Y; if (x < 0 || y < 0 || x >= shot.Width || y >= shot.Height) return Color.Black; return shot.GetPixel(x, y); }
-        Rectangle LensRect(Point screen) { int cx = screen.X - vs.X, cy = screen.Y - vs.Y, R = LR + 8; return new Rectangle(cx - R - 90, cy - R, 2 * R + 180, 2 * R + 40); }
-        void Step()
-        {
-            var cur = Cur();
-            if (cur != last) { Invalidate(LensRect(last)); Invalidate(LensRect(cur)); last = cur; }
-            // the tongue tip sticks to the lens rim on her side and swings a little behind the mouse
-            var mouth = frog.MouthPoint();
-            double dx = mouth.X - cur.X, dy = mouth.Y - cur.Y, d = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
-            var target = new PointF((float)(cur.X + dx / d * (LR + 1)), (float)(cur.Y + dy / d * (LR + 1)));
-            if (!tipInit) { tip = new PointF(mouth.X, mouth.Y); tipInit = true; }
-            tipV = new PointF((tipV.X + (target.X - tip.X) * 0.22f) * 0.7f, (tipV.Y + (target.Y - tip.Y) * 0.22f) * 0.7f);
-            tip = new PointF(tip.X + tipV.X, tip.Y + tipV.Y);
-            tongue.Draw(mouth, tip, tipV, frog.Scale);
-        }
+        void Step() { lens.Draw(Cur(), frog.MouthPoint()); }
         public void DemoClick() { Pick(Cur()); }
-        void Pick(Point p) { var c = At(p); done = true; Close(); frog.PickDone(c); }
+        void Pick(Point p) { var c = lens.At(p); done = true; Close(); frog.PickDone(c); }
         protected override void OnMouseUp(MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Right) { Close(); return; }
@@ -821,7 +850,7 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
         {
             t.Stop(); t.Dispose();
             if (cursorHidden) { Cursor.Show(); cursorHidden = false; }
-            tongue.Close();
+            lens.Close();
             if (!done) { frog.ToolCancel(); frog.CloseSwatches(); }
             shot.Dispose();
             base.OnFormClosed(e);
@@ -832,102 +861,111 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
             var g = e.Graphics; var clip = e.ClipRectangle;
             g.CompositingMode = CompositingMode.SourceCopy; g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
             g.DrawImage(shot, clip, clip, GraphicsUnit.Pixel);
-            g.CompositingMode = CompositingMode.SourceOver; g.PixelOffsetMode = PixelOffsetMode.Default;
-            var cur = Cur();
-            int cx = cur.X - vs.X, cy = cur.Y - vs.Y, R = LR, half = N / 2;
-            var lens = new Rectangle(cx - R, cy - R, R * 2, R * 2);
-            using (var path = new GraphicsPath())
-            {
-                path.AddEllipse(lens);
-                g.SetClip(path);
-                int x0 = cx - N * Z / 2, y0 = cy - N * Z / 2;
-                for (int j = 0; j < N; j++) for (int i = 0; i < N; i++)
-                    using (var br = new SolidBrush(At(new Point(cur.X + i - half, cur.Y + j - half)))) g.FillRectangle(br, x0 + i * Z, y0 + j * Z, Z, Z);
-                using (var grid = new Pen(Color.FromArgb(28, 0, 0, 0)))
-                    for (int i = 1; i < N; i++) { g.DrawLine(grid, x0 + i * Z, y0, x0 + i * Z, y0 + N * Z); g.DrawLine(grid, x0, y0 + i * Z, x0 + N * Z, y0 + i * Z); }
-                int px0 = x0 + half * Z, py0 = y0 + half * Z;
-                g.DrawRectangle(Pens.Black, px0 - 1, py0 - 1, Z + 1, Z + 1);
-                g.DrawRectangle(Pens.White, px0, py0, Z - 1, Z - 1);
-                g.ResetClip();
-            }
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var ink = new Pen(Color.FromArgb(14, 13, 21), 8f)) g.DrawEllipse(ink, lens);
-            using (var pink = new Pen(Color.FromArgb(236, 124, 134), 5f)) g.DrawEllipse(pink, lens);
-            using (var hi = new Pen(Color.FromArgb(250, 190, 196), 1.5f)) g.DrawArc(hi, Rectangle.Inflate(lens, -1, -1), 200, 50);
-            // the colour under the centre, in the chosen format
-            var c = At(cur);
-            string txt = ColorFmt.Format(c, frog.S.ColorFormat);
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            using (var f = new Font("Segoe UI", 12f, FontStyle.Bold, GraphicsUnit.Pixel))
-            {
-                var sz = g.MeasureString(txt, f);
-                float w = sz.Width + 30, h = 22, x = cx - w / 2, y = cy + R + 6;
-                if (y + h > Height - 2) y = cy - R - h - 6;
-                using (var path = Theme.Round(new RectangleF(x, y, w, h), 8))
-                {
-                    using (var br = new SolidBrush(Color.FromArgb(245, 255, 253, 244))) g.FillPath(br, path);
-                    using (var pen = new Pen(Color.FromArgb(236, 124, 134), 1.5f)) g.DrawPath(pen, path);
-                }
-                using (var br = new SolidBrush(c)) g.FillRectangle(br, x + 7, y + 5, 12, 12);
-                g.DrawRectangle(Pens.DimGray, x + 7, y + 5, 12, 12);
-                using (var br = new SolidBrush(Theme.Ink)) g.DrawString(txt, f, br, x + 23, y + 3);
-            }
-            g.SmoothingMode = SmoothingMode.None;
         }
     }
 
-    // her tongue, a bit loose, from her mouth to the lens (drawn at sprite resolution like the rest of her)
-    class PickTongue : OverlayForm
+    // her tongue (a bit loose, swinging) + the lens + the colour tag, in one picture
+    class PickLens : OverlayForm
     {
+        FrogForm frog; Bitmap shot; Rectangle vs;
+        PointF lag; PointF lagV; bool lagInit;
+        int Z, N = 11;
+        int LR { get { return N * Z / 2 + 1; } }
+        public PickLens(FrogForm f, Bitmap screen, Rectangle virt) { frog = f; shot = screen; vs = virt; Z = Math.Max(8, f.Scale * 3 + 1); }
         public void Clear() { using (var b = new Bitmap(1, 1, PixelFormat.Format32bppArgb)) Native.Present(this, b, Left, Top); }
-        public void Draw(Point mouth, PointF tip, PointF vel, int scale)
+        public Color At(Point screen) { int x = screen.X - vs.X, y = screen.Y - vs.Y; if (x < 0 || y < 0 || x >= shot.Width || y >= shot.Height) return Color.Black; return shot.GetPixel(x, y); }
+        public void Draw(Point cur, Point mouth)
         {
+            int scale = frog.Scale, R = LR;
+            // the tip: exactly on the rim, on her side
+            double dx = mouth.X - cur.X, dy = mouth.Y - cur.Y, d = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
+            var tip = new PointF((float)(cur.X + dx / d * (R - 2)), (float)(cur.Y + dy / d * (R - 2)));
+            // a point that follows the lens with a spring: the middle of the tongue swings behind fast moves
+            if (!lagInit) { lag = tip; lagInit = true; }
+            lagV = new PointF((lagV.X + (tip.X - lag.X) * 0.16f) * 0.78f, (lagV.Y + (tip.Y - lag.Y) * 0.16f) * 0.78f);
+            lag = new PointF(lag.X + lagV.X, lag.Y + lagV.Y);
             float dist = (float)Math.Sqrt(Math.Pow(tip.X - mouth.X, 2) + Math.Pow(tip.Y - mouth.Y, 2));
             float sag = Math.Min(90, dist * 0.22f);
-            var ctrl = new PointF((mouth.X + tip.X) / 2 - vel.X * 2.2f, (mouth.Y + tip.Y) / 2 + sag - vel.Y * 2.2f);
-            var pts = new List<PointF>();
+            float swX = Math.Max(-160, Math.Min(160, (lag.X - tip.X) * 0.9f)), swY = Math.Max(-160, Math.Min(160, (lag.Y - tip.Y) * 0.9f));
+            var ctrl = new PointF((mouth.X + tip.X) / 2 + swX, (mouth.Y + tip.Y) / 2 + sag + swY);
+            var pts = new PointF[29];
             for (int i = 0; i <= 28; i++)
             {
                 float k = i / 28f, u = 1 - k;
-                pts.Add(new PointF(u * u * mouth.X + 2 * u * k * ctrl.X + k * k * tip.X, u * u * mouth.Y + 2 * u * k * ctrl.Y + k * k * tip.Y));
+                pts[i] = new PointF(u * u * mouth.X + 2 * u * k * ctrl.X + k * k * tip.X, u * u * mouth.Y + 2 * u * k * ctrl.Y + k * k * tip.Y);
             }
-            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
-            foreach (var p in pts) { minX = Math.Min(minX, p.X); minY = Math.Min(minY, p.Y); maxX = Math.Max(maxX, p.X); maxY = Math.Max(maxY, p.Y); }
-            int pad = 6, sx0 = (int)Math.Floor(minX / scale) - pad, sy0 = (int)Math.Floor(minY / scale) - pad;
-            int sw = (int)Math.Ceiling(maxX / scale) - sx0 + pad, sh = (int)Math.Ceiling(maxY / scale) - sy0 + pad;
-            var sp = new PointF[pts.Count];
-            for (int i = 0; i < pts.Count; i++) sp[i] = new PointF((float)Math.Round(pts[i].X / scale - sx0), (float)Math.Round(pts[i].Y / scale - sy0));
-            using (var small = new Bitmap(Math.Max(1, sw), Math.Max(1, sh), PixelFormat.Format32bppArgb))
+            // the box holding everything
+            var c = At(cur); string txt = ColorFmt.Format(c, frog.S.ColorFormat);
+            float minX = cur.X - R - 90, minY = cur.Y - R - 40, maxX = cur.X + R + 90, maxY = cur.Y + R + 40;
+            foreach (var p in pts) { minX = Math.Min(minX, p.X - 4 * scale); minY = Math.Min(minY, p.Y - 4 * scale); maxX = Math.Max(maxX, p.X + 4 * scale); maxY = Math.Max(maxY, p.Y + 4 * scale); }
+            int bx = (int)Math.Floor(minX / scale) * scale, by = (int)Math.Floor(minY / scale) * scale;
+            int bw = (int)Math.Ceiling((maxX - bx) / scale) * scale, bh = (int)Math.Ceiling((maxY - by) / scale) * scale;
+            using (var big = new Bitmap(Math.Max(1, bw), Math.Max(1, bh), PixelFormat.Format32bppArgb))
+            using (var g = Graphics.FromImage(big))
             {
-                using (var g = Graphics.FromImage(small))
+                // tongue at sprite resolution (same pixels as her), scaled up
+                int sw = bw / scale, sh = bh / scale;
+                using (var small = new Bitmap(Math.Max(1, sw), Math.Max(1, sh), PixelFormat.Format32bppArgb))
                 {
-                    g.SmoothingMode = SmoothingMode.None;
-                    var ink = Color.FromArgb(255, 14, 13, 21);
-                    using (var outline = new Pen(ink, 5f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
-                    using (var pink = new Pen(Color.FromArgb(255, 236, 124, 134), 3f) { LineJoin = LineJoin.Round })
+                    using (var gs = Graphics.FromImage(small))
                     {
-                        g.DrawLines(outline, sp);
-                        g.DrawLines(pink, sp);
+                        gs.SmoothingMode = SmoothingMode.None;
+                        var sp = new PointF[pts.Length];
+                        for (int i = 0; i < pts.Length; i++) sp[i] = new PointF((float)Math.Round((pts[i].X - bx) / scale), (float)Math.Round((pts[i].Y - by) / scale));
+                        using (var outline = new Pen(Color.FromArgb(255, 14, 13, 21), 5f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        using (var pink = new Pen(Color.FromArgb(255, 255, 146, 178), 3f) { LineJoin = LineJoin.Round })
+                        { gs.DrawLines(outline, sp); gs.DrawLines(pink, sp); }
                     }
-                    var e = sp[sp.Length - 1];
-                    using (var bi = new SolidBrush(ink)) g.FillEllipse(bi, e.X - 4, e.Y - 4, 8, 8);
-                    using (var bp = new SolidBrush(Color.FromArgb(255, 236, 124, 134))) g.FillEllipse(bp, e.X - 3, e.Y - 3, 6, 6);
+                    g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                    g.DrawImage(small, new Rectangle(0, 0, sw * scale, sh * scale));
+                    g.PixelOffsetMode = PixelOffsetMode.Default;
                 }
-                using (var big = new Bitmap(small.Width * scale, small.Height * scale, PixelFormat.Format32bppArgb))
-                using (var g2 = Graphics.FromImage(big))
+                // the lens, over the end of the tongue
+                int cx = cur.X - bx, cy = cur.Y - by, half = N / 2;
+                var lr = new Rectangle(cx - R, cy - R, R * 2, R * 2);
+                using (var path = new GraphicsPath())
                 {
-                    g2.InterpolationMode = InterpolationMode.NearestNeighbor; g2.PixelOffsetMode = PixelOffsetMode.Half;
-                    g2.DrawImage(small, new Rectangle(0, 0, big.Width, big.Height));
-                    Native.Present(this, big, sx0 * scale, sy0 * scale);
+                    path.AddEllipse(lr);
+                    g.SetClip(path);
+                    int x0 = cx - N * Z / 2, y0 = cy - N * Z / 2;
+                    for (int j = 0; j < N; j++) for (int i = 0; i < N; i++)
+                        using (var br = new SolidBrush(At(new Point(cur.X + i - half, cur.Y + j - half)))) g.FillRectangle(br, x0 + i * Z, y0 + j * Z, Z, Z);
+                    using (var grid = new Pen(Color.FromArgb(28, 0, 0, 0)))
+                        for (int i = 1; i < N; i++) { g.DrawLine(grid, x0 + i * Z, y0, x0 + i * Z, y0 + N * Z); g.DrawLine(grid, x0, y0 + i * Z, x0 + N * Z, y0 + i * Z); }
+                    int px0 = x0 + half * Z, py0 = y0 + half * Z;
+                    g.DrawRectangle(Pens.Black, px0 - 1, py0 - 1, Z + 1, Z + 1);
+                    g.DrawRectangle(Pens.White, px0, py0, Z - 1, Z - 1);
+                    g.ResetClip();
                 }
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var ink = new Pen(Color.FromArgb(14, 13, 21), 8f)) g.DrawEllipse(ink, lr);
+                using (var pink = new Pen(Color.FromArgb(255, 146, 178), 5f)) g.DrawEllipse(pink, lr);
+                using (var hi = new Pen(Color.FromArgb(255, 205, 220), 1.5f)) g.DrawArc(hi, Rectangle.Inflate(lr, -1, -1), 200, 50);
+                // the colour under the centre, in the chosen format
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                using (var f = new Font("Segoe UI", 12f, FontStyle.Bold, GraphicsUnit.Pixel))
+                {
+                    var sz = g.MeasureString(txt, f);
+                    float w = sz.Width + 30, h = 22, x = cx - w / 2, y = cy + R + 6;
+                    if (cur.Y + R + 34 > vs.Bottom) y = cy - R - h - 6;
+                    using (var path = Theme.Round(new RectangleF(x, y, w, h), 8))
+                    {
+                        using (var br = new SolidBrush(Color.FromArgb(245, 255, 253, 244))) g.FillPath(br, path);
+                        using (var pen = new Pen(Color.FromArgb(255, 146, 178), 1.5f)) g.DrawPath(pen, path);
+                    }
+                    using (var br = new SolidBrush(c)) g.FillRectangle(br, x + 7, y + 5, 12, 12);
+                    g.DrawRectangle(Pens.DimGray, x + 7, y + 5, 12, 12);
+                    using (var br = new SolidBrush(Theme.Ink)) g.DrawString(txt, f, br, x + 23, y + 3);
+                }
+                Native.Present(this, big, bx, by);
             }
         }
     }
 
-    // ------------------------------------------------------------------ small floating window next to her (bubble, swatches)
+    // ------------------------------------------------------------------ small floating windows around her (messages, speech bubble, colours)
     abstract class NearFrogForm : Form
     {
-        protected FrogForm frog; protected long born, life; protected bool hovering, passive;
+        protected FrogForm frog; protected long born, life; protected bool hovering, passive, frozen;
         protected System.Windows.Forms.Timer t; protected int W, H; long lastTop;
         protected NearFrogForm(FrogForm f) { frog = f; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; }
         protected override CreateParams CreateParams
@@ -935,10 +973,11 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
             get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_TOPMOST | Native.WS_EX_NOACTIVATE | (passive ? Native.WS_EX_TRANSPARENT : 0); return cp; }
         }
         protected override bool ShowWithoutActivation { get { return true; } }
+        protected Rectangle WorkArea() { var fr = frog.BodyRect(); return Screen.FromPoint(new Point(fr.X + fr.Width / 2, fr.Y)).WorkingArea; }
         // beside her (right, or left near the screen edge), else above her; never over her
-        protected Point Place(int w, int h)
+        protected virtual Point Place(int w, int h)
         {
-            var fr = frog.BodyRect(); var wa = Screen.FromPoint(new Point(fr.X + fr.Width / 2, fr.Y)).WorkingArea;
+            var fr = frog.BodyRect(); var wa = WorkArea();
             int gap = 4 * Math.Max(2, frog.Scale) / 3 + 4;
             int x = fr.Right + gap, y = fr.Bottom - h;
             if (x + w > wa.Right - 4) x = fr.Left - gap - w;
@@ -963,11 +1002,11 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
             hovering = !passive && Bounds.Contains(Cursor.Position);
             if (hovering) born = Math.Max(born, now - Math.Max(0, life - 1200));
             if (!Alive(now)) { Close(); return; }
-            var p = Place(W, H); if (p != Location) Location = p;
-            if (now / 400 != lastTop) { lastTop = now / 400; Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); }   // above her decorations
+            if (!frozen) { var p = Place(W, H); if (p != Location) Location = p; }
+            if (now / 400 != lastTop) { lastTop = now / 400; Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); }   // above her things
             Redraw();
         }
-        protected float Fade(long now) { float a = Math.Min(1, (now - born) / 140f); if (life > 0 && !hovering) a = Math.Min(a, Math.Max(0, (born + life - now) / 300f)); return Math.Max(0.05f, a); }
+        protected float Fade(long now) { float a = Math.Min(1, (now - born) / 140f); if (life > 0 && !hovering && !frozen) a = Math.Min(a, Math.Max(0, (born + life - now) / 300f)); return Math.Max(0.05f, a); }
         protected abstract void Draw(Graphics g, long now);
         protected void Redraw()
         {
@@ -981,50 +1020,38 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
         protected static Color A(Color c, float a) { return Color.FromArgb(Math.Max(0, Math.Min(255, (int)(c.A * a))), c.R, c.G, c.B); }
     }
 
+    // a short message next to her (no colour yet, no text found)
     class ToolBubble : NearFrogForm
     {
-        Bitmap thumb; string icon, title, sub; Action click;
-        public ToolBubble(FrogForm f, Bitmap th, string ic, string ti, string su, Action cl) : base(f)
+        string icon, title, sub;
+        public ToolBubble(FrogForm f, string ic, string ti, string su) : base(f)
         {
-            thumb = th; icon = ic; title = ti; sub = su; click = cl; life = 4500;
+            icon = ic; title = ti; sub = su; life = 3500;
             using (var g = Graphics.FromHwnd(IntPtr.Zero))
             using (var f1 = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel)) using (var f2 = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
             {
                 float tw = Math.Max(g.MeasureString(title ?? "", f1).Width, g.MeasureString(sub ?? "", f2).Width);
-                int left = thumb != null ? thumb.Width + 18 : icon != null ? 40 : 12;
-                W = (int)(left + tw + 14); H = Math.Max(48, thumb != null ? thumb.Height + 16 : 0);
+                W = (int)((icon != null ? 40 : 12) + tw + 14); H = 48;
             }
-            Cursor = click != null ? Cursors.Hand : Cursors.Default;
         }
-        protected override void OnMouseUp(MouseEventArgs e) { if (click != null) click(); Close(); }
-        protected override void OnFormClosed(FormClosedEventArgs e) { if (thumb != null) thumb.Dispose(); base.OnFormClosed(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { Close(); }
         protected override void Draw(Graphics g, long now)
         {
             float a = Fade(now);
             using (var path = Theme.Round(new RectangleF(1, 1, W - 3, H - 3), 10))
             {
                 using (var br = new SolidBrush(A(Color.FromArgb(248, 255, 253, 244), a))) g.FillPath(br, path);
-                using (var pen = new Pen(A(hovering && click != null ? Theme.GreenDark : Theme.Green, a), 2f)) g.DrawPath(pen, path);
+                using (var pen = new Pen(A(Theme.Green, a), 2f)) g.DrawPath(pen, path);
             }
             int x = 12;
-            if (thumb != null)
+            Rectangle ir;
+            if (icon != null && frog.Spr.Overlays.TryGetValue(icon, out ir))
             {
+                g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                float z = 20f / Math.Max(ir.Width, ir.Height);
                 var cm = new ColorMatrix(); cm.Matrix33 = a;
-                using (var ia = new ImageAttributes()) { ia.SetColorMatrix(cm); g.DrawImage(thumb, new Rectangle(8, (H - thumb.Height) / 2, thumb.Width, thumb.Height), 0, 0, thumb.Width, thumb.Height, GraphicsUnit.Pixel, ia); }
-                using (var pen = new Pen(A(Color.FromArgb(201, 188, 142), a))) g.DrawRectangle(pen, 8, (H - thumb.Height) / 2, thumb.Width - 1, thumb.Height - 1);
-                x = thumb.Width + 18;
-            }
-            else if (icon != null)
-            {
-                Rectangle ir;
-                if (frog.Spr.Overlays.TryGetValue(icon, out ir))
-                {
-                    g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
-                    float z = 20f / Math.Max(ir.Width, ir.Height);
-                    var cm = new ColorMatrix(); cm.Matrix33 = a;
-                    using (var ia = new ImageAttributes()) { ia.SetColorMatrix(cm); g.DrawImage(frog.Spr.Over, Rectangle.Round(new RectangleF(12, (H - ir.Height * z) / 2, ir.Width * z, ir.Height * z)), ir.X, ir.Y, ir.Width, ir.Height, GraphicsUnit.Pixel, ia); }
-                    g.PixelOffsetMode = PixelOffsetMode.Default;
-                }
+                using (var ia = new ImageAttributes()) { ia.SetColorMatrix(cm); g.DrawImage(frog.Spr.Over, Rectangle.Round(new RectangleF(12, (H - ir.Height * z) / 2, ir.Width * z, ir.Height * z)), ir.X, ir.Y, ir.Width, ir.Height, GraphicsUnit.Pixel, ia); }
+                g.PixelOffsetMode = PixelOffsetMode.Default;
                 x = 40;
             }
             using (var f1 = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel)) using (var f2 = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
@@ -1036,15 +1063,106 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
         }
     }
 
-    // the last colours, as small squares (no text); click one to copy it again
+    // comic speech bubble above her head, on the side with room: the capture (or the start of the text read).
+    // Click: open the folder. Hold and drag it into her mouth: she eats it and it goes into the last Claude conversation.
+    class TalkBubble : NearFrogForm
+    {
+        Bitmap thumb; string text, file; bool right = true, down, dragging; Point downAt, grabOff;
+        const int PAD = 8, TAIL = 14;
+        public TalkBubble(FrogForm f, Bitmap th, string txt, string path) : base(f)
+        {
+            thumb = th; text = txt; file = path; life = 4000;
+            if (thumb != null) { W = thumb.Width + PAD * 2; H = thumb.Height + PAD * 2 + TAIL; }
+            else { W = 190; H = 4 * 15 + PAD * 2 + 4 + TAIL; }
+            Cursor = Cursors.Hand;
+        }
+        protected override Point Place(int w, int h)
+        {
+            var fr = frog.BodyRect(); var wa = WorkArea();
+            int headX = fr.X + fr.Width / 2, top = fr.Top - 2 * frog.Scale;
+            right = headX + w - 20 <= wa.Right - 4;
+            int x = right ? headX - 18 : headX - w + 18;
+            x = Math.Max(wa.Left + 4, Math.Min(wa.Right - w - 4, x));
+            int y = Math.Max(wa.Top + 4, top - h);
+            return new Point(x, y);
+        }
+        protected override bool Alive(long now) { return down || base.Alive(now); }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) return;
+            down = true; downAt = Cursor.Position; grabOff = e.Location;
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (!down) return;
+            var c = Cursor.Position;
+            if (!dragging && (Math.Abs(c.X - downAt.X) > 6 || Math.Abs(c.Y - downAt.Y) > 6)) { dragging = true; frozen = true; }
+            if (dragging) { Location = new Point(c.X - grabOff.X, c.Y - grabOff.Y); frog.BubbleNear(c); }
+        }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (!down) return;
+            down = false;
+            if (!dragging) { if (file != null) try { Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { } Close(); return; }
+            dragging = false;
+            if (frog.EatBubble(Cursor.Position, file, text)) { Close(); return; }
+            frozen = false; born = Program.NowMs() - Math.Max(0, life - 1500); frog.BubbleAway();     // not in her mouth: back above her
+        }
+        protected override void OnFormClosed(FormClosedEventArgs e) { if (thumb != null) thumb.Dispose(); base.OnFormClosed(e); }
+        protected override void Draw(Graphics g, long now)
+        {
+            float a = Fade(now);
+            var body = new RectangleF(1, 1, W - 3, H - TAIL - 2);
+            var skin = frog.SkinOf();
+            using (var path = Theme.Round(body, 12))
+            {
+                if (!dragging)
+                {   // the little tail pointing down to her head
+                    float tx = right ? 18 : W - 18;
+                    path.AddPolygon(new[] { new PointF(tx - 9, body.Bottom - 2), new PointF(tx + 9, body.Bottom - 2), new PointF(tx + (right ? -4 : 4), H - 2) });
+                    path.FillMode = FillMode.Winding;
+                }
+                using (var br = new SolidBrush(A(Color.FromArgb(252, 255, 255, 255), a))) g.FillPath(br, path);
+                using (var pen = new Pen(A(Color.FromArgb(14, 13, 21), a), 2.5f)) g.DrawPath(pen, path);
+                if (!dragging)
+                {   // hide the seam between the bubble and its tail
+                    float tx = right ? 18 : W - 18;
+                    using (var br = new SolidBrush(A(Color.FromArgb(252, 255, 255, 255), a))) g.FillRectangle(br, tx - 7, body.Bottom - 4, 14, 4);
+                }
+            }
+            if (thumb != null)
+            {
+                var cm = new ColorMatrix(); cm.Matrix33 = a;
+                using (var ia = new ImageAttributes()) { ia.SetColorMatrix(cm); g.DrawImage(thumb, new Rectangle(PAD, PAD, thumb.Width, thumb.Height), 0, 0, thumb.Width, thumb.Height, GraphicsUnit.Pixel, ia); }
+                using (var pen = new Pen(A(skin, a), 1.5f)) g.DrawRectangle(pen, PAD, PAD, thumb.Width - 1, thumb.Height - 1);
+            }
+            else
+            {   // the first lines of what she read
+                var lines = (text ?? "").Replace("\r", "").Split('\n');
+                using (var f = new Font("Segoe UI", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel)) using (var b = new SolidBrush(A(Theme.Ink, a)))
+                using (var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                    for (int i = 0; i < Math.Min(4, lines.Length); i++)
+                        g.DrawString(i == 3 && lines.Length > 4 ? "…" : lines[i], f, b, new RectangleF(PAD + 2, PAD + 2 + i * 15, W - PAD * 2 - 4, 15), sf);
+            }
+        }
+    }
+
+    // the last colours, as big squares above her head (no text); click one to copy it again
     class SwatchForm : NearFrogForm
     {
         List<Color> cols; int hover = -1;
-        const int SQ = 18, GAPX = 5, PAD = 7;
+        const int SQ = 24, GAPX = 6, PAD = 4;
         public SwatchForm(FrogForm f, List<Color> c, int ms, bool pass) : base(f)
         {
             cols = c; life = ms; passive = pass;
-            W = PAD * 2 + cols.Count * SQ + (cols.Count - 1) * GAPX; H = PAD * 2 + SQ;
+            W = PAD * 2 + cols.Count * SQ + (cols.Count - 1) * GAPX; H = PAD * 2 + SQ + 4;
+        }
+        protected override Point Place(int w, int h)
+        {
+            var fr = frog.BodyRect(); var wa = WorkArea();
+            int x = fr.X + fr.Width / 2 - w / 2, y = fr.Top - h - 6 * frog.Scale;
+            x = Math.Max(wa.Left + 4, Math.Min(wa.Right - w - 4, x));
+            return new Point(x, Math.Max(wa.Top + 4, y));
         }
         int At(Point p) { for (int i = 0; i < cols.Count; i++) if (new Rectangle(PAD + i * (SQ + GAPX), PAD, SQ, SQ).Contains(p)) return i; return -1; }
         protected override void OnMouseMove(MouseEventArgs e) { hover = At(e.Location); Cursor = hover >= 0 ? Cursors.Hand : Cursors.Default; }
@@ -1053,20 +1171,17 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
         protected override void Draw(Graphics g, long now)
         {
             float a = Fade(now);
-            using (var path = Theme.Round(new RectangleF(1, 1, W - 3, H - 3), 9))
-            {
-                using (var br = new SolidBrush(A(Color.FromArgb(245, 255, 253, 244), a))) g.FillPath(br, path);
-                using (var pen = new Pen(A(Theme.Green, a), 2f)) g.DrawPath(pen, path);
-            }
             for (int i = 0; i < cols.Count; i++)
             {
-                float k = Math.Max(0, Math.Min(1, (now - born - i * 45) / 160f));       // pop in one after the other
-                float sz = SQ * (0.4f + 0.6f * k) * (i == hover ? 1.12f : 1f), cx = PAD + i * (SQ + GAPX) + SQ / 2f, cy = PAD + SQ / 2f;
+                float k = Math.Max(0, Math.Min(1, (now - born - i * 50) / 180f));       // pop in one after the other, with a little bounce
+                float bounce = k < 1 ? (float)Math.Sin(k * Math.PI) * 4 : 0;
+                float sz = SQ * (0.4f + 0.6f * k) * (i == hover ? 1.1f : 1f), cx = PAD + i * (SQ + GAPX) + SQ / 2f, cy = PAD + SQ / 2f - bounce;
                 var rc = new RectangleF(cx - sz / 2, cy - sz / 2, sz, sz);
-                using (var path = Theme.Round(rc, 4))
+                using (var sh = new SolidBrush(A(Color.FromArgb(70, 0, 0, 0), a * k))) using (var p0 = Theme.Round(new RectangleF(rc.X + 1, rc.Y + 3, rc.Width, rc.Height), 5)) g.FillPath(sh, p0);
+                using (var path = Theme.Round(rc, 5))
                 {
                     using (var br = new SolidBrush(A(cols[i], a * k))) g.FillPath(br, path);
-                    using (var pen = new Pen(A(Color.FromArgb(14, 13, 21), a * k), i == 0 && !passive && life > 0 ? 2f : 1.2f)) g.DrawPath(pen, path);
+                    using (var pen = new Pen(A(Color.FromArgb(14, 13, 21), a * k), 2f)) g.DrawPath(pen, path);
                 }
             }
         }

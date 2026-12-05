@@ -18,8 +18,8 @@ namespace Pistache
 
     static class Catalog
     {
-        public static readonly string[] Cats = { "MANGER", "JOUER", "SOINS", "HABITS", "STYLE", "DÉCO" };
-        public static readonly string[] CatIcons = { "m_eat", "m_play", "m_care", "m_dress", "m_palette", "mush" };
+        public static readonly string[] Cats = { "MANGER", "JOUER", "SOINS", "HABITS", "STYLE" };
+        public static readonly string[] CatIcons = { "m_eat", "m_play", "m_care", "m_dress", "m_palette" };
         static readonly Dictionary<string, string> ShortNames = new Dictionary<string, string> { { "santa", "NOËL" }, { "witch", "SORCIÈRE" }, { "crown", "COURONNE" }, { "tophat", "HAUT-FORME" }, { "cowboy", "COWBOY" }, { "beanie", "BONNET" }, { "party", "FÊTE" }, { "lilypad", "NÉNUPHAR" }, { "straw", "PAILLE" }, { "propeller", "HÉLICE" }, { "chef", "TOQUE" }, { "flowers", "FLEURS" } };
         static readonly Dictionary<string, int> HatPrice = new Dictionary<string, int> { { "santa", 12 }, { "witch", 20 }, { "crown", 30 }, { "tophat", 22 }, { "cowboy", 18 }, { "beanie", 12 }, { "party", 10 }, { "lilypad", 14 }, { "straw", 12 }, { "propeller", 16 }, { "chef", 15 }, { "flowers", 15 } };
         public static List<ShopItem> All(Sprites spr)
@@ -83,10 +83,8 @@ namespace Pistache
             for (int i = 0; i < Looks.PatternColors.Length; i++) { int c = Looks.PatternColors[i] < 0 ? Looks.Skin(0)[1] : Looks.PatternColors[i]; it = new ShopItem(4, "st_pc_" + i, "MOTIF " + Up(Looks.PatternColorNames[i]), "sw:" + c, i == 0 ? 0 : 6); it.Slot = "patcolor"; it.Value = i.ToString(); l.Add(it); }
             for (int i = 0; i < Looks.EyeColors.Length; i++) { it = new ShopItem(4, "st_eye_" + i, "YEUX " + Up(Looks.EyeNames[i]), "sw:" + Looks.EyeColors[i][0], i == 0 ? 0 : 8); it.Slot = "eyes"; it.Value = i.ToString(); l.Add(it); }
             for (int i = 0; i < Looks.BellyColors.Length; i++) { it = new ShopItem(4, "st_belly_" + i, "VENTRE " + Up(Looks.BellyNames[i]), "sw:" + Looks.BellyColors[i][0], i == 0 ? 0 : 8); it.Slot = "belly"; it.Value = i.ToString(); l.Add(it); }
-            // shelf 5: decorations (placed along the bottom of the screen; she stands behind them)
-            it = new ShopItem(5, "deco_edit", "MODE DÉCO", "m_palette", 0); it.Slot = "decoedit"; l.Add(it);
-            string[][] decos = { new[] { "grass", "HERBE", "6" }, new[] { "flowers", "FLEURS", "8" }, new[] { "mushred", "CHAMPIGNON", "6" }, new[] { "mushyellow", "PETIT CÈPE", "6" }, new[] { "pebbles", "CAILLOUX", "4" },
-                                 new[] { "pouf_plain", "POUF UNI", "0" }, new[] { "pouf_blue", "POUF BLEU", "30" }, new[] { "pouf_pink", "POUF ROSE", "30" }, new[] { "pouf_violet", "POUF VIOLET", "30" }, new[] { "pouf_yellow", "POUF JAUNE", "30" }, new[] { "pouf_green", "POUF VERT", "30" }, new[] { "pouf_red", "POUF ROUGE", "30" } };
+            // her beds (in Soins); the ground decorations are gone
+            string[][] decos = { new[] { "pouf_plain", "POUF UNI", "0" }, new[] { "pouf_blue", "POUF BLEU", "30" }, new[] { "pouf_pink", "POUF ROSE", "30" }, new[] { "pouf_violet", "POUF VIOLET", "30" }, new[] { "pouf_yellow", "POUF JAUNE", "30" }, new[] { "pouf_green", "POUF VERT", "30" }, new[] { "pouf_red", "POUF ROUGE", "30" } };
             foreach (var d in decos) { bool pouf = d[0].StartsWith("pouf"); it = new ShopItem(pouf ? 2 : 5, "deco_" + d[0], pouf ? d[1].Replace("POUF", "LIT") : d[1], pouf ? "pouf_" + d[0].Substring(5) : "deco_" + d[0], int.Parse(d[2])); it.Slot = pouf ? "bed" : "deco"; it.Value = d[0]; l.Add(it); }
             return l;
         }
@@ -107,7 +105,7 @@ namespace Pistache
         string openGroup; ShopItem pendingBuy; bool pendingDraft; Rectangle yesRect, noRect;
         Rectangle prevRect, nextRect, closeRect = new Rectangle(W - 17, 6, 12, 12), minRect = new Rectangle(W - 31, 6, 12, 12);
         public PixelShop(FrogForm f, int category) : base(f, 236, 170)
-        { tab = Math.Max(0, Math.Min(5, category));
+        { tab = Math.Max(0, Math.Min(4, category));
             items = Catalog.All(f.Spr);
             Text = "Boutique"; Icon = f.AppIcon;
             FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; ShowInTaskbar = true; KeyPreview = true;
@@ -117,7 +115,7 @@ namespace Pistache
             anim = new Timer { Interval = 40 }; anim.Tick += delegate { if (Program.NowMs() - Math.Max(flashAt, shakeAt) < 500 || ((tab == 3 || tab == 4) && DraftChanged() && Program.NowMs() % 400 < 45)) Invalidate(); };
             anim.Start();
         }
-        public void ShowTab(int category) { tab = Math.Max(0, Math.Min(5, category)); page = 0; openGroup = null; ResetDraft(); Invalidate(); }
+        public void ShowTab(int category) { tab = Math.Max(0, Math.Min(4, category)); page = 0; openGroup = null; ResetDraft(); Invalidate(); }
         protected override void OnFormClosed(FormClosedEventArgs e) { anim.Stop(); base.OnFormClosed(e); }
 
         // ------------------------------------------------------------ state of an item
@@ -354,7 +352,7 @@ namespace Pistache
                 else { pendingBuy = null; pendingDraft = false; }
                 Invalidate(); return;
             }
-            for (int i = 0; i < 6; i++) if (tabRects[i].Contains(pt)) { tab = i; page = 0; openGroup = null; fitSub = 0; fitPage = 0; Invalidate(); return; }
+            for (int i = 0; i < Catalog.Cats.Length; i++) if (tabRects[i].Contains(pt)) { tab = i; page = 0; openGroup = null; fitSub = 0; fitPage = 0; Invalidate(); return; }
             if ((tab == 3 || tab == 4) && ClickFitting(pt)) { Invalidate(); return; }
             if (prevRect.Contains(pt) && page > 0) { page--; Invalidate(); return; }
             if (nextRect.Contains(pt)) { page++; Invalidate(); return; }
@@ -382,7 +380,7 @@ namespace Pistache
             PIcon("coin", W - 44 - TextW(coins) - 8, 11, 10, 10, false); PText(coins, W - 42 - TextW(coins), 8, 0xFFFFFF, 0x2F6B3A);
             HeaderButtons(closeRect, minRect);
             // shelves
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < Catalog.Cats.Length; i++)
             {
                 int x = 6 + i * 38; bool sel = i == tab; tabRects[i] = new Rectangle(x, 25, 37, 22);
                 Box(x, 25, 37, 22, sel ? 0xFFFDF4 : 0xE9E0BE, sel ? 0x7BC043 : 0xC9BC8E, 2);

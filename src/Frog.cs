@@ -319,7 +319,6 @@ namespace Pistache
                 case "bedtime": DevBedtime(); break;
                 case "nightcap": dev("nightcap", 5000); break;
                 case "pouf": PlaceDeco("pouf_blue"); break;
-                case "decoedit": StartDecoEditing(); break;
                 case "steam": dev("intense", 5000); break;
                 case "coin": AddParticle("coin", FX + 18, FY - 2, 0, -9, 1300, 0); break;
                 case "ha": laughUntil = now + 2500; break;
@@ -327,7 +326,7 @@ namespace Pistache
                 case "drop": platform = IntPtr.Zero; py -= 300; fallTopY = py; vy = 0; vx = 0; grounded = false; thrown = true; impactVy = 0; throwSpeed = 0; break;
                 case "hang": if (hangPhase == 0) StartHang(now); break;
                 case "tongue": if (tonguePhase == 0) StartTongue(Cursor.Position, false, now); break;
-                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": ToolDev(k); break;
+                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": ToolDev(k); break;
                 case "idle": cryUntil = clapUntil = seasickUntil = panicUntil = angryUntil = grumpyUntil = laughUntil = joyUntil = doneUntil = danceUntil = happyUntil = 0; forceSleep = false; agitation = 0; redness = 0; cooling = false; break;
             }
         }
@@ -761,7 +760,7 @@ namespace Pistache
             else if (mode == "grumble") target = 0.8;
             else if (mode == "angry" || mode == "attack" || mode == "grumpy") target = 1;
             else if (mode == "intense") { int lv = IntenseLevel(now); target = lv == 3 ? 1 : lv == 2 ? 0.75 : lv == 1 ? 0.45 : 0; }
-            if (mode == "tool" && toolMode == "pick") target = 0.85;
+            if (mode == "tool" && toolMode == "pick") target = 1;          // really red, like when she is thrown
             if (mode == "annoyed" || mode == "angry" || mode == "attack" || mode == "grumpy") cooling = true;
             if (target > redness) redness = Math.Min(target, redness + 4.0 * dt);
             else redness = Math.Max(target, redness - 0.5 * dt);

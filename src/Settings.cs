@@ -134,14 +134,15 @@ namespace Pistache
                 case 5:
                     {
                         var c = NewCard(l, "RACCOURCIS");
-                        string[] names = { "Capture d'écran", "Pipette", "Texte de l'écran" };
-                        for (int i = 0; i < 3; i++)
+                        string[] names = { "Capture d'écran", "Pipette", "Texte de l'écran", "Mes couleurs" };
+                        for (int i = 0; i < 4; i++)
                         {
                             int hi = i; string combo = frog.HotCombos[i];
                             string sub = listenHot == i ? "Appuie sur les touches…" : Hotkeys.Show(combo) + (frog.HotBusy[i] ? " (déjà pris)" : "");
                             var r = Button(names[i], sub, listenHot == i ? "Annuler" : "Changer", delegate { ListenHot(listenHot == hi ? -1 : hi); });
                             r.Primary = listenHot == i; c.Rows.Add(r);
                         }
+                        var rs = Button("Tout remettre", "Les raccourcis de départ", "Réinitialiser", delegate { ResetHotkeys(); }); rs.Primary = false; c.Rows.Add(rs);
                         c.Rows.Add(Note("Clic gauche : tous ses outils."));
                         c = NewCard(l, "PIPETTE");
                         string[] fmts = { "hex", "rgb", "hsl" };
@@ -302,7 +303,7 @@ namespace Pistache
                 string combo = e.KeyCode == Keys.Delete || e.KeyCode == Keys.Back ? "none" : Hotkeys.FromKeys(e.KeyData);
                 if (combo == null) return;
                 var s = frog.S;
-                if (listenHot == 0) s.HotShot = combo; else if (listenHot == 1) s.HotPick = combo; else s.HotText = combo;
+                if (listenHot == 0) s.HotShot = combo; else if (listenHot == 1) s.HotPick = combo; else if (listenHot == 2) s.HotText = combo; else s.HotColors = combo;
                 s.Save(); ListenHot(-1);
                 return;
             }
@@ -320,6 +321,12 @@ namespace Pistache
             var m = FrogForm.Main ?? frog;
             if (i >= 0) m.UnregisterHotkeys(); else m.RegisterHotkeys();     // our own shortcuts must not swallow the keys
             Invalidate();
+        }
+        void ResetHotkeys()
+        {
+            var s = frog.S; var d = new Settings();
+            s.HotShot = d.HotShot; s.HotPick = d.HotPick; s.HotText = d.HotText; s.HotColors = d.HotColors; s.Save();
+            listenHot = -1; var m = FrogForm.Main ?? frog; m.RegisterHotkeys();
         }
         void ChooseShotDir()
         {

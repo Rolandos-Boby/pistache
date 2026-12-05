@@ -68,6 +68,16 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Pouf uni offert ; poufs rangés dans Soins
 - ✅ Atelier : +10 / +100 / +1000 pièces, pièces illimitées
 
+## Fait en 0.16.0
+- ✅ Décorations au sol supprimées (herbe, fleurs, champignons, cailloux, mode déco, rayon DÉCO de la boutique) ; le lit reste
+- ✅ Plus aucune notification Windows venant d'elle (évolution, visiteurs, connexion, mise à jour)
+- ✅ Pipette : langue et loupe dessinées ensemble, le bout de la langue reste toujours collé à la loupe (seul le milieu se balance), plus de boule au bout ; langue et loupe d'un rose plus clair ; elle est vraiment rouge (comme quand on la lance) avec une seule marque de colère
+- ✅ Mes couleurs : gros carrés au-dessus de sa tête, elle lève les yeux, contente ; raccourci Alt+Maj+V (Maj+C seul empêcherait d'écrire un C majuscule)
+- ✅ Capture et texte : bulle de BD au-dessus d'elle, du côté où il y a de la place (l'image seule, ou le début du texte lu), 4 s ; clic = dossier ; glisser la bulle dans sa bouche = elle la mange et c'est joint dans la dernière conversation Claude (rien n'est envoyé)
+- ✅ Cadre de sélection et étiquette de taille aux couleurs de sa peau (blanc + sa couleur)
+- ✅ Texte : elle tape à la machine du début à la fin
+- ✅ Réglages › Outils : bouton « Réinitialiser » pour tous les raccourcis
+
 ## Fait en 0.15.0 : ses outils de travail
 - ✅ Clic gauche sur elle = menu en arc de ses outils (Claude, Capture, Texte, Pipette, Couleurs, Raccourcis), nom de l'outil au survol ; l'arc glisse pour rester dans l'écran
 - ✅ Raccourcis globaux modifiables dans Réglages › Outils (Alt+Maj+S, Alt+Maj+C, Alt+Maj+T par défaut, « déjà pris » si une autre appli les a)

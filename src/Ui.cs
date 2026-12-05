@@ -168,7 +168,9 @@ namespace Pistache
             if (hats == null || hats.IsDisposed) hats = new HatPicker(frog);
             hats.Show(); hats.Activate();
         }
-        public void Notify(string title, string text)
+        // no Windows notification at all (they popped over her): kept as a no-op for the callers
+        public void Notify(string title, string text) { }
+        void NotifyOld(string title, string text)
         {
             icon.BalloonTipTitle = title; icon.BalloonTipText = text; icon.BalloonTipIcon = ToolTipIcon.Info;
             icon.BalloonTipClicked -= OnBalloon; icon.BalloonTipClicked += OnBalloon;

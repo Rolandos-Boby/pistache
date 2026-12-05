@@ -41,6 +41,7 @@ Version actuelle : **0.14.2** (décembre 2026).
 - Mouches qui passent ; elle les gobe.
 - On lui « donne à manger » un fichier en le glissant sur elle : énorme bouche, elle l'avale et le fichier est joint dans Claude (presse-papiers + Ctrl+V, jamais envoyé).
 - Danse quand le PC joue du son, bulle batterie faible, se cache en plein écran (jeux, vidéos).
+- Aucune notification Windows (Tray.Notify ne fait plus rien) ; plus de décorations au sol (seul le lit utilise encore DecoForm).
 - Chapeaux (11 + « selon la saison » : Noël, sorcière, fête, paille), simplement posés sur ses yeux.
 
 ### Avec Claude Code (hooks)
@@ -55,7 +56,9 @@ Version actuelle : **0.14.2** (décembre 2026).
 ### Outils de travail (clic gauche, raccourcis globaux)
 - Menu en arc : Claude, Capture, Texte, Pipette, Couleurs, Raccourcis (Réglages › Outils pour changer les raccourcis, le format de couleur et le dossier des captures).
 - Capture (Alt+Maj+S) : écran figé assombri, cadre en pointillés avec ses yeux qui dépassent, elle tient un appareil photo, flash ; image copiée + enregistrée, bulle d'aperçu à côté d'elle (clic = dossier).
-- Pipette (Alt+Maj+C) : loupe zoomée, langue qui se balance jusqu'à la loupe, elle est rouge ; clic = couleur copiée (hex / rgb / hsl), elle prend la couleur 4 s ; 6 couleurs récentes en petits carrés à côté d'elle.
+- Pipette (Alt+Maj+C) : loupe zoomée et langue dessinées dans la même fenêtre (le bout reste collé à la loupe), elle est rouge ; clic = couleur copiée (hex / rgb / hsl), elle prend la couleur 4 s.
+- Mes couleurs (Alt+Maj+V, ou menu « Couleurs ») : les 6 dernières en gros carrés au-dessus de sa tête, clic = recopier.
+- Après une capture ou un texte : bulle de BD au-dessus d'elle ; la glisser dans sa bouche = jointe dans la dernière conversation Claude.
 - Texte (Alt+Maj+T) : OCR de Windows (Windows.Media.Ocr via un petit script PowerShell écrit dans le dossier de données) ; elle tape à la machine à écrire ; texte copié.
 
 ### Bien-être
@@ -162,6 +165,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.16.0 : décorations au sol et notifications Windows supprimées, langue toujours collée à la loupe, elle est vraiment rouge, couleurs au-dessus de sa tête (Alt+Maj+V), bulle de BD à glisser dans sa bouche pour l'envoyer à Claude, cadre à ses couleurs, réinitialiser les raccourcis.
 - 0.15.0 : outils de travail au clic gauche : capture d'écran (cadre pointillé, yeux qui dépassent, appareil photo + flash, bulle d'aperçu), pipette (langue + loupe, elle prend la couleur, couleurs récentes), texte de l'écran par OCR (machine à écrire), raccourcis globaux réglables (onglet Outils).
 - 0.14.2 : plus de fenêtres d’erreur .NET (gestion globale des erreurs → crash.log dans le dossier de données, sortie par Environment.Exit), mise à jour et installateur qui réessaient la copie, réglages lisibles (PTextM : minuscules pixel proportionnelles), choix Tamagotchi en tête des réglages, démarrage Windows réactivable.
 - 0.14.1 : chute de la bassine fluide ; routine du lit fiabilisée (sortie à droite garantie, lit qui arrive bien, saut précis au centre, poussée immédiate à la moindre action).
