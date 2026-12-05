@@ -111,9 +111,10 @@ namespace Pistache
         void WheelForce(int step)
         {
             long now = Program.NowMs();
-            if (now - forceAt > 700) forceN = 0;
+            // it takes a long, steady scroll (about 15 notches without a pause) so it never happens by accident
+            if (now - forceAt > 600) forceN = 0;
             forceAt = now; forceN += step;
-            if (forceN >= 3) StartGiant();
+            if (forceN >= 15) StartGiant();
         }
         public void StartGiant()
         {
@@ -512,7 +513,7 @@ namespace Pistache
                 Run(gh, "auth status", null, null, 20000, out c);
                 if (c == 0)
                 {
-                    say("Je crée ton dépôt privé...");
+                    say("35|Je crée ton dépôt privé...");
                     string login = Run(gh, "api user -q .login", null, null, 20000, out c).Trim();
                     if (c == 0 && login.Length > 0 && !login.Contains(" "))
                     {
@@ -524,11 +525,11 @@ namespace Pistache
             }
             if (url == null)
             {   // Git Credential Manager: opens the GitHub sign-in page if needed, then gives a token for the GitHub API
-                say("Connecte-toi à GitHub dans la page qui s'ouvre...");
+                say("20|Connecte-toi à GitHub dans la page qui s'ouvre...");
                 string o = Run(GitExe(), "credential fill", null, "protocol=https\nhost=github.com\n\n", 300000, out c);
                 string user = Field(o, "username"), token = Field(o, "password");
                 if (c != 0 || string.IsNullOrEmpty(token)) return "Pas de connexion à GitHub. Réessaie, ou crée le dépôt toi-même (tuto).";
-                say("Je crée ton dépôt privé...");
+                say("45|Je crée ton dépôt privé...");
                 string err, me = Api("GET", "https://api.github.com/user", token, null, out err);
                 string login = JsonField(me, "login");
                 if (login == null) return "GitHub refuse la connexion (" + err + ").";
@@ -546,7 +547,7 @@ namespace Pistache
             if (GitExe() == null) return "nogit";
             url = url.Trim();
             if (!Regex.IsMatch(url, @"^(https://|git@|ssh://|file://|[A-Za-z]:[\\/])")) return "Ce n'est pas une adresse de dépôt (https://github.com/...).";
-            say("Je range tes tâches dans le dépôt...");
+            say("70|Je range tes tâches dans le dépôt...");
             string dir = Agenda.Dir, tmp = dir + "-clone"; int c;
             try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch { }
             string o = Run(GitExe(), "clone \"" + url + "\" \"" + tmp + "\"", null, null, 300000, out c);
@@ -972,6 +973,8 @@ namespace Pistache
                 Agenda.Load(); ClipStore.Load(); Folders.ScanAsync();
                 try { ClipStore.AddClipboardFormatListener(Handle); } catch { }
                 nextSync = now + 3000;
+                // already linked to a repository (settings lost or older): keep it, never ask again
+                if (S.AgendaMode != "git" && GitSync.On) { S.AgendaMode = "git"; S.AgendaRepo = AgendaSetupForm.Remote(); S.Save(); }
             }
             if (Agenda.Reload) { Agenda.Reload = false; Agenda.Load(); if (Agenda.Changed != null) Agenda.Changed(); }
             if (now > nextSync) { nextSync = now + 5 * 60000; GitSync.SyncAsync(null); if (now - orgStart > 60000) Folders.ScanAsync(); }
@@ -1237,12 +1240,22 @@ namespace Pistache
         Rectangle closeRect = new Rectangle(W - 17, 6, 12, 12), minRect = new Rectangle(W - 31, 6, 12, 12);
         List<KeyValuePair<Rectangle, Action>> hits = new List<KeyValuePair<Rectangle, Action>>();
         string page = "ask", status = "", error = "", url = ""; bool busy;
+        float shown; volatile int target;        // progress bar while she works (0..100)
         System.Windows.Forms.Timer t;
         public AgendaSetupForm(FrogForm f, bool tuto) : base(f, W, H)
         {
             Text = "Pistache - Tâches et agenda";
             if (GitSync.On) page = "linked"; else if (tuto) page = "tuto";
-            t = new System.Windows.Forms.Timer { Interval = 400 }; t.Tick += delegate { Invalidate(); }; t.Start();
+            t = new System.Windows.Forms.Timer { Interval = 120 };
+            t.Tick += delegate
+            {
+                if (page != "work") { if (Program.NowMs() / 400 % 2 == 0) Invalidate(); return; }
+                // eases toward the last milestone, then keeps creeping a little so it never looks frozen
+                float goal = Math.Min(target >= 100 ? 100 : target + 12, 99);
+                if (shown < target) shown += Math.Max(0.6f, (target - shown) * 0.25f); else if (shown < goal) shown += 0.08f;
+                shown = Math.Min(shown, target >= 100 ? 100 : goal); Invalidate();
+            };
+            t.Start();
         }
         protected override void OnFormClosed(FormClosedEventArgs e) { t.Stop(); if (frog.S.AgendaMode == "") { frog.S.AgendaMode = "off"; frog.S.Save(); } base.OnFormClosed(e); }
         void Hit(Rectangle r, Action a) { hits.Add(new KeyValuePair<Rectangle, Action>(r, a)); }
@@ -1258,11 +1271,17 @@ namespace Pistache
         void Run(Func<Action<string>, string> work)
         {
             if (busy) return;
-            busy = true; error = ""; page = "work"; status = "Je regarde ce qu'il y a sur ton PC...";
-            Action<string> say = delegate (string s) { status = s; };
+            busy = true; error = ""; page = "work"; status = "Je regarde ce qu'il y a sur ton PC..."; shown = 0; target = 8;
+            Action<string> say = delegate (string s)
+            {
+                int bar = s.IndexOf('|'), p;
+                if (bar > 0 && int.TryParse(s.Substring(0, bar), out p)) { target = Math.Max(target, p); s = s.Substring(bar + 1); }
+                status = s;
+            };
             var th = new Thread(delegate ()
             {
                 string r; try { r = work(say); } catch (Exception e) { r = e.Message; }
+                if (r == null) { target = 100; status = "C'est fait !"; Thread.Sleep(700); }    // let the bar fill up
                 try { BeginInvoke((Action)delegate { Done(r); }); } catch { }
             });
             th.IsBackground = true; th.Start();
@@ -1280,7 +1299,8 @@ namespace Pistache
             else { page = "fail"; error = r; }
             Invalidate();
         }
-        static string Remote() { int c; string o = GitSync.Run(GitSync.GitExe() ?? "git", "remote get-url origin", Agenda.Dir, null, 10000, out c); return c == 0 ? o.Trim() : ""; }
+        string Repo() { if (frog.S.AgendaRepo == "" && GitSync.On) { frog.S.AgendaRepo = Remote(); frog.S.Save(); } return frog.S.AgendaRepo; }
+        public static string Remote() { int c; string o = GitSync.Run(GitSync.GitExe() ?? "git", "remote get-url origin", Agenda.Dir, null, 10000, out c); return c == 0 ? o.Trim() : ""; }
         protected override void OnKeyPress(KeyPressEventArgs e) { if (page == "tuto" && e.KeyChar > ' ' && url.Length < 200) { url += e.KeyChar; Invalidate(); } }
         protected override void OnKeyDown(KeyEventArgs e)
         {
@@ -1312,25 +1332,30 @@ namespace Pistache
                     break;
                 case "work":
                     y = Para(status, y + 10, ink) + 8;
-                    { int n = (int)(Program.NowMs() / 300 % 4); string dots = new string('.', n); PTextM("Patiente" + dots, 10, y, soft, 0); }
-                    y += 20;
+                    {   // pixel progress bar
+                        var c = frog.SkinOf(); int skin = (c.R << 16) | (c.G << 8) | c.B;
+                        Box(10, y, W - 20, 10, 0xFFFDF4, 0x7E7660, 2);
+                        int fw = (int)((W - 26) * Math.Max(0, Math.Min(100, shown)) / 100);
+                        for (int bx = 0; bx + 3 <= fw; bx += 4) Box(13 + bx, y + 3, 3, 4, skin, skin, 0);
+                        string pc = (int)shown + " %"; PTextM(pc, W - 10 - TextWM(pc), y + 13, soft, 0);
+                    }
+                    y += 28;
                     Para("Si une page GitHub s'ouvre dans ton navigateur, connecte-toi et autorise Git : je continue tout seul après.", y, soft);
                     break;
                 case "linked":
                     y = Para("C'est prêt ! Tes tâches et ton agenda sont rangés dans ton dépôt privé :", y, ink) + 4;
-                    { string r = GitSync.WebUrl(frog.S.AgendaRepo).Replace("https://", ""); PTextM(PixDraw.Fit(r, W - 20), 10, y, 0x2F6B3A, 0); }
+                    { string r = GitSync.WebUrl(Repo()).Replace("https://", ""); PTextM(PixDraw.Fit(r, W - 20), 10, y, 0x2F6B3A, 0); }
                     y += 16;
-                    y = Para("Installe-moi sur un autre PC et choisis « Avec GitHub » avec le même compte : je retrouve tout.", y, soft) + 8;
-                    Btn(20, y, W - 40, "Ouvrir mes tâches", true, delegate { Close(); frog.ShowAgenda(); }); y += 18;
-                    Btn(20, y, W - 40, "Voir le dépôt sur GitHub", false, delegate { Open(GitSync.WebUrl(frog.S.AgendaRepo)); }); y += 18;
-                    Btn(20, y, W - 40, "Synchroniser maintenant", false, delegate { GitSync.SyncAsync(null); }); y += 18;
+                    y = Para("Installe-moi sur un autre PC et choisis \"Avec GitHub\" avec le même compte : je retrouve tout.", y, soft) + 8;
+                    Btn(20, y, W - 40, "Super !", true, delegate { Close(); }); y += 18;
+                    Btn(20, y, (W - 46) / 2, "Voir sur GitHub", false, delegate { Open(GitSync.WebUrl(Repo())); });
+                    Btn(26 + (W - 46) / 2, y, (W - 46) / 2, "Synchroniser", false, delegate { GitSync.SyncAsync(null); }); y += 18;
                     PTextM("Synchro : " + (Agenda.Status == "" ? "..." : Agenda.Status), 20, y + 4, soft, 0);
                     break;
                 case "local":
                     y = Para("C'est noté : tes tâches restent sur ce PC.", y, ink) + 4;
                     y = Para("Tu pourras les mettre sur GitHub plus tard dans Réglages, onglet Outils.", y, soft) + 10;
-                    Btn(20, y, W - 40, "Ouvrir mes tâches", true, delegate { Close(); frog.ShowAgenda(); }); y += 18;
-                    Btn(20, y, W - 40, "Fermer", false, delegate { Close(); });
+                    Btn(20, y, W - 40, "Super !", true, delegate { Close(); });
                     break;
                 case "fail":
                     y = Para("Oups, ça n'a pas marché :", y, ink) + 2;
@@ -1345,7 +1370,7 @@ namespace Pistache
                     Btn(W - 76, y - 12, 66, "github.com", false, delegate { Open("https://github.com/signup"); }); y += 6;
                     PText("2", 10, y, 0x2F6B3A, 0); y = ParaAt("Installe Git pour Windows (garde les choix proposés).", 20, y, ink);
                     Btn(W - 76, y - 1, 66, "Télécharger", false, delegate { Open("https://git-scm.com/download/win"); }); y += 17;
-                    PText("3", 10, y, 0x2F6B3A, 0); y = ParaAt("Clique « Créer mon dépôt » : GitHub te demande de te connecter, puis je crée un dépôt privé et j'y range tout.", 20, y, ink) + 4;
+                    PText("3", 10, y, 0x2F6B3A, 0); y = ParaAt("Clique \"Créer mon dépôt\" : GitHub te demande de te connecter, puis je crée un dépôt privé et j'y range tout.", 20, y, ink) + 4;
                     Btn(20, y, W - 40, "Créer mon dépôt", true, delegate { Run(GitSync.Setup); }); y += 20;
                     y = Para("Ou crée-le toi-même (privé conseillé), puis colle son adresse ici :", y, soft) + 1;
                     Btn(10, y, 70, "Nouveau dépôt", false, delegate { Open("https://github.com/new?name=" + GitSync.RepoName + "&visibility=private&description=T%C3%A2ches%20et%20agenda%20de%20Pistache"); });

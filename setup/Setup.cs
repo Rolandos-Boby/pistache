@@ -59,6 +59,8 @@ namespace PistacheSetup
         Button install, browse;
         Label status;
         Bitmap frog;
+        int progress = -1; bool done;
+        Panel bar;
 
         static Font F(float s, bool b) { return new Font("Segoe UI", s, b ? FontStyle.Bold : FontStyle.Regular); }
 
@@ -106,11 +108,22 @@ namespace PistacheSetup
             Controls.Add(bedHour); Controls.Add(new Label { Text = "h  (24 = minuit, 25 = 1 h…)", Location = new Point(318, y + 151), AutoSize = true, ForeColor = Muted });
             launch = Check("Lancer Pistache à la fin", y + 180, true);
 
-            status = new Label { Location = new Point(22, 432), Size = new Size(436, 44), ForeColor = Muted };
+            status = new Label { Location = new Point(22, 424), Size = new Size(436, 22), ForeColor = Muted };
             Controls.Add(status);
+            // small pixel-ish progress bar (hidden until the install starts)
+            bar = new Panel { Location = new Point(24, 450), Size = new Size(434, 14), BackColor = Cream, Visible = false };
+            bar.Paint += delegate (object o, PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                using (var b = new SolidBrush(Line)) g.FillRectangle(b, 0, 0, bar.Width, bar.Height);
+                using (var b = new SolidBrush(Card)) g.FillRectangle(b, 2, 2, bar.Width - 4, bar.Height - 4);
+                int w = (bar.Width - 8) * Math.Max(0, progress) / 100;
+                using (var b = new SolidBrush(Green)) for (int x = 0; x + 6 <= w; x += 8) g.FillRectangle(b, 4 + x, 4, 6, bar.Height - 8);
+            };
+            Controls.Add(bar);
             install = new Button { Text = "Installer", Location = new Point(338, 484), Size = new Size(120, 36), FlatStyle = FlatStyle.Flat, BackColor = Green, ForeColor = Color.White, Font = F(10f, true) };
             install.FlatAppearance.BorderSize = 0;
-            install.Click += delegate { DoInstall(); };
+            install.Click += delegate { if (!done) DoInstall(); };
             var cancel = new Button { Text = "Annuler", Location = new Point(222, 484), Size = new Size(106, 36), FlatStyle = FlatStyle.Flat, BackColor = Card, ForeColor = GreenDark };
             cancel.FlatAppearance.BorderColor = Line;
             cancel.Click += delegate { Close(); };
@@ -123,17 +136,22 @@ namespace PistacheSetup
             Controls.Add(c); return c;
         }
 
+        void Step(int pct, string text)
+        {
+            progress = pct; status.Text = text; bar.Visible = true;
+            bar.Refresh(); status.Refresh(); Application.DoEvents();
+        }
         void DoInstall()
         {
-            install.Enabled = false; browse.Enabled = false;
+            install.Enabled = false; browse.Enabled = false; status.ForeColor = Muted;
             try
             {
                 string target = dir.Text.Trim();
                 string exe = Path.Combine(target, "Pistache.exe");
-                status.Text = "Arrêt de Pistache si elle tourne…"; status.Refresh();
+                Step(5, "Arrêt de Pistache si elle tourne…");
                 foreach (var p in Process.GetProcessesByName("Pistache")) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
                 Thread.Sleep(300);
-                status.Text = "Copie des fichiers…"; status.Refresh();
+                Step(20, "Copie des fichiers…");
                 if (!Program.CopyTo(target))
                 {   // protected folder (e.g. Program Files): ask Windows for admin rights just for the copy
                     if (MessageBox.Show(this, "Ce dossier est protégé : Windows va demander l'autorisation administrateur pour y copier Pistache. Continuer ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) throw new OperationCanceledException();
@@ -144,6 +162,7 @@ namespace PistacheSetup
                     if (p.ExitCode != 0 || !File.Exists(exe)) throw new UnauthorizedAccessException();
                 }
 
+                Step(55, "Raccourcis et démarrage…");
                 if (desktop.Checked) Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Pistache.lnk"), exe);
                 if (startMenu.Checked) Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Pistache.lnk"), exe);
                 using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
@@ -160,16 +179,24 @@ namespace PistacheSetup
                     k.SetValue("NoModify", 1, RegistryValueKind.DWord); k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                 }
                 using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Pistache")) k.SetValue("InstallDir", target);
+                Step(75, claude.Checked ? "Connexion à Claude Code…" : "Réglages…");
                 if (claude.Checked) RunAndWait(exe, "--connect"); else RunAndWait(exe, "--no-autoconnect");
                 RunAndWait(exe, "--wellbeing " + (water.Checked ? 1 : 0) + " " + (bed.Checked ? 1 : 0) + " " + (int)bedHour.Value);
-                status.Text = "Pistache est installée dans " + target + " 🐸"; status.ForeColor = GreenDark;
-                if (launch.Checked) Process.Start(exe);
-                install.Text = "Terminé"; install.Enabled = true;
-                install.Click += delegate { Close(); };
+                Step(100, "C'est installé ! 🐸"); status.ForeColor = GreenDark;
+                done = true; install.Text = "Installée";
+                // the window closes by itself, then she starts (never killed again by a second click)
+                var t = new System.Windows.Forms.Timer { Interval = 1200 };
+                t.Tick += delegate
+                {
+                    t.Stop(); Hide();
+                    if (launch.Checked) try { Process.Start(exe); } catch { }
+                    Close();
+                };
+                t.Start();
             }
             catch (OperationCanceledException)
             {
-                status.Text = "Installation annulée."; install.Enabled = true; browse.Enabled = true;
+                status.Text = "Installation annulée."; bar.Visible = false; install.Enabled = true; browse.Enabled = true;
             }
             catch (UnauthorizedAccessException)
             {

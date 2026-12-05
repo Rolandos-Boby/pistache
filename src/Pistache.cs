@@ -16,15 +16,15 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Pistache")]
 [assembly: AssemblyProduct("Pistache")]
-[assembly: AssemblyVersion("0.18.0.0")]
-[assembly: AssemblyFileVersion("0.18.0.0")]
-[assembly: AssemblyInformationalVersion("0.18.0")]
+[assembly: AssemblyVersion("0.18.1.0")]
+[assembly: AssemblyFileVersion("0.18.1.0")]
+[assembly: AssemblyInformationalVersion("0.18.1")]
 
 namespace Pistache
 {
     static class Program
     {
-        public const string Version = "0.18.0";   // keep in sync with the assembly attributes above
+        public const string Version = "0.18.1";   // keep in sync with the assembly attributes above
 
         [STAThread]
         static void Main(string[] args)
@@ -59,8 +59,8 @@ namespace Pistache
         static void Uninstall()
         {
             Application.EnableVisualStyles();
-            if (MessageBox.Show("DÃ©sinstaller Pistache ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            bool wipe = MessageBox.Show("Supprimer aussi ses rÃ©glages et ses souvenirs (nom, Ã¢ge, mouchesâ€¦) ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+            if (MessageBox.Show("Désinstaller Pistache ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            bool wipe = MessageBox.Show("Supprimer aussi ses réglages et ses souvenirs (nom, âge, mouches…) ?", "Pistache", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
             int me = Process.GetCurrentProcess().Id;
             foreach (var p in Process.GetProcessesByName("Pistache")) if (p.Id != me) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
             try { ClaudeHooks.Disconnect(); } catch { }
@@ -70,9 +70,9 @@ namespace Pistache
             try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Pistache", false); } catch { }
             string dir = Path.GetDirectoryName(Application.ExecutablePath);
             string cmd = "/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"" + dir + "\"" + (wipe ? " & rmdir /s /q \"" + DataDir + "\"" : "");
+            MessageBox.Show("Pistache est désinstallée. À bientôt ! 🐸", "Pistache");
             var psi = new ProcessStartInfo("cmd.exe", cmd); psi.CreateNoWindow = true; psi.UseShellExecute = false; psi.WorkingDirectory = Path.GetTempPath();
             Process.Start(psi);
-            MessageBox.Show("Pistache est dÃ©sinstallÃ©e. Ã€ bientÃ´t ! ðŸ¸", "Pistache");
         }
 
         // dev helper: draws the pop-up menu and the settings window into PNG files (nothing shown on screen)

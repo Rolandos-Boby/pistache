@@ -64,6 +64,7 @@ namespace Pistache
             Location = new Point(headScreen.X - (int)center.X, headScreen.Y - (int)center.Y);
             if (ring)
             {   // a full circle centred on the mouse (kept inside the screen)
+                arcW += 120;      // room for the folder names under their buttons
                 Size = new Size(arcW, arcW); center = new PointF(arcW / 2f, arcW / 2f);
                 Location = new Point(Math.Max(wa.Left, Math.Min(wa.Right - arcW, headScreen.X - arcW / 2)), Math.Max(wa.Top, Math.Min(wa.Bottom - arcW, headScreen.Y - arcW / 2)));
             }
@@ -157,8 +158,9 @@ namespace Pistache
             int n = btns.Count;
             if (ring)
             {
-                float rr = (float)Math.Max(34 * s, (2.3 * r + 3 * s) / (2 * Math.Sin(Math.PI / Math.Max(2, n))));
-                rr = Math.Min(rr, center.X - r * 1.25f);
+                bool names = level == "folders";      // the names (up to ~120 px wide) must not touch each other
+                float rr = (float)Math.Max(34 * s, (names ? 124 : 2.3 * r + 3 * s) / (2 * Math.Sin(Math.PI / Math.Max(2, n))));
+                rr = Math.Min(rr, names ? center.X - r - 2 * s - 28 : center.X - r * 1.25f);
                 for (int i = 0; i < n; i++) { double a = -Math.PI / 2 + 2 * Math.PI * i / n; btns[i].Target = new PointF(center.X + (float)(Math.Cos(a) * rr), center.Y + (float)(Math.Sin(a) * rr)); }
                 openAt = Program.NowMs(); hover = -1; dirty = true; return;
             }
@@ -225,6 +227,7 @@ namespace Pistache
             {
                 bool press = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0 || (Native.GetAsyncKeyState(0x02) & 0x8000) != 0;
                 if (press && !Bounds.Contains(Cursor.Position)) { Close(); return; }
+                if (press && ring && At(PointToClient(Cursor.Position)) < 0) { Close(); return; }   // the ring: anywhere but a button
                 if ((Native.GetAsyncKeyState(0x1B) & 0x8000) != 0) { Close(); return; }
             }
             if (now - openAt < 450) dirty = true;
@@ -274,9 +277,32 @@ namespace Pistache
                         { g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.DrawString(btns[i].Count > 99 ? "99" : btns[i].Count.ToString(), f, Brushes.White, new RectangleF(cx - cr, cy - cr, cr * 2, cr * 2), sf); }
                     }
                 }
+                if (level == "folders" && now - openAt > 200)
+                    for (int i = 0; i < btns.Count; i++) if (btns[i].Icon == "tool_folder" && btns[i].Label != null) DrawName(g, Pos(i, now), btns[i].Label);
                 if (hover >= 0 && btns[hover].Label != null && now - openAt > 150) DrawLabel(g, btns[hover].Label);
                 Native.Present(this, bmp, Left, Top);
             }
+        }
+        // a folder's name, always shown under it: 3 words at most, cut if still too long (pixel font)
+        void DrawName(Graphics g, PointF p, string name)
+        {
+            var words = name.Split(new[] { ' ', '_', '-', '.' }, StringSplitOptions.RemoveEmptyEntries);
+            string t = words.Length > 3 ? string.Join(" ", words, 0, 3) + "..." : name;
+            int z = 2, maxU = 52;
+            t = PixDraw.Fit(t, maxU);
+            int wu = PixDraw.TextW(t) + 6, w = wu * z, h = 12 * z;
+            float x = p.X - w / 2f, y = p.Y + r + 2 * s;
+            x = Math.Max(2, Math.Min(Width - w - 2, x)); y = Math.Min(Height - h - 2, y);
+            var old = g.SmoothingMode; g.SmoothingMode = SmoothingMode.None;
+            using (var b = new SolidBrush(Color.FromArgb(240, 255, 253, 244))) g.FillRectangle(b, x + z, y, w - 2 * z, h);
+            using (var b = new SolidBrush(Color.FromArgb(240, 255, 253, 244))) g.FillRectangle(b, x, y + z, w, h - 2 * z);
+            using (var b = new SolidBrush(frog.SkinOf()))
+            {
+                g.FillRectangle(b, x + z, y, w - 2 * z, z); g.FillRectangle(b, x + z, y + h - z, w - 2 * z, z);
+                g.FillRectangle(b, x, y + z, z, h - 2 * z); g.FillRectangle(b, x + w - z, y + z, z, h - 2 * z);
+            }
+            PixDraw.Text(g, t, (int)x + 3 * z, (int)y + 2 * z, Color.FromArgb(43, 35, 64), z);
+            g.SmoothingMode = old;
         }
         // the name of the hovered tool, between her head and the arc
         void DrawLabel(Graphics g, string text)

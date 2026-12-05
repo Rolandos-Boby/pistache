@@ -92,6 +92,16 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - Capture épinglée au-dessus de tout, fenêtre active toujours au premier plan
 - Bulle du matin avec la journée (tâches + rendez-vous)
 
+## Fait en 0.18.1
+- ✅ Désinstallation : textes avec les bons accents ; plus de fenêtre « Assistant Compatibilité des programmes » à la fin (manifeste Windows 10/11 dans les deux .exe) ; le dossier est supprimé après le dernier message
+- ✅ Installateur : petite barre de progression, se ferme tout seul une fois installé, puis lance Pistache (le clic sur « Terminé » relançait l’installation et fermait la fenêtre de bienvenue)
+- ✅ Création du dépôt GitHub : barre de progression ; page de fin « Super ! » (ne pousse plus à ouvrir les tâches)
+- ✅ Grenouille géante : il faut environ 15 crans de molette d’affilée à la taille max
+- ✅ Cercle des dossiers : nom visible sous chaque dossier (3 mots max, coupé si trop long)
+- ✅ Menu autour de la souris : un clic hors des boutons le referme
+- ✅ Dépôt déjà lié mais réglage perdu : elle le reprend toute seule au démarrage, sans reposer la question
+- 🚧 Fenêtre Mes tâches à refaire : saisie en langage naturel (« Dentiste demain 15h »), sections En retard / Aujourd’hui / Demain / Plus tard, sélecteur Date / Heure séparé (maquette proposée)
+
 ## Fait en 0.16.0
 - ✅ Décorations au sol supprimées (herbe, fleurs, champignons, cailloux, mode déco, rayon DÉCO de la boutique) ; le lit reste
 - ✅ Plus aucune notification Windows venant d'elle (évolution, visiteurs, connexion, mise à jour)
