@@ -149,6 +149,7 @@ namespace Pistache
             if (settings == null || settings.IsDisposed) settings = new PixelSettings(frog, this);
             settings.Show(); settings.WindowState = FormWindowState.Normal; settings.Activate();
         }
+        public void ShowSettingsTab(int tab) { ShowSettings(); settings.ShowTab(tab); }
         Workshop workshop;
         public void ShowWorkshop()
         {

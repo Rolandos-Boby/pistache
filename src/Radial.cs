@@ -11,14 +11,21 @@ namespace Pistache
 {
     class RadialMenu : Form
     {
-        class Btn { public string Icon; public Action Do; public PointF Target; public int Count = -1; public bool Off, Sub, On; }
+        class Btn { public string Icon, Label; public Action Do; public PointF Target; public int Count = -1; public bool Off, Sub, On; }
         static RadialMenu current;
         // right click on her: opens the menu, or closes it when it is already open
         public static void Toggle(FrogForm f, Point head, int scale)
         {
             if (current != null && !current.IsDisposed) { current.Close(); current = null; return; }
-            current = new RadialMenu(f, head, scale); current.Open();
+            current = new RadialMenu(f, head, scale, "root"); current.Open();
         }
+        // left click on her: her work tools
+        public static void ToggleWork(FrogForm f, Point head, int scale)
+        {
+            if (current != null && !current.IsDisposed) { bool was = current.level == "work"; current.Close(); current = null; if (was) return; }
+            current = new RadialMenu(f, head, scale, "work"); current.Open();
+        }
+        public static void CloseAll() { if (current != null && !current.IsDisposed) current.Close(); current = null; }
         FrogForm frog;
         List<Btn> btns = new List<Btn>();
         int hover = -1, s, lastHover = -2;
@@ -26,26 +33,26 @@ namespace Pistache
         PointF center;                      // frog head (window coordinates): buttons come out from behind her
         float R, r;
         Rectangle panel;                    // needs panel (Tamagotchi)
-        bool panelLeft;
+        bool panelLeft; Rectangle wa;
         Timer timer;
         string level = "root";
         bool dirty = true;
 
-        public RadialMenu(FrogForm f, Point headScreen, int scale)
+        public RadialMenu(FrogForm f, Point headScreen, int scale, string start)
         {
             frog = f; s = Math.Max(3, scale);
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
             R = 48 * s; r = 9 * s;
-            int pad = 6 * s, panelW = frog.S.Tamagotchi ? 214 : 0, panelH = 232;     // the panel keeps a readable size whatever her size
+            int pad = 6 * s, panelW = frog.S.Tamagotchi && start == "root" ? 214 : 0, panelH = 232;     // the panel keeps a readable size whatever her size
             int arcW = (int)(2 * (R + r) + pad * 2), h = (int)Math.Max(R + r * 2.4f + pad * 2, panelH + pad * 2);
-            var wa = Screen.FromPoint(headScreen).WorkingArea;
+            wa = Screen.FromPoint(headScreen).WorkingArea;
             panelLeft = headScreen.X + arcW / 2 + panelW + 10 > wa.Right;
             Size = new Size(arcW + panelW, h);
             int arcX = panelLeft ? panelW : 0;
             center = new PointF(arcX + arcW / 2f, h - r - pad);
             Location = new Point(headScreen.X - (int)center.X, headScreen.Y - (int)center.Y);
             panel = panelW > 0 ? new Rectangle(panelLeft ? 2 : arcW - 2, h - panelH - pad, panelW - 2, panelH) : Rectangle.Empty;
-            Build("root");
+            Build(start);
             born = Program.NowMs();
             timer = new Timer(); timer.Interval = 15; timer.Tick += delegate { Step(); }; timer.Start();
         }
@@ -90,6 +97,17 @@ namespace Pistache
                     var med = Add("m_pill", delegate { Close(); frog.GiveMedicine(); }); med.Count = p.Count("medicament"); med.Off = !p.Sick && med.Count <= 0;
                     Add("btn_book", delegate { Close(); frog.ShowCarnet(); });
                     break;
+                case "work":
+                    {   // a tool runs a moment after the menu is gone (so it is not in the frozen picture)
+                        var fr = frog;
+                        Add("btn_claude", delegate { Close(); fr.OpenClaude(); fr.CheerUp(); }).Label = "Claude";
+                        Add("tool_cam", delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(false); }); }).Label = "Capture  " + Hotkeys.Show(frog.S.HotShot);
+                        Add("tool_text", delegate { Close(); FrogForm.Later(160, delegate { fr.StartShot(true); }); }).Label = "Texte  " + Hotkeys.Show(frog.S.HotText);
+                        Add("tool_pick", delegate { Close(); FrogForm.Later(160, delegate { fr.StartPick(); }); }).Label = "Pipette  " + Hotkeys.Show(frog.S.HotPick);
+                        Add("tool_swatch", delegate { Close(); fr.ShowSwatches(6000, false); }).Label = "Couleurs";
+                        Add("tool_keys", delegate { Close(); fr.ShowToolSettings(); }).Label = "Raccourcis";
+                        break;
+                    }
                 case "dress":
                     Add("m_back", delegate { Go("root"); });
                     Add("m_dress", delegate { Close(); frog.ShowShop(3); });             // hats and accessories: in the shop
@@ -104,6 +122,16 @@ namespace Pistache
             {
                 double a = n == 1 ? Math.PI * 1.5 : Math.PI * 1.5 - span / 2 + stepA * i;
                 btns[i].Target = new PointF(center.X + (float)(Math.Cos(a) * rad), center.Y + (float)(Math.Sin(a) * rad));
+            }
+            // near a screen edge: slide the arc so every button stays on the screen
+            if (n > 0)
+            {
+                float minX = float.MaxValue, maxX = float.MinValue;
+                foreach (var b in btns) { minX = Math.Min(minX, b.Target.X - r * 1.2f); maxX = Math.Max(maxX, b.Target.X + r * 1.2f); }
+                float left = wa.Left - Left + 4, right = wa.Right - Left - 4, dx = 0;
+                if (maxX > right) dx = right - maxX;
+                if (minX + dx < left) dx = left - minX;
+                if (dx != 0) foreach (var b in btns) b.Target = new PointF(b.Target.X + dx, b.Target.Y);
             }
             openAt = Program.NowMs(); hover = -1; dirty = true;
         }
@@ -190,7 +218,25 @@ namespace Pistache
                         { g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.DrawString(btns[i].Count > 99 ? "99" : btns[i].Count.ToString(), f, Brushes.White, new RectangleF(cx - cr, cy - cr, cr * 2, cr * 2), sf); }
                     }
                 }
+                if (hover >= 0 && btns[hover].Label != null && now - openAt > 150) DrawLabel(g, btns[hover].Label);
                 Native.Present(this, bmp, Left, Top);
+            }
+        }
+        // the name of the hovered tool, between her head and the arc
+        void DrawLabel(Graphics g, string text)
+        {
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            using (var f = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
+            {
+                var sz = g.MeasureString(text, f);
+                float w = sz.Width + 16, h = 24, x = center.X - w / 2, y = center.Y - R * 0.5f - h / 2;
+                x = Math.Max(2, Math.Min(Width - w - 2, x));
+                using (var path = Theme.Round(new RectangleF(x, y, w, h), 10))
+                {
+                    using (var b = new SolidBrush(Color.FromArgb(245, 255, 253, 244))) g.FillPath(b, path);
+                    using (var pen = new Pen(Theme.Green, 2f)) g.DrawPath(pen, path);
+                }
+                using (var b = new SolidBrush(Theme.GreenDark)) g.DrawString(text, f, b, x + 8, y + 3);
             }
         }
 

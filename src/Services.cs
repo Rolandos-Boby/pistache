@@ -27,6 +27,7 @@ namespace Pistache
         public bool Trampoline, Hoop, HoopRight = true;
         public int TrampX, TrampY, HoopX, HoopY, TrampSize, HoopSize;
         public bool DevInfinite, Tub; public int DevCoinsBackup, TubX, TubY;
+        public string HotShot = "Alt+Shift+S", HotPick = "Alt+Shift+C", HotText = "Alt+Shift+T", ColorFormat = "hex", RecentColors = "", ShotDir = "";
         public bool WaterOn = true, BedOn = true; public int WaterEvery = 45, BedHour = 22, Lifespan = 7;   // minutes, hour (24 = midnight…), days
 
         static string FilePath { get { return Path.Combine(Program.DataDir, "settings.ini"); } }
@@ -80,6 +81,12 @@ namespace Pistache
                         case "bedHour": s.BedHour = Math.Max(18, Math.Min(26, int.Parse(v))); break;
                         case "lifespan": s.Lifespan = Math.Max(1, Math.Min(365, int.Parse(v))); break;
                         case "hoopSize": s.HoopSize = int.Parse(v); break;
+                        case "hotShot": s.HotShot = v; break;
+                        case "hotPick": s.HotPick = v; break;
+                        case "hotText": s.HotText = v; break;
+                        case "colorFormat": s.ColorFormat = v == "rgb" || v == "hsl" ? v : "hex"; break;
+                        case "recentColors": s.RecentColors = v; break;
+                        case "shotDir": s.ShotDir = v; break;
                     }
                 }
             }
@@ -113,6 +120,8 @@ namespace Pistache
                 sb.Append("hoop=").Append(Hoop ? 1 : 0).Append("\r\n").Append("hoopRight=").Append(HoopRight ? 1 : 0).Append("\r\n").Append("hoopX=").Append(HoopX).Append("\r\n").Append("hoopY=").Append(HoopY).Append("\r\n");
                 sb.Append("waterOn=").Append(WaterOn ? 1 : 0).Append("\r\n").Append("bedOn=").Append(BedOn ? 1 : 0).Append("\r\n").Append("waterEvery=").Append(WaterEvery).Append("\r\n").Append("bedHour=").Append(BedHour).Append("\r\n").Append("lifespan=").Append(Lifespan).Append("\r\n");
                 sb.Append("tub=").Append(Tub ? 1 : 0).Append("\r\n").Append("tubX=").Append(TubX).Append("\r\n").Append("tubY=").Append(TubY).Append("\r\n").Append("devInfinite=").Append(DevInfinite ? 1 : 0).Append("\r\n").Append("devCoinsBackup=").Append(DevCoinsBackup).Append("\r\n");
+                sb.Append("hotShot=").Append(HotShot).Append("\r\n").Append("hotPick=").Append(HotPick).Append("\r\n").Append("hotText=").Append(HotText).Append("\r\n");
+                sb.Append("colorFormat=").Append(ColorFormat).Append("\r\n").Append("recentColors=").Append(RecentColors).Append("\r\n").Append("shotDir=").Append(ShotDir).Append("\r\n");
                 sb.Append("trampSize=").Append(TrampSize).Append("\r\n").Append("hoopSize=").Append(HoopSize).Append("\r\n");
                 File.WriteAllText(FilePath, sb.ToString());
             }

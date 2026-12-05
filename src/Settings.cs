@@ -15,10 +15,11 @@ namespace Pistache
         Rectangle closeRect = new Rectangle(W - 17, 6, 12, 12), minRect = new Rectangle(W - 31, 6, 12, 12);
         static readonly string[][] Tabs = {
             new[] { "Général", "m_gear" }, new[] { "Humeur", "btn_play" }, new[] { "Bien-être", "ic_water" }, new[] { "Tamagotchi", "g_joy" },
-            new[] { "Claude", "btn_claude" }, new[] { "Mises à jour", "ic_web" }, new[] { "Atelier", "btn_dev" } };
+            new[] { "Claude", "btn_claude" }, new[] { "Outils", "tool_pick" }, new[] { "Mises à jour", "ic_web" }, new[] { "Atelier", "btn_dev" } };
         // what can be clicked (rebuilt at each paint)
         List<KeyValuePair<Rectangle, Action>> hits = new List<KeyValuePair<Rectangle, Action>>();
         string hookMsg, updateMsg, updateUrl; bool checking, installing;
+        int listenHot = -1;                       // which shortcut is waiting for a key press
         Timer t;
 
         public PixelSettings(FrogForm f, Tray tr) : base(f, W, H)
@@ -26,7 +27,7 @@ namespace Pistache
             tray = tr; Text = "Pistache - Réglages";
             t = new Timer { Interval = 1500 }; t.Tick += delegate { Invalidate(); }; t.Start();   // values changed elsewhere (shop, menu…)
         }
-        protected override void OnFormClosed(FormClosedEventArgs e) { t.Stop(); base.OnFormClosed(e); }
+        protected override void OnFormClosed(FormClosedEventArgs e) { t.Stop(); if (listenHot >= 0) ListenHot(-1); base.OnFormClosed(e); }
         public void ShowTab(int i) { tab = i; scroll = 0; Invalidate(); }
 
         // ------------------------------------------------------------ the rows of each tab
@@ -132,6 +133,29 @@ namespace Pistache
                     }
                 case 5:
                     {
+                        var c = NewCard(l, "RACCOURCIS");
+                        string[] names = { "Capture d'écran", "Pipette", "Texte de l'écran" };
+                        for (int i = 0; i < 3; i++)
+                        {
+                            int hi = i; string combo = frog.HotCombos[i];
+                            string sub = listenHot == i ? "Appuie sur les touches…" : Hotkeys.Show(combo) + (frog.HotBusy[i] ? " (déjà pris)" : "");
+                            var r = Button(names[i], sub, listenHot == i ? "Annuler" : "Changer", delegate { ListenHot(listenHot == hi ? -1 : hi); });
+                            r.Primary = listenHot == i; c.Rows.Add(r);
+                        }
+                        c.Rows.Add(Note("Clic gauche : tous ses outils."));
+                        c = NewCard(l, "PIPETTE");
+                        string[] fmts = { "hex", "rgb", "hsl" };
+                        c.Rows.Add(Steps("Couleur copiée", "Hex, rgb() ou hsl()", new[] { 0, 1, 2 }, delegate { return Math.Max(0, Array.IndexOf(fmts, s.ColorFormat)); },
+                            delegate (int v) { s.ColorFormat = fmts[v]; s.Save(); }, delegate (int v) { return fmts[v].ToUpperInvariant(); }));
+                        c = NewCard(l, "CAPTURES");
+                        string dir = frog.ShotDir();
+                        var d = Button("Dossier", Path.GetFileName(dir.TrimEnd('\\')), "Ouvrir", delegate { try { Directory.CreateDirectory(frog.ShotDir()); System.Diagnostics.Process.Start("explorer.exe", "\"" + frog.ShotDir() + "\""); } catch { } });
+                        d.Btn2 = "Changer"; d.Click2 = delegate { ChooseShotDir(); }; c.Rows.Add(d);
+                        c.Rows.Add(Note("Chaque capture est copiée et rangée ici."));
+                        break;
+                    }
+                case 6:
+                    {
                         var c = NewCard(l, "MISES À JOUR");
                         c.Rows.Add(updateUrl != null
                             ? Button("Nouvelle version", "Prête à installer", installing ? "..." : "Installer", delegate { Install(); })
@@ -140,9 +164,9 @@ namespace Pistache
                         c.Rows.Add(Toggle("Vérifier au démarrage", "Une fois par jour", delegate { return s.AutoUpdate; }, delegate (bool v) { s.AutoUpdate = v; s.Save(); }));
                         break;
                     }
-                case 6:
+                case 7:
                     {
-                        var c = NewCard(l, "OUTILS");
+                        var c = NewCard(l, "ANIMATIONS");
                         c.Rows.Add(Button("L'atelier", "Toutes ses animations", "Ouvrir", delegate { if (tray != null) tray.ShowWorkshop(); }));
                         break;
                     }
@@ -179,11 +203,11 @@ namespace Pistache
             Box(SX, TOP, SW, BOTTOM - TOP, 0xEFE7C8, 0xC9BC8E, 3);
             for (int i = 0; i < Tabs.Length; i++)
             {
-                int y = TOP + 4 + i * 24; bool sel = i == tab; int ti = i;
-                var r = new Rectangle(SX + 2, y, SW - 4, 22);
+                int y = TOP + 4 + i * 22; bool sel = i == tab; int ti = i;
+                var r = new Rectangle(SX + 2, y, SW - 4, 20);
                 if (sel) Box(r.X, r.Y, r.Width, r.Height, 0xFFFDF4, 0x7BC043, 2);
-                PIcon(Tabs[i][1], SX + 11, y + 11, 12, 12, false);
-                PTextM(Tabs[i][0], SX + 21, y + 7, sel ? 0x2F6B3A : 0x4F4836, 0);
+                PIcon(Tabs[i][1], SX + 11, y + 10, 12, 12, false);
+                PTextM(Tabs[i][0], SX + 21, y + 6, sel ? 0x2F6B3A : 0x4F4836, 0);
                 if (!sel) hits.Add(new KeyValuePair<Rectangle, Action>(r, delegate { ShowTab(ti); }));
             }
             PTextM("v" + Program.Version, SX + (SW - TextWM("v" + Program.Version)) / 2, BOTTOM - 13, 0xA39878, 0);
@@ -269,7 +293,39 @@ namespace Pistache
         }
 
         // ------------------------------------------------------------ mouse & keys
-        protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); base.OnKeyDown(e); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (listenHot >= 0)
+            {   // waiting for a new shortcut: Escape cancels, Delete/Backspace turns it off
+                e.Handled = true; e.SuppressKeyPress = true;
+                if (e.KeyCode == Keys.Escape) { ListenHot(-1); return; }
+                string combo = e.KeyCode == Keys.Delete || e.KeyCode == Keys.Back ? "none" : Hotkeys.FromKeys(e.KeyData);
+                if (combo == null) return;
+                var s = frog.S;
+                if (listenHot == 0) s.HotShot = combo; else if (listenHot == 1) s.HotPick = combo; else s.HotText = combo;
+                s.Save(); ListenHot(-1);
+                return;
+            }
+            if (e.KeyCode == Keys.Escape) Close();
+            base.OnKeyDown(e);
+        }
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {   // Alt+letter and F10 would otherwise never reach OnKeyDown
+            if (listenHot >= 0) { OnKeyDown(new KeyEventArgs(keyData)); return true; }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+        void ListenHot(int i)
+        {
+            listenHot = i;
+            var m = FrogForm.Main ?? frog;
+            if (i >= 0) m.UnregisterHotkeys(); else m.RegisterHotkeys();     // our own shortcuts must not swallow the keys
+            Invalidate();
+        }
+        void ChooseShotDir()
+        {
+            using (var d = new FolderBrowserDialog { Description = "Où ranger les captures ?", SelectedPath = frog.ShotDir() })
+                if (d.ShowDialog(this) == DialogResult.OK) { frog.S.ShotDir = d.SelectedPath; frog.S.Save(); }
+        }
         Action Hit(Point pt) { for (int i = hits.Count - 1; i >= 0; i--) if (hits[i].Key.Contains(pt)) return hits[i].Value; return null; }
         protected override void OnMouseDown(MouseEventArgs e) { var pt = new Point(e.X / S, e.Y / S); if (e.Button == MouseButtons.Left && pt.Y < 22 && Hit(pt) == null) DragWindow(); }
         protected override void OnMouseUp(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; var a = Hit(new Point(e.X / S, e.Y / S)); if (a != null) a(); }

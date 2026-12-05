@@ -68,6 +68,16 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Pouf uni offert ; poufs rangés dans Soins
 - ✅ Atelier : +10 / +100 / +1000 pièces, pièces illimitées
 
+## Fait en 0.15.0 : ses outils de travail
+- ✅ Clic gauche sur elle = menu en arc de ses outils (Claude, Capture, Texte, Pipette, Couleurs, Raccourcis), nom de l'outil au survol ; l'arc glisse pour rester dans l'écran
+- ✅ Raccourcis globaux modifiables dans Réglages › Outils (Alt+Maj+S, Alt+Maj+C, Alt+Maj+T par défaut, « déjà pris » si une autre appli les a)
+- ✅ Capture (Alt+Maj+S) : écran figé et assombri, cadre en pointillés qui défilent, ses yeux qui dépassent du haut du cadre et suivent le coin, taille affichée ; elle tient son appareil photo, gros flash, puis contente ; image copiée (Ctrl+V) et rangée ; bulle à côté d'elle (jamais dessus) avec aperçu, taille et « Copiée », clic = ouvre le dossier
+- ✅ Dossier des captures : Images\Pistache, ou « Captures Pistache » dans le dossier perso si Windows protège Images (accès contrôlé aux dossiers) ; modifiable dans les réglages
+- ✅ Pipette (Alt+Maj+C) : grosse loupe à bord rose zoomée sur le pixel, sa langue un peu molle qui suit et se balance, elle est rouge et fâchée (marque de colère) ; clic = couleur copiée (HEX, RGB ou HSL au choix), elle rit et prend la couleur 4 s puis revient doucement à la sienne ; flèches = pixel par pixel, Échap / clic droit = annuler
+- ✅ Couleurs récentes : 6 petits carrés à côté d'elle quelques secondes (pendant la pipette, après, et depuis le menu « Couleurs ») ; clic sur un carré = recopié
+- ✅ Texte de l'écran (Alt+Maj+T) : même cadre avec l'icône texte ; elle tape sur sa machine à écrire pendant la lecture (OCR de Windows, hors ligne) ; texte copié, bulle « Texte copié · N lignes »
+- 💭 Idées d'autres outils proposées (voir la réponse de la 0.15.0) : à choisir
+
 ## Fait en 0.14.2
 - ✅ Plus de fenêtre d’erreur « Microsoft .NET Framework » : filet de sécurité global (erreurs écrites dans crash.log), fermeture propre quand on quitte, hooks Claude protégés
 - ✅ Mise à jour : la copie réessaie tant que Pistache.exe est utilisé par un hook Claude ; l’installateur ne demande plus les droits admin pour un simple fichier occupé

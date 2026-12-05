@@ -49,8 +49,14 @@ Version actuelle : **0.14.2** (décembre 2026).
 - Claude attend une permission → elle toque à la vitre (« toc toc »).
 - Commande échouée → panique ; tests ratés → pleure (grosses larmes) ; tests réussis → applaudit.
 - Tu tapes ou dictes dans Claude → elle t'écoute (lettres / notes de musique).
-- Clic sur elle → ouvre la fenêtre de la session Claude qui attend (ou la dernière utilisée) : le hook retient la fenêtre qui héberge chaque session.
+- Menu de ses outils (clic gauche) → « Claude » ouvre la fenêtre de la session Claude qui attend (ou la dernière utilisée) : le hook retient la fenêtre qui héberge chaque session.
 - Elle réfléchit sans outil connu → grosse bulle avec des petits points qui sautillent.
+
+### Outils de travail (clic gauche, raccourcis globaux)
+- Menu en arc : Claude, Capture, Texte, Pipette, Couleurs, Raccourcis (Réglages › Outils pour changer les raccourcis, le format de couleur et le dossier des captures).
+- Capture (Alt+Maj+S) : écran figé assombri, cadre en pointillés avec ses yeux qui dépassent, elle tient un appareil photo, flash ; image copiée + enregistrée, bulle d'aperçu à côté d'elle (clic = dossier).
+- Pipette (Alt+Maj+C) : loupe zoomée, langue qui se balance jusqu'à la loupe, elle est rouge ; clic = couleur copiée (hex / rgb / hsl), elle prend la couleur 4 s ; 6 couleurs récentes en petits carrés à côté d'elle.
+- Texte (Alt+Maj+T) : OCR de Windows (Windows.Media.Ocr via un petit script PowerShell écrit dans le dossier de données) ; elle tape à la machine à écrire ; texte copié.
 
 ### Bien-être
 - Rappel « boire de l'eau » (toutes les 45 min de présence par défaut) : bulle avec un verre, elle insiste jusqu'à ce qu'on clique sur elle.
@@ -90,7 +96,8 @@ Version actuelle : **0.14.2** (décembre 2026).
 | `src/Toys.cs` | Suite de `FrogForm` : balle (et pendule), trampoline, panier de basket ; fenêtres `PropForm`, `BallForm`, `HoopFront`. |
 | `src/Pet.cs` | Modèle Tamagotchi (jauges, pièces, objets, badges, croissance), sauvegardé dans `pet.ini`. |
 | `src/TamaUi.cs` | Couleurs (`Looks`), pommeau de douche, carnet de santé, boutique, fenêtre d'apparence / création. |
-| `src/Radial.cs` | Menu en arc du clic droit + panneau des jauges ; atelier d'animations (outil de dev). |
+| `src/Radial.cs` | Menus en arc (clic droit : soins / jeux ; clic gauche : outils) + panneau des jauges ; atelier d'animations (outil de dev). |
+| `src/Tools.cs` | Outils de travail : raccourcis globaux (`RegisterHotKey`), capture (`SelectForm`, `FlashForm`), pipette (`PickForm`, `PickTongue`, teinte de sa peau), OCR (`Ocr`), bulle et carrés de couleurs à côté d'elle (`ToolBubble`, `SwatchForm`). |
 | `src/Ui.cs` | Thème, contrôles « mignons », icône de notification, menu popup, choix du chapeau. |
 | `src/Settings.cs` | Fenêtre Réglages en pixel art (PixelSettings). |
 | `src/Services.cs` | Réglages (`settings.ini`), lancement avec Windows, raccourcis, connexion des hooks Claude, mises à jour. |
@@ -124,6 +131,7 @@ Données utilisateur : `%LOCALAPPDATA%\Pistache\` (`settings.ini`, `pet.ini`, `s
 - `Pistache.exe --render-ui <dossier>` : enregistre des images de toutes les fenêtres (réglages par onglet, boutique, carnet, apparence, chapeaux…).
 - `Pistache.exe --diag <fichier>` : ce que Pistache voit (micro, fenêtre au premier plan, projets Claude).
 - Variable `PISTACHE_DEVCMD` : joue des actions à des instants donnés, par ex. `PISTACHE_DEVCMD="tramp@1500;bounce@2500;radial@9000"`.
+  Outils : `t_menu t_shot t_shotend t_ocr t_pick t_pickmove t_pickend t_swatch t_esc` (sélection et clic simulés).
   Actions : `water bed bed2 think intense done victory knock fail testfail testok listen voice sleep love laugh salto annoyed angry grumpy panic seasick battery music eat gulp fly hop drag gold shower ball balldrop ballfar tugsim tramp hoop bounce dunk bonk clean dirty sick hungry drop hang tongue idle`, plus `radial settings workshop shop carnet look`.
 - `PISTACHE_DEBUG=1` : journal des changements d'animation dans `debug.log`.
 - `PISTACHE_NO_AUTOCONNECT=1` : ne touche pas aux hooks Claude au démarrage.
@@ -154,6 +162,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.15.0 : outils de travail au clic gauche : capture d'écran (cadre pointillé, yeux qui dépassent, appareil photo + flash, bulle d'aperçu), pipette (langue + loupe, elle prend la couleur, couleurs récentes), texte de l'écran par OCR (machine à écrire), raccourcis globaux réglables (onglet Outils).
 - 0.14.2 : plus de fenêtres d’erreur .NET (gestion globale des erreurs → crash.log dans le dossier de données, sortie par Environment.Exit), mise à jour et installateur qui réessaient la copie, réglages lisibles (PTextM : minuscules pixel proportionnelles), choix Tamagotchi en tête des réglages, démarrage Windows réactivable.
 - 0.14.1 : chute de la bassine fluide ; routine du lit fiabilisée (sortie à droite garantie, lit qui arrive bien, saut précis au centre, poussée immédiate à la moindre action).
 - 0.14.0 : réglages en pixel art, nouvelle routine du lit (30 s tranquille la nuit → elle va le chercher, une action → elle le repousse ; aussi dans Soins, clic droit = l’enlever), bassine corrigée (déplacement, bords, éclaboussures), plus de danse sur la musique.

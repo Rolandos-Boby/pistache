@@ -249,6 +249,27 @@ P.vis_cricket1 = { pal: { g: '6E8F3A', G: '8EAF4A' }, rows: ['..........o', '..o
 
 P.m_tub = { pal: { B: '4F8FD8', b: '2F5FA8', W: '7CC8F0', w: 'E8F7FF' }, rows: ['.ooooooooooo.', 'oWwWWwWWwWWWo', 'obWWWWWWWWWbo', '.oBBBBBBBBBo.', '.oBBBBBBBBBo.', '..oBBBBBBBo..', '...ooooooo...'] };
 
+// ---- work tools: camera (screenshot), typewriter (text from the screen), menu icons
+P.tool_cam = { pal: { b: '3B3A48', g: '6D6C7E', l: '6EC1F0', w: 'FFFFFF', f: 'F0C43C' }, rows: ['...oooo.....', 'oooffffooooo', 'obbbbbbbbbbo', 'obgggooogggo', 'obggolwlogbo', 'obggollloggo', 'obggolllogbo', 'obgggooogggo', 'obbbbbbbbbbo', 'oooooooooooo'] };
+P.tool_type = { pal: { b: '3B6E8F', d: '2A5470', w: 'FFFDF4', k: '8A8798' }, rows: [
+  '.....oooooooooo.....',
+  '.....owwwwwwwwo.....',
+  '.....owkkwkkkwo.....',
+  '.....owwwwwwwwo.....',
+  '..oooooooooooooooo..',
+  '.obbbbbbbbbbbbbbbbo.',
+  'obbbbbbbbbbbbbbbbbbo',
+  'obwkwkwkwkwkwkwkwkbo',
+  'obbwkwkwkwkwkwkwkbbo',
+  'odddddwwwwwwwwdddddo',
+  'oooooooooooooooooooo'] };
+P.tool_text = { pal: { t: '2F6B3A' }, rows: ['oooooooooo', 'otttttttto', 'oto.tt.oto', 'o..otto..o', '...otto...', '...otto...', '...otto...', '..otttto..', '..oooooo..'] };
+P.tool_pick = { pal: { g: 'BFE6F7', r: 'E8707A', w: 'FFFFFF' }, rows: ['.......ooo', '......orro', '.....orrro', '....ooroo.', '...owgo...', '..owgo....', '.owgo.....', 'owgo......', 'ooo.......'] };
+P.tool_keys = { pal: { w: 'FFFDF4', g: 'C9BC8E' }, rows: ['ooooo.ooooo', 'owwwo.owwwo', 'owgwo.owgwo', 'owwwo.owwwo', 'ooooo.ooooo', '...........', 'ooooooooooo', 'owwwwwwwwwo', 'ooooooooooo'] };
+P.tool_swatch = { pal: { a: 'E0574A', b: 'F0C43C', c: '6EC1F0', d: '9B6BD6' }, rows: ['ooooooooo', 'oaaaobbbo', 'oaaaobbbo', 'oaaaobbbo', 'ooooooooo', 'occcodddo', 'occcodddo', 'occcodddo', 'ooooooooo'] };
+P.tool_anger = { pal: { r: 'E0402E' }, rows: ['.rr.rr.', 'r.r.r.r', 'rr...rr', '.......', 'rr...rr', 'r.r.r.r', '.rr.rr.'] };
+P.tool_paw = { pal: { g: '95D150', d: '4E9A3C' }, rows: ['.ooo.', 'oggdo', 'ogggo', '.ooo.'] };
+
 module.exports = P;
 
 // ---- mouse cursors: open hand (to take / pet) and closed hand (holding) ----

@@ -327,6 +327,7 @@ namespace Pistache
                 case "drop": platform = IntPtr.Zero; py -= 300; fallTopY = py; vy = 0; vx = 0; grounded = false; thrown = true; impactVy = 0; throwSpeed = 0; break;
                 case "hang": if (hangPhase == 0) StartHang(now); break;
                 case "tongue": if (tonguePhase == 0) StartTongue(Cursor.Position, false, now); break;
+                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": ToolDev(k); break;
                 case "idle": cryUntil = clapUntil = seasickUntil = panicUntil = angryUntil = grumpyUntil = laughUntil = joyUntil = doneUntil = danceUntil = happyUntil = 0; forceSleep = false; agitation = 0; redness = 0; cooling = false; break;
             }
         }
@@ -545,7 +546,7 @@ namespace Pistache
                 Wake();
                 if (now - downAt < 600 && (waterAsk || bedUntil > now)) { if (waterAsk) { waterAsk = false; nextWater = now + S.WaterEvery * 60000L; heartsUntil = now + 2000; } bedUntil = 0; happyUntil = now + 1500; Hop(200); return; }
                 if (now - downAt < 600 && bedState >= 3 && bedState <= 5) PushBedAway(now);
-                if (now - downAt < 600) { OpenClaude(); joyUntil = 0; danceUntil = 0; happyUntil = now + 1200; Hop(170); }
+                if (now - downAt < 600) { ShowWorkMenu(); joyUntil = 0; danceUntil = 0; }          // her tools: Claude, capture, text, picker…
                 return;
             }
             if (hangPhase > 0) { dragging = false; ReleaseHang(now); return; }
@@ -676,6 +677,7 @@ namespace Pistache
             if (!IsCompanion) UpdateFly(now, dt, wa);
             if (tonguePhase > 0) UpdateTongue(cur, now);
 
+            ToolsTick(now);
             // --- choose what to show
             string next;
             if (dragging) next = hangPhase > 0 ? "hang" : "drag";
@@ -729,6 +731,7 @@ namespace Pistache
             else if (S.Tamagotchi && PetData.Neglected) next = "neglected";
             else next = "idle";
             if (leaving) next = "joy";
+            if (toolMode != null && !dragging && hangPhase == 0) next = "tool";
             if (devUntil > now && !dragging && hangPhase == 0) next = devMode == "voice" ? "listen" : devMode;
             if ((mode == "angry" || mode == "grumpy") && next != mode && next != "angry" && next != "grumpy" && next != "attack" && !dragging && !thrown) grumbleUntil = now + 750;
             if (grumbleUntil > now && (next == "cool" || next == "idle" || next == "annoyed" || next == "sleep" || next == "think" || next == "intense" || next == "neglected")) next = "grumble";
@@ -758,6 +761,7 @@ namespace Pistache
             else if (mode == "grumble") target = 0.8;
             else if (mode == "angry" || mode == "attack" || mode == "grumpy") target = 1;
             else if (mode == "intense") { int lv = IntenseLevel(now); target = lv == 3 ? 1 : lv == 2 ? 0.75 : lv == 1 ? 0.45 : 0; }
+            if (mode == "tool" && toolMode == "pick") target = 0.85;
             if (mode == "annoyed" || mode == "angry" || mode == "attack" || mode == "grumpy") cooling = true;
             if (target > redness) redness = Math.Min(target, redness + 4.0 * dt);
             else redness = Math.Max(target, redness - 0.5 * dt);
@@ -1558,6 +1562,7 @@ namespace Pistache
                 case "chomp": frame = "chomp"; break;
                 case "land": frame = "land"; break;
                 case "attack": frame = "attack"; break;
+                case "tool": frame = ToolFrame(now, overlays); break;
                 case "snap": frame = "snap"; break;
                 case "gulp": frame = "gulp"; break;
                 case "grumpy": frame = "grumpy"; break;
@@ -1682,7 +1687,7 @@ namespace Pistache
             int fracQ = (int)(frac * 20), redQ = (int)(redness * 20);
 
             var key = new System.Text.StringBuilder(frame).Append('|').Append(scale).Append('|').Append(h0).Append(':').Append(fracQ).Append(':').Append(redQ)
-                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag).Append(halo).Append(S.Tamagotchi ? PetData.Dirt * 2 + (PetData.Neglected ? 1 : 0) : 0).Append((int)(knockZoom * 100)).Append(whiteOut ? "W" + Spr.Stage : "").Append(PetData.Scarf).Append(PetData.Bow).Append(PetData.Outfit).Append(PetData.Mask).Append(NightCap ? "N" : "").Append(headphones ? "H" : "");
+                .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag).Append(halo).Append(S.Tamagotchi ? PetData.Dirt * 2 + (PetData.Neglected ? 1 : 0) : 0).Append((int)(knockZoom * 100)).Append(whiteOut ? "W" + Spr.Stage : "").Append(PetData.Scarf).Append(PetData.Bow).Append(PetData.Outfit).Append(PetData.Mask).Append(NightCap ? "N" : "").Append(headphones ? "H" : "").Append(ToolKey(now));
             foreach (var o in overlays) key.Append(o.Key).Append(o.Value.X).Append(',').Append(o.Value.Y).Append(';');
             foreach (var p in parts) key.Append(p.Kind).Append((int)p.X).Append(',').Append((int)p.Y).Append(';');
             string k = key.ToString();
@@ -1718,6 +1723,7 @@ namespace Pistache
                     if (whiteOut) DrawWhite(g, Spr.Sheets[0], dst, src);
                     else if (grey) DrawGrey(g, Spr.Sheets[h0], dst, src, 0.7f); else g.DrawImage(Spr.Sheets[h0], dst, src, GraphicsUnit.Pixel);
                     if (fracQ > 0 && !whiteOut) DrawAlpha(g, Spr.Sheets[h0 + 1], dst, src, fracQ / 20f);
+                    if (!whiteOut) DrawTint(g, dst, src, now);
                 }
                 if (S.Tamagotchi && !IsCompanion && !whiteOut && (!string.IsNullOrEmpty(PetData.Outfit) || !string.IsNullOrEmpty(PetData.Mask))) g.DrawImage(OutfitLayer(frame, PetData.Outfit ?? "", PetData.Mask ?? ""), dst, new Rectangle(0, 0, 40, 40), GraphicsUnit.Pixel);
                 if (S.Tamagotchi && PetData.Dirt > 0) DrawMud(g, src, PetData.Dirt);
@@ -1735,6 +1741,7 @@ namespace Pistache
                 g.ResetTransform();
                 foreach (var o in overlays) DrawOverlay(g, o.Key, o.Value.X, o.Value.Y);
                 foreach (var p in parts) DrawOverlay(g, p.Kind == "dropf" ? "drop" : p.Kind, (int)p.X, (int)p.Y);
+                ToolDraw(g, now);
                 if (nameTag) DrawNameTag(g);
                 Native.Present(this, bmp, x, y);
             }
