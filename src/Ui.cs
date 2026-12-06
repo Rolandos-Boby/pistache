@@ -160,6 +160,7 @@ namespace Pistache
         PixelShop pshop;
         public void ShowShop() { ShowShop(0); }
         public void ShowShop(int category) { if (pshop == null || pshop.IsDisposed) pshop = new PixelShop(frog, category); else pshop.ShowTab(category); pshop.Show(); pshop.WindowState = FormWindowState.Normal; pshop.Activate(); }
+        public void ShowShopItem(string id) { ShowShop(3); pshop.Offer(id); PixelBase.Front(pshop); }
         PixelBook book;
         public void ShowCarnet() { if (book == null || book.IsDisposed) book = new PixelBook(frog); book.Show(); book.WindowState = FormWindowState.Normal; book.Activate(); }
         public void ShowCustomize(bool first = false) { if (look == null || look.IsDisposed) look = new CustomizeForm(frog, first); look.Show(); look.Activate(); }

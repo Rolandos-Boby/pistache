@@ -255,6 +255,8 @@ namespace Pistache
         //  - you can also put her bed yourself (Care menu): she goes into it for a nap;
         //  - as soon as something happens (Claude works, you click her to open Claude, you send a message), she gets out,
         //    goes to the left side of the bed and pushes it away; listening or watching you type, she stays in bed;
+        //  - Claude working at night (even if it started before): she gets out of bed and works with him; when he is done and
+        //    she has finished her little celebration (30 s of calm), she goes and fetches her bed again;
         //  - right click on the bed: it goes away; you can also take her out of it.
         int bedState; long bedT, nextNightHop; DecoPiece bed; double bedTargetX; bool bedForce, bedPrevBusy; int bedLogged; long lastBedPrompt;
         const int BED_W = 46;
@@ -292,22 +294,24 @@ namespace Pistache
             bool night = IsNight || bedForce;
             if (dragging) { if (bedState >= 1 && bedState <= 5) { bedState = 0; forceSleep = false; } }   // taken out of her routine / her bed
             // something happens: out of bed at once, and push it away (listening / watching you type is fine)
-            else if (bedState >= 3 && bedState <= 5 && bed != null && (asked || toys)) { if (toys) { bedState = 0; forceSleep = false; } else PushBedAway(now); }
+            else if (bedState >= 3 && bedState <= 5 && bed != null && (asked || busyNow || toys)) { if (toys) { bedState = 0; forceSleep = false; } else PushBedAway(now); }
             if (bedState != bedLogged) { Program.Log("bed state " + bedLogged + " -> " + bedState + (bed != null ? " bedX=" + bed.X : " nobed") + " cx=" + CenterX); bedLogged = bedState; }
             switch (bedState)
             {
                 case 0:
-                    if (!night || toys || dragging || !grounded || asked || (busyNow && bed == null) || now - lastActivity < 30000) return;
+                    if (!night || toys || dragging || !grounded || asked || busyNow || now - lastActivity < 30000 || now - claude.LastStopMs < 30000) return;
                     bedJump = false;
                     if (bed != null) { bedTargetX = bed.X; bedState = 4; return; }                // her bed is already there: into it
                     bedState = 1; bedT = now; return;                                               // go and fetch it
                 case 1:   // hop to the right edge and out (and never stuck: after a few seconds she is out anyway)
+                    if (busyNow) { bedState = 0; return; }                                           // Claude started: no bed after all
                     vx = Math.Max(vx, 380);
                     if (CenterX > vs.Right + 25 * scale || now - bedT > 7000) { bedState = 2; bedT = now; px = Math.Max(px, vs.Right + 10); vx = 0; return; }
                     if (grounded && now > nextNightHop) { Hop(300); nextNightHop = now + 480; }
                     return;
                 case 2:   // half a second away, then the bed comes in from the edge, pushed by her
                     {
+                        if (busyNow) { bedState = 0; return; }
                         if (now - bedT < 600) return;
                         var ws = Screen.FromPoint(new Point(vs.Right - 1, Math.Max(vs.Top, Math.Min(vs.Bottom - 1, (int)py)))).WorkingArea;
                         PlaceBed(vs.Right);

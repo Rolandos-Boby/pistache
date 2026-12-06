@@ -86,7 +86,7 @@ namespace Pistache
         long cleanUntil, nextSpark, heartsUntil, nextHeart2; bool preyByUser;
         public int DevStage = -1; int shownStage = -1;     // age shown (dev tool can force one)
         // well-being: drink some water, go to bed
-        bool waterAsk; long nextWater, bedUntil, bedNextAt; int bedLevel;
+        bool waterAsk; long nextWater, bedUntil, bedNextAt, waterAt, bedShownAt; int bedLevel;
         // dev tool overrides
         string devMode, devFrame; long devUntil, devFrameUntil;
         List<KeyValuePair<long, string>> devQueue = new List<KeyValuePair<long, string>>();
@@ -275,8 +275,8 @@ namespace Pistache
                 case "bounce": if (S.Trampoline) { platform = IntPtr.Zero; px = TrampCenterX - (FX + 20) * scale; py = S.TrampY - 260; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
                 case "clean": cleanUntil = now + 2400; break;
                 case "water": waterAsk = true; break;
-                case "bed": bedLevel = 0; bedUntil = now + 6500; break;
-                case "bed2": bedLevel = 1; bedUntil = now + 6500; break;
+                case "bed": bedLevel = 0; bedUntil = now + 4000; break;
+                case "bed2": bedLevel = 1; bedUntil = now + 4000; break;
                 case "dunk": if (S.Hoop) { platform = IntPtr.Zero; px = HX(36) - (FX + 20) * scale; py = HY(31.5) - (FY + 22) * scale - 60 * scale; trampFun = false; angle = 0; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
                 case "bonk": if (S.Hoop) { platform = IntPtr.Zero; px = HX(61.5) - (FX + 20) * scale + 4 * scale; py = HY(31.5) - (FY + 22) * scale - 60 * scale; trampFun = false; angle = 0; vy = 0; vx = 0; grounded = false; thrown = true; fallTopY = py; } break;
                 case "dirty": PetData.Clean = 20; lastKey = ""; break;
@@ -326,7 +326,7 @@ namespace Pistache
                 case "drop": platform = IntPtr.Zero; py -= 300; fallTopY = py; vy = 0; vx = 0; grounded = false; thrown = true; impactVy = 0; throwSpeed = 0; break;
                 case "hang": if (hangPhase == 0) StartHang(now); break;
                 case "tongue": if (tonguePhase == 0) StartTongue(Cursor.Position, false, now); break;
-                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": case "t_ring": case "t_pick2": case "t_drag": case "t_drag2": case "t_giant": case "t_remind": case "t_clip": case "t_folders": case "t_agenda": case "t_quick": case "t_files": case "t_chars": case "t_timering": case "t_snipdemo": case "t_snipset": case "t_ringset": case "t_timer": case "t_postit": case "t_ringall": case "t_agdemo": case "t_agtype": case "t_agpick": case "t_setup": case "t_tuto": case "t_note": case "t_link": ToolDev(k); break;
+                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": case "t_ring": case "t_pick2": case "t_drag": case "t_drag2": case "t_giant": case "t_remind": case "t_clip": case "t_folders": case "t_agenda": case "t_quick": case "t_files": case "t_chars": case "t_timering": case "t_snipdemo": case "t_snipset": case "t_ringset": case "t_timer": case "t_postit": case "t_ringall": case "t_agdemo": case "t_agtype": case "t_agpick": case "t_setup": case "t_tuto": case "t_note": case "t_link": case "t_convert": case "t_conv2": case "t_conv3": case "t_case": ToolDev(k); break;
                 case "idle": cryUntil = clapUntil = seasickUntil = panicUntil = angryUntil = grumpyUntil = laughUntil = joyUntil = doneUntil = danceUntil = happyUntil = 0; forceSleep = false; agitation = 0; redness = 0; cooling = false; break;
             }
         }
@@ -555,7 +555,7 @@ namespace Pistache
             if (!dragging)
             {
                 Wake();
-                if (now - downAt < 600 && (waterAsk || bedUntil > now)) { if (waterAsk) { waterAsk = false; nextWater = now + S.WaterEvery * 60000L; heartsUntil = now + 2000; } bedUntil = 0; happyUntil = now + 1500; Hop(200); return; }
+                if (now - downAt < 600 && (waterAsk || bedUntil > now)) { if (waterAsk) { waterAsk = false; waterAt = 0; nextWater = now + S.WaterEvery * 60000L; heartsUntil = now + 2000; } bedUntil = 0; happyUntil = now + 1500; Hop(200); return; }
                 if (now - downAt < 600 && bedState >= 3 && bedState <= 5) PushBedAway(now);
                 if (now - downAt < 600) { ShowWorkMenu(); joyUntil = 0; danceUntil = 0; }          // her tools: Claude, capture, text, picker…
                 return;
@@ -593,7 +593,7 @@ namespace Pistache
                 string dc = Environment.GetEnvironmentVariable("PISTACHE_DEVCMD");
                 if (!string.IsNullOrEmpty(dc)) foreach (string part in dc.Split(';')) { var kv = part.Split('@'); long at; if (kv.Length == 2 && long.TryParse(kv[1], out at)) devQueue.Add(new KeyValuePair<long, string>(now + at, kv[0])); }
             }
-            for (int qi = devQueue.Count - 1; qi >= 0; qi--) if (now >= devQueue[qi].Key) { string c = devQueue[qi].Value; devQueue.RemoveAt(qi); if (c == "radial") RadialMenu.Toggle(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale); else if (c == "settings") ShowSettings(); else if (c == "workshop") ShowWorkshop(); else if (c == "shop") ShowShop(); else if (c == "shop3") ShowShop(3); else if (c == "carnet") ShowCarnet(); else if (c == "look") ShowCustomize(); else DevTrigger(c); }
+            for (int qi = devQueue.Count - 1; qi >= 0; qi--) if (now >= devQueue[qi].Key) { string c = devQueue[qi].Value; devQueue.RemoveAt(qi); if (c == "radial") RadialMenu.Toggle(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale); else if (c == "settings") ShowSettings(); else if (c == "workshop") ShowWorkshop(); else if (c == "shop") ShowShop(); else if (c == "shop3") ShowShop(3); else if (c == "carnet") ShowCarnet(); else if (c == "look") ShowCustomize(); else if (c == "wardrobe") ShowWardrobe(); else if (c == "wardrobe1") Wardrobe.Open(this, 1); else DevTrigger(c); }
 
             // --- claude events
             if (now - lastRefresh > 400) { lastRefresh = now; claude.Refresh(null); }
@@ -1264,6 +1264,8 @@ namespace Pistache
         }
         public void ShowShop() { ShowShop(0); }
         public void ShowShop(int category) { var m = Main; if (m != null && m.tray != null) m.tray.ShowShop(category); }
+        public void ShowShopItem(string id) { var m = Main; if (m != null && m.tray != null) m.tray.ShowShopItem(id); }
+        public void ShowWardrobe() { Wardrobe.Open(this); }
         public void ShowCarnet() { var m = Main; if (m != null && m.tray != null) m.tray.ShowCarnet(); }
         public void ReloadPet() { SharedPet = Pet.Load(); Spr.ApplyLook(SharedPet); foreach (var f in All) f.Redraw(); }
         public void ShowCustomize() { var m = Main; if (m != null && m.tray != null) m.tray.ShowCustomize(); }
@@ -1403,6 +1405,10 @@ namespace Pistache
                 if (nextWater == 0 || idle > 10 * 60000) nextWater = now + S.WaterEvery * 60000L;     // away from the PC: count again from the return
                 if (!waterAsk && now > nextWater && idle < 60000) { waterAsk = true; lastActivity = now; forceSleep = false; }
             }
+            // the reminder: a big speech bubble, she points at you, and after 4 s it is over (no click needed)
+            if (waterAsk && waterAt == 0) { waterAt = now; ShowWell("ic_glass", "Un verre d'eau ?", "Ça fait " + S.WaterEvery + " min"); }
+            if (waterAsk && now - waterAt > 4000) { waterAsk = false; waterAt = 0; nextWater = now + S.WaterEvery * 60000L; }
+            if (bedUntil > now && bedShownAt < bedUntil - 4500) { bedShownAt = now; ShowWell("ic_duvet", bedLevel > 0 ? "Au lit, vraiment !" : "Au lit !", "Il est " + DateTime.Now.Hour + " h"); }
             if (S.BedOn)
             {
                 var t = DateTime.Now; int h = t.Hour < 6 ? t.Hour + 24 : t.Hour;
@@ -1410,7 +1416,7 @@ namespace Pistache
                 if (!late) bedNextAt = 0;
                 else if (now > bedNextAt && idle < 120000)
                 {
-                    bedLevel = h - S.BedHour; bedUntil = now + 6500; bedNextAt = now + 60 * 60000L; lastActivity = now; forceSleep = false;
+                    bedLevel = h - S.BedHour; bedUntil = now + 4000; bedNextAt = now + 60 * 60000L; lastActivity = now; forceSleep = false;
                 }
             }
             else bedUntil = 0;
@@ -1642,18 +1648,8 @@ namespace Pistache
                         break;
                     }
                 case "joy": frame = "happy_" + ((now / 300) % 2); break;
-                case "water":
-                    frame = (now / 700) % 2 == 0 ? "alert" : "happy_0";
-                    AddBubble(overlays, "ic_water");
-                    break;
-                case "bedtime":
-                    {   // a bit cross, knocks on the glass: bed time!
-                        long ph = (now - modeSince) % 900;
-                        frame = "knock_" + (ph < 260 ? 1 : 0);
-                        knockZoom = ph < 120 ? 0.1f * ph / 120f : (ph < 260 ? 0.1f : 0f);
-                        AddBubble(overlays, "ic_bed");
-                        break;
-                    }
+                case "water": frame = "point_" + ((now / 350) % 2); break;                       // she points at you (the bubble says why)
+                case "bedtime": frame = "pointsleepy_" + ((now / 350) % 2); break;          // redder when it is really late
                 case "shower": frame = "shower_" + ((now / 300) % 2); break;
                 case "sick": frame = "sick_" + breath; break;
                 case "neglected": frame = "tired_" + breath; break;

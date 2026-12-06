@@ -72,23 +72,24 @@ function eye(g,cx,cy,side,lid,look){
       if((up? y+0.5<ccy : y+0.5>ccy) && Math.abs(d-r)<0.55) g[y][x]='o';}
     return;
   }
-  const [lx,ly]=look||[0,0];
-  const ln=Math.hypot(lx,ly)||1, ix=cx+lx/ln*1.05*(lx||ly?1:0), iy=cy+ly/ln*1.05*(lx||ly?1:0), Ri = lid==='scared'? 1.1 : (lid==='wide'? R-1.4 : R-0.45);
+  // frog eyes (validated board 8, C): the whole eye in her eye colour, a slit pupil lying down, no following the mouse.
+  // Under a lid (half closed, tired, angry...) the pupil sits lower so it stays visible.
+  const lidded = lid==='half'||lid==='tired'||lid==='squint'||lid==='angry';
+  const ix=cx, iy=cy+(lidded? R*0.42 : 0), hl=R*0.57;
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
     if(!inE(x,y)) continue; const px=x+0.5,py=y+0.5;
     const edge=!inE(x+1,y)||!inE(x-1,y)||!inE(x,y+1)||!inE(x,y-1);
-    let c='W'; if(py>cy+R*0.5) c='G';
-    if(Math.hypot(px-ix,py-iy)<=Ri){ c='p'; if(lid!=='scared'){ if(py>iy+Ri*0.38) c='A'; if(py>iy+Ri*0.65) c='a'; } }
+    let c= py<cy-R*0.35 ? 'A' : 'a';
+    if(lid==='scared'){ if(Math.hypot(px-ix,py-iy)<=1.2) c='p'; }
+    else { const sx=Math.abs(px-ix), sy=Math.abs(py-iy), w=(lid==='wide'? hl-0.6 : hl); if(sy<=0.9 && sx<=w-(sy>0.5?0.8:0)) c='p'; }
     if(edge) c='o';
     g[y][x]=c;
   }
-  // glints follow the iris
+  // glints: top left, a little one bottom right
   if(lid!=='scared'){
-    const gx=Math.floor(ix-Ri*0.5), gy=Math.floor(iy-Ri*0.5);
-    for(const [dx,dy] of [[0,0],[1,0],[0,1],[1,1]]) if(g[gy+dy][gx+dx]==='p') g[gy+dy][gx+dx]='w';
-    const sx=Math.floor(ix+Ri*0.4), sy=Math.floor(iy+Ri*0.15); if(g[sy][sx]==='p'||g[sy][sx]==='A') g[sy][sx]='w';
-    if(lid==='sparkle'){ // extra twinkles: attentive, interested eyes
-      for(const [ax,ay] of [[-0.55,0.35],[0.5,-0.5]]){ const qx=Math.floor(ix+Ri*ax), qy=Math.floor(iy+Ri*ay); if(g[qy][qx]==='p'||g[qy][qx]==='A'||g[qy][qx]==='a') g[qy][qx]='w'; } }
+    const put=(x,y)=>{x=Math.floor(x);y=Math.floor(y); if(g[y]&&g[y][x]&&g[y][x]!=='o'&&inE(x,y)) g[y][x]='w';};
+    put(cx-R*0.45,cy-R*0.55); put(cx-R*0.45+1,cy-R*0.55); put(cx+R*0.45,cy+R*0.45);
+    if(lid==='sparkle'){ put(cx-R*0.5,cy+R*0.3); put(cx+R*0.35,cy-R*0.5); }
   }
   // lids
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
@@ -159,6 +160,19 @@ function frame(spec){
   return out;
 }
 
+// her right arm raised, pointing out at you (b: 1 px higher, it wags)
+function pointArm(g,b){
+  const L=Array.from({length:H},()=>Array(W).fill('')), sk=PAL.g, hi=PAL.h;
+  const dot=(x,y,r,c)=>{for(let yy=-2;yy<=2;yy++)for(let xx=-2;xx<=2;xx++) if(Math.hypot(xx,yy)<=r+0.2){const X=Math.round(x+xx),Y=Math.round(y+yy); if(L[Y]&&X>=0&&X<W) L[Y][X]=c;}};
+  const sx=CX+P.bw/2-4, sy=P.by+2;                       // shoulder, on her side
+  for(let i=0;i<=10;i++){ const t=i/10; dot(sx+t*(5-b),sy-t*(8+b),1,sk); }      // the arm goes up and out
+  const hx=sx+5.5-b, hy=sy-9-b; dot(hx,hy,1.4,sk);                              // the hand
+  for(let i=1;i<=3;i++){ const Y=Math.round(hy-1-i), X=Math.round(hx+0.3); if(L[Y]) L[Y][X]=sk; }   // the finger, up: "you!"
+  if(L[Math.round(hy)-1]) L[Math.round(hy)-1][Math.round(hx)-1]=hi;
+  const o=g.map(r=>r.slice());
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){ if(L[y][x]) o[y][x]=L[y][x]; else if([[1,0],[-1,0],[0,1],[0,-1]].some(([a,c])=>L[y+c]&&L[y+c][x+a])) o[y][x]=PAL.o; }
+  o.shift=g.shift; return o;
+}
 // lean the upper body sideways (listening / dancing): top rows move up to 2 px
 function shear(g,dir){ const o=g.map((r,y)=>{ const s=dir*Math.floor(Math.max(0,30-y)/11); return r.map((_,x)=>{ const sx=x-s; return sx>=0&&sx<r.length? r[sx] : ''; }); }); o.shift=g.shift; return o; }
 
@@ -221,6 +235,9 @@ for(let n=1;n<=4;n++) frames['eat_'+n]=frame({lid:n>=4?'wide':'sparkle',look:[0,
 frames.chomp=frame({lid:'happy',mouth:'flat',blush:'K',squash:2});
 frames.dance_0=shear(frame({lid:'happy',mouth:'grin',blush:'K'}),-1);
 frames.dance_1=shear(frame({lid:'happy',mouth:'grin',blush:'K',squash:1}),1);
+// she points at you (water / bed time reminders): her right arm up, the finger out
+for(const [k,spec] of [['point',{lid:'sparkle',mouth:'grin',blush:'K'}],['pointsleepy',{lid:'half',mouth:'smile',blush:'K'}]]) for(const b of [0,1]) frames[k+'_'+b]=pointArm(frame(spec),b);
+
 
 // validated expressions (board G) and Tamagotchi faces
 Object.assign(frames, EXPR.make(frame, P, mix));
@@ -293,7 +310,7 @@ if(process.argv[3]==='preview'){
 }
 if(process.argv[3]==='eyes'){
   const pick=(process.argv[4]||'idle_0_0_0,idle_-1_0_0,idle_1_0_0,idle_0_-1_0,idle_0_1_0').split(',');
-  const crop=(g)=>g.slice(4,24).map(r=>r.slice(4,36));
+  const crop=(g)=>process.argv[5]==="full"?g:g.slice(4,24).map(r=>r.slice(4,36));
   const cs=pick.map(n=>crop(frames[n]));
   const pv=cs[0].map((_,y)=>cs.flatMap((c,i)=>i?['',...c[y]]:c[y]));
   fs.writeFileSync(path.join(out,'eyes.png'),png(pv,8,'F4F1EA'));

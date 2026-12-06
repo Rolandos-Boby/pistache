@@ -86,11 +86,25 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - ✅ Menu des outils en cercle autour de la souris, n'importe où : Alt+Maj+Espace (réglable dans Réglages › Outils)
 
 ## Idées à venir
-- Coller en texte brut, majuscules / minuscules sur le texte sélectionné
+- Coller en texte brut
+- 🚧 Demander à Claude : tes propres pré-prompts (titre, texte, icône) en cercle, appliqués au texte sélectionné, à une zone capturée ou au texte lu à l'écran (résumer, corriger, traduire…) — à concevoir ensemble (planche 9)
+- 💭 Mes applis en cercle : pas pour l'instant
 - Rappels récurrents (boire, pause)
 - Rappel depuis un texte sélectionné
 - Capture épinglée au-dessus de tout, fenêtre active toujours au premier plan
 - Bulle du matin avec la journée (tâches + rendez-vous)
+
+## Fait en 0.20.0 : garde-robe, nouveaux yeux, sablier-objet (planche 8)
+- ✅ Nouveaux yeux « pupille de grenouille » : tout l'œil de la couleur choisie, fente horizontale ; plus de suivi de la souris ; paupières à moitié fermées corrigées
+- ✅ La nuit : si Claude se met à travailler pendant qu'elle dort, elle sort du lit, le pousse et travaille ; une fois calme (30 s après la fin) et toujours après l'heure du coucher, elle va rechercher son lit
+- ✅ Rappels eau / coucher : grande bulle de dialogue, elle te montre du doigt ; verre avec paille, lit avec couette ; disparaît seule après 4 s
+- ✅ Cercles des dossiers (Alt+Maj+D) et des fichiers (Alt+Maj+F) : plus de rond blanc, icône seule + nom dans une petite étiquette ; couleur selon le contenu (photos en aperçu qui dépasse, musique violet, vidéos rouge, documents bleu, téléchargements vert, mélange = jaune) ; fichiers : miniature pour les images, PDF rouge, Word bleu, Excel vert…
+- ✅ Le sablier devient un objet : il tombe à côté d'elle, rebondit et se pose sur la barre des tâches ; on le prend, on le lance ; clic = pause ; clic droit = croix dans un rond pendant 1 s, clic dessus = supprimé
+- ✅ Police : @ # & * = _ ' " ; [ ] { } |  $ £ ¥ ~ ^ ² « » ×, ü ö ä ñ á í ó ú ò et les majuscules accentuées
+- ✅ Textes tout prêts (Alt+Maj+X) : nouvelle fenêtre (liste à gauche, une chose par ligne, icônes, couleurs, aperçu de la pastille)
+- ✅ Mon cercle d'outils : on glisse les outils dans le cercle, les autres se poussent ; « En réserve » pour les enlever ; le cercle s'adapte au nombre d'outils
+- ✅ Garde-robe (menu clic droit) séparée de la boutique : onglets Chapeaux / Tenues / Couleurs / Yeux, grande Pistache, clic = porter / enlever, objets pas encore achetés grisés avec leur prix (clic = boutique, déjà essayé) ; la boutique ne fait plus qu'acheter puis propose « Le mettre maintenant ? »
+- ✅ Nouveaux outils du cercle : Majuscules / minuscules (sur le texte sélectionné : MAJUSCULES, minuscules, Chaque Mot, Phrase) et Convertir (longueurs, poids, volumes, vitesses, températures, devises au taux BCE du jour)
 
 ## Fait en 0.19.0 : outils du quotidien
 - ✅ Fichiers récents (Alt+Maj+F) : 4 derniers téléchargements (flèche verte) + derniers fichiers ouverts ; clic = dossier ouvert avec le fichier sélectionné

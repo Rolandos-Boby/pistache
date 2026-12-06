@@ -11,14 +11,15 @@ namespace Pistache
 {
     class RadialMenu : Form
     {
-        class Btn { public string Icon, Label, Badge, Text; public Action Do; public PointF Target; public int Count = -1, Fill = -1; public bool Off, Sub, On, Name; }
+        class Btn { public string Icon, Label, Badge, Text; public Action Do; public PointF Target; public int Count = -1, Fill = -1; public bool Off, Sub, On, Name, Bare; public ContentLook.Look Look; public bool IsFile; }
         // every tool that can be in the ring: id, icon, name (Settings › Outils › Mon cercle d'outils chooses which and in which order)
         public static readonly string[][] ToolDefs = {
-            new[] { "claude", "btn_claude", "Claude" }, new[] { "shot", "tool_cam", "Capture" }, new[] { "text", "tool_text", "Texte de l'écran" },
+            new[] { "claude", "btn_claude", "Claude" }, new[] { "shot", "tool_cam", "Capture" }, new[] { "text", "tool_text", "Texte de l'écran", "Texte" },
             new[] { "pick", "tool_pick", "Pipette" }, new[] { "colors", "tool_swatch", "Couleurs" }, new[] { "remind", "tool_sign", "Rappel" },
-            new[] { "clip", "tool_clip", "Presse-papiers" }, new[] { "folders", "tool_folder", "Dossiers" }, new[] { "files", "tool_files", "Fichiers récents" },
-            new[] { "chars", "tool_chars", "Caractères" }, new[] { "snippets", "tool_snip", "Textes tout prêts" }, new[] { "timer", "tool_timer", "Minuteur" },
-            new[] { "note", "tool_note", "Pense-bête" }, new[] { "agenda", "tool_agenda", "Mes tâches" }, new[] { "keys", "tool_keys", "Raccourcis" } };
+            new[] { "clip", "tool_clip", "Presse-papiers", "Presse-pap." }, new[] { "folders", "tool_folder", "Dossiers" }, new[] { "files", "tool_files", "Fichiers récents", "Fichiers" },
+            new[] { "chars", "tool_chars", "Caractères" }, new[] { "snippets", "tool_snip", "Textes tout prêts", "Textes" }, new[] { "timer", "tool_timer", "Minuteur" },
+            new[] { "note", "tool_note", "Pense-bête" }, new[] { "agenda", "tool_agenda", "Mes tâches" }, new[] { "keys", "tool_keys", "Raccourcis" },
+            new[] { "case", "tool_case", "Majuscules / minuscules", "Maj / min" }, new[] { "convert", "tool_convert", "Convertir" } };
         public static string[] Def(string id) { foreach (var d in ToolDefs) if (d[0] == id) return d; return ToolDefs[0]; }
         public static string[] RingIds(Settings s)
         {
@@ -53,7 +54,8 @@ namespace Pistache
                 case "remind": a = delegate { Close(); fr.ShowReminder(); }; break;
                 case "clip": a = delegate { Close(); FrogForm.Later(80, delegate { ClipForm.Toggle(fr); }); }; break;
                 case "folders": a = delegate { if (around) Go("folders"); else { Close(); fr.ShowFolders(Cursor.Position); } }; break;
-                case "files": case "chars": case "snippets": case "timer":
+                case "convert": a = delegate { Close(); var at = Cursor.Position; FrogForm.Later(80, delegate { ConvertForm.Open(fr, at); }); }; break;
+                case "files": case "chars": case "snippets": case "timer": case "case":
                     a = delegate { if (around) Go(id); else { Close(); FrogForm.Later(60, delegate { ToggleRing(fr, Cursor.Position, fr.Scale, id); }); } }; break;
                 case "note": a = delegate { Close(); NoteForm.Toggle(fr); }; break;
                 case "agenda": a = delegate { Close(); fr.ShowAgenda(); }; break;
@@ -135,7 +137,8 @@ namespace Pistache
                 case "root":
                     if (tama) { Add("m_eat", delegate { Go("eat"); }).Sub = true; Add("m_play", delegate { Go("play"); }).Sub = true; Add("m_care", delegate { Go("care"); }).Sub = true; }
                     else Add("btn_sleep", delegate { frog.ToggleSleep(); Close(); });
-                    Add("m_shop", delegate { Close(); frog.ShowShop(0); });            // the shop: buy, dress up, change her look
+                    Add("m_shop", delegate { Close(); frog.ShowShop(0); });            // the shop: buy
+                    Add("m_dress", delegate { Close(); frog.ShowWardrobe(); });        // the wardrobe: wear what she owns
                     Add("m_gear", delegate { Close(); frog.ShowSettings(); });
                     break;
                 case "eat":
@@ -179,13 +182,13 @@ namespace Pistache
                         if (startLevel != "folders") Add("m_back", delegate { Go("work"); });
                         {   // her captures, always there
                             var fr = frog; var sb = Add("tool_shots", delegate { Close(); try { System.IO.Directory.CreateDirectory(fr.ShotDir()); System.Diagnostics.Process.Start("explorer.exe", "\"" + fr.ShotDir() + "\""); } catch { } });
-                            sb.Label = "Captures"; sb.Name = true;
+                            sb.Label = "Captures"; sb.Name = true; sb.Bare = true;
                         }
                         foreach (var kv in Folders.Top())
                         {
                             string path = kv.Key.Path; var b = Add("tool_folder", delegate { Close(); Folders.Opened(path); });
                             b.Label = System.IO.Path.GetFileName(path); if (string.IsNullOrEmpty(b.Label)) b.Label = path;
-                            b.Badge = kv.Value ? "tool_recent" : "tool_star"; b.Name = true;
+                            b.Badge = kv.Value ? "tool_recent" : "tool_star"; b.Name = true; b.Bare = true; b.Look = ContentLook.Folder(path, Redraw);
                         }
                         break;
                     }
@@ -196,10 +199,17 @@ namespace Pistache
                         foreach (var it in l)
                         {
                             string path = it.Path; var b = Add(RecentFiles.Icon(path), delegate { Close(); RecentFiles.Reveal(path); });
-                            b.Label = System.IO.Path.GetFileName(path); b.Name = true; b.Badge = it.Download ? "tool_dl" : "tool_recent";
+                            b.Label = System.IO.Path.GetFileName(path); b.Name = true; b.Badge = it.Download ? "tool_dl" : "tool_recent"; b.Bare = true; b.IsFile = true; b.Look = ContentLook.File(path, Redraw);
                         }
                         if (l.Count == 0) { var b = Add("tool_file", delegate { Close(); }); b.Off = true; b.Label = "Rien de récent"; b.Name = true; }
                         Folders.ScanAsync();
+                        break;
+                    }
+                case "case":
+                    {   // the selected text, changed and pasted back in place
+                        if (startLevel != "case") Add("m_back", delegate { Go("work"); });
+                        var fr = frog; string[] tx = { "AB", "ab", "Ab", "A." }, lb = { "MAJUSCULES", "minuscules", "Chaque Mot", "Phrase." };
+                        for (int i = 0; i < 4; i++) { int m = i; var b = Add(null, delegate { Close(); TextTools.ChangeCase(fr, m); }); b.Text = tx[i]; b.Label = lb[i]; b.Name = true; }
                         break;
                     }
                 case "chars":
@@ -230,8 +240,8 @@ namespace Pistache
                     }
                 case "dress":
                     Add("m_back", delegate { Go("root"); });
-                    Add("m_dress", delegate { Close(); frog.ShowShop(3); });             // hats and accessories: in the shop
-                    Add("m_palette", delegate { Close(); frog.ShowCustomize(); });
+                    Add("m_dress", delegate { Close(); frog.ShowWardrobe(); });          // what she owns: the wardrobe
+                    Add("m_shop", delegate { Close(); frog.ShowShop(3); });              // more: the shop
                     break;
             }
             int n = btns.Count;
@@ -324,6 +334,7 @@ namespace Pistache
                     var p = Pos(i, now);
                     float k = (float)Math.Max(0, Math.Min(1, (now - openAt) / 200.0 - i * 0.05));
                     float rr = r * (0.45f + 0.55f * k) * (i == hover && !btns[i].Off ? 1.12f : 1f);
+                    if (btns[i].Bare) { DrawBare(g, btns[i], p, k, i == hover); continue; }
                     using (var b = new SolidBrush(Color.FromArgb(50, 0, 0, 0))) g.FillEllipse(b, p.X - rr + s * 0.5f, p.Y - rr + s, rr * 2, rr * 2);
                     Color fill = btns[i].Off ? Color.FromArgb(235, 232, 220) : (btns[i].On ? Color.FromArgb(206, 236, 176) : (i == hover ? Theme.GreenLight : btns[i].Fill >= 0 ? Color.FromArgb(255, (btns[i].Fill >> 16) & 255, (btns[i].Fill >> 8) & 255, btns[i].Fill & 255) : Color.White));
                     using (var b = new SolidBrush(fill)) g.FillEllipse(b, p.X - rr, p.Y - rr, rr * 2, rr * 2);
@@ -371,6 +382,52 @@ namespace Pistache
                 Native.Present(this, bmp, Left, Top);
             }
         }
+        // asked from another thread when a folder's look is ready
+        void Redraw() { try { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)delegate { dirty = true; }); } catch { } }
+        // folders and files: no white disc, just the icon (bigger), in the colour of what it holds; the name sits under it
+        void DrawBare(Graphics g, Btn b, PointF p, float k, bool hot)
+        {
+            float z = Math.Max(1, s * 0.9f * k) * (hot ? 1.15f : 1f);
+            g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+            if (hot) using (var hb = new SolidBrush(Color.FromArgb(70, 255, 255, 255))) g.FillEllipse(hb, p.X - r * 1.1f, p.Y - r * 1.1f, r * 2.2f, r * 2.2f);
+            var lk = b.Look; Rectangle ir;
+            if (b.IsFile && lk != null && lk.Thumb != null)
+            {   // a picture: its thumbnail in a white frame
+                float w = (lk.Thumb.Width + 2) * z * 1.15f, h = (lk.Thumb.Height + 2) * z * 1.15f, x = p.X - w / 2, y = p.Y - h / 2;
+                using (var ob = new SolidBrush(Color.FromArgb(14, 13, 21))) g.FillRectangle(ob, x - z, y - z, w + 2 * z, h + 2 * z);
+                using (var wb = new SolidBrush(Color.White)) g.FillRectangle(wb, x, y, w, h);
+                g.DrawImage(lk.Thumb, new RectangleF(x + z * 1.15f, y + z * 1.15f, lk.Thumb.Width * z * 1.15f, lk.Thumb.Height * z * 1.15f));
+            }
+            else if (b.Icon != null && frog.Spr.Overlays.TryGetValue(b.Icon, out ir))
+            {
+                float w = ir.Width * z * 1.5f, h = ir.Height * z * 1.5f;
+                var ia = new ImageAttributes();
+                if (lk != null)
+                {   // recolour: the folder's yellow, or the file's lines
+                    int c = lk.Color; Color main = Color.FromArgb((c >> 16) & 255, (c >> 8) & 255, c & 255), dark = PixDraw.Dark(main, 72);
+                    var maps = b.IsFile ? new[] { new ColorMap { OldColor = Color.FromArgb(0x8A, 0x87, 0x98), NewColor = main }, new ColorMap { OldColor = Color.FromArgb(0xC9, 0xC4, 0xD6), NewColor = PixDraw.Light(main, 55) } }
+                                        : new[] { new ColorMap { OldColor = Color.FromArgb(0xF7, 0xC9, 0x48), NewColor = main }, new ColorMap { OldColor = Color.FromArgb(0xD9, 0xA4, 0x3A), NewColor = dark } };
+                    ia.SetRemapTable(maps);
+                }
+                float y0 = p.Y - h / 2;
+                if (!b.IsFile && lk != null && lk.Thumb != null)
+                {   // a folder of photos: the first one sticks out of it
+                    float tw = (lk.Thumb.Width + 2) * z, th = (lk.Thumb.Height + 2) * z, tx = p.X - tw / 2, ty = y0 - th * 0.55f;
+                    using (var ob = new SolidBrush(Color.FromArgb(14, 13, 21))) g.FillRectangle(ob, tx - z, ty - z, tw + 2 * z, th + 2 * z);
+                    using (var wb = new SolidBrush(Color.White)) g.FillRectangle(wb, tx, ty, tw, th);
+                    g.DrawImage(lk.Thumb, new RectangleF(tx + z, ty + z, lk.Thumb.Width * z, lk.Thumb.Height * z));
+                }
+                g.DrawImage(frog.Spr.Over, Rectangle.Round(new RectangleF(p.X - w / 2, y0, w, h)), ir.X, ir.Y, ir.Width, ir.Height, GraphicsUnit.Pixel, ia);
+                ia.Dispose();
+            }
+            Rectangle bdr;
+            if (b.Badge != null && k > 0.9f && frog.Spr.Overlays.TryGetValue(b.Badge, out bdr))
+            {
+                float bz = Math.Max(2, s * 0.8f);
+                g.DrawImage(frog.Spr.Over, Rectangle.Round(new RectangleF(p.X + r * 0.55f, p.Y - r * 1.05f, bdr.Width * bz, bdr.Height * bz)), bdr.X, bdr.Y, bdr.Width, bdr.Height, GraphicsUnit.Pixel);
+            }
+            g.PixelOffsetMode = PixelOffsetMode.Default;
+        }
         // a folder's name, always shown under it: 3 words at most, cut if still too long (pixel font)
         void DrawName(Graphics g, PointF p, string name)
         {
@@ -384,7 +441,7 @@ namespace Pistache
             var old = g.SmoothingMode; g.SmoothingMode = SmoothingMode.None;
             using (var b = new SolidBrush(Color.FromArgb(240, 255, 253, 244))) g.FillRectangle(b, x + z, y, w - 2 * z, h);
             using (var b = new SolidBrush(Color.FromArgb(240, 255, 253, 244))) g.FillRectangle(b, x, y + z, w, h - 2 * z);
-            using (var b = new SolidBrush(frog.SkinOf()))
+            using (var b = new SolidBrush(Color.FromArgb(14, 13, 21)))
             {
                 g.FillRectangle(b, x + z, y, w - 2 * z, z); g.FillRectangle(b, x + z, y + h - z, w - 2 * z, z);
                 g.FillRectangle(b, x, y + z, z, h - 2 * z); g.FillRectangle(b, x + w - z, y + z, z, h - 2 * z);

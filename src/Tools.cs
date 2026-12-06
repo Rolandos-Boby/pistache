@@ -569,6 +569,11 @@ namespace Pistache
             if (bubble != null && !bubble.IsDisposed) bubble.Close();
             bubble = new ToolBubble(this, icon, title, sub); bubble.Open();
         }
+        public void ShowWell(string icon, string title, string sub)
+        {
+            if (bubble != null && !bubble.IsDisposed) bubble.Close();
+            bubble = new WellBubble(this, icon, title, sub); bubble.Open();
+        }
         public void ShowTalk(Bitmap thumb, string text, string file)
         {
             if (bubble != null && !bubble.IsDisposed) bubble.Close();
@@ -648,6 +653,10 @@ namespace Pistache
                     RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale, "snippets"); break;
                 case "t_snipset": SnippetsForm.Open(this); break;
                 case "t_ringset": ToolsRingForm.Open(this); break;
+                case "t_convert": ConvertForm.Open(this, new Point(wa.X + 700, wa.Y + 500)); ConvertForm.DevInput("30 cm"); break;
+                case "t_conv2": ConvertForm.DevInput("20 €"); break;
+                case "t_conv3": ConvertForm.DevInput("70 °F"); break;
+                case "t_case": RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale, "case"); break;
                 case "t_timer": TimerForm.Start(this, 1); break;
                 case "t_postit": NoteForm.Toggle(this); break;
                 case "t_ringall": RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale, "work"); break;
@@ -1123,6 +1132,33 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
             int ty = sub != null ? (hu - 20) / 2 : (hu - 8) / 2;
             PixDraw.Text(g, title, x * Z, ty * Z, A(Color.FromArgb(43, 35, 64), a), Z);
             if (sub != null) PixDraw.Text(g, sub, x * Z, (ty + 11) * Z, A(PixDraw.Dark(skin, 70), a), Z);
+        }
+    }
+
+    // the big speech bubble of her reminders (water, bed time): a big icon, two lines; gone by itself after 4 s
+    class WellBubble : NearFrogForm
+    {
+        string icon, title, sub; bool right = true; const int Z = 2, TXU = 14, IZ = 2; int wu, hu, iw;
+        public WellBubble(FrogForm f, string ic, string ti, string su) : base(f)
+        {
+            icon = ic; title = ti ?? ""; sub = su ?? ""; life = 4000;
+            var isz = PixDraw.SpriteSize(f, icon); iw = isz.Width * IZ;
+            wu = Math.Max(60, 6 + iw + 6 + Math.Max(PixDraw.TextW(title), PixDraw.TextW(sub)) + 7);
+            hu = Math.Max(30, isz.Height * IZ + 8);
+            W = wu * Z; H = (hu + 3) * Z;
+        }
+        protected override Point Place(int w, int h) { return TalkBubble.Above(frog, WorkArea(), w, h, TXU * Z, out right); }
+        protected override void OnMouseUp(MouseEventArgs e) { Close(); }
+        protected override void Draw(Graphics g, long now)
+        {
+            float a = Fade(now); g.SmoothingMode = SmoothingMode.None;
+            var skin = frog.SkinOf();
+            PixDraw.Bubble(g, 0, 0, wu, hu, Z, A(skin, a), A(Color.White, a), right ? TXU : wu - TXU, right ? -1 : 1);
+            var isz = PixDraw.SpriteSize(frog, icon);
+            if (a > 0.5f) PixDraw.Sprite(g, frog, icon, 6 * Z, (hu - isz.Height * IZ) / 2 * Z, Z * IZ);
+            int x = 6 + iw + 6, ty = (hu - 20) / 2;
+            PixDraw.Text(g, title, x * Z, ty * Z, A(Color.FromArgb(43, 35, 64), a), Z);
+            PixDraw.Text(g, sub, x * Z, (ty + 11) * Z, A(PixDraw.Dark(skin, 70), a), Z);
         }
     }
 

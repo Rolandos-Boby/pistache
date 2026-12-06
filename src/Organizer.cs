@@ -72,6 +72,7 @@ namespace Pistache
         }
         public static Size SpriteSize(FrogForm f, string key) { Rectangle r; return f.Spr.Overlays.TryGetValue(key, out r) ? r.Size : Size.Empty; }
         public static Color Dark(Color c, int pct) { return Color.FromArgb(c.A, c.R * pct / 100, c.G * pct / 100, c.B * pct / 100); }
+        public static Color Light(Color c, int pct) { return Color.FromArgb(c.A, c.R + (255 - c.R) * pct / 100, c.G + (255 - c.G) * pct / 100, c.B + (255 - c.B) * pct / 100); }
         public static Color Mix(Color a, Color b, double k) { return Color.FromArgb((int)(a.R + (b.R - a.R) * k), (int)(a.G + (b.G - a.G) * k), (int)(a.B + (b.B - a.B) * k)); }
         public static List<string> Wrap(string text, int maxW)
         {
@@ -735,7 +736,9 @@ namespace Pistache
     {
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
         // Ctrl+V once Alt / Shift / Win are released (else it would be Ctrl+Alt+V…)
-        public static void SendPaste()
+        public static void SendPaste() { SendCtrl(0x56, null); }
+        // Ctrl+<key> once Alt / Shift / Win are released, then (optionally) something to do
+        public static void SendCtrl(byte vk, Action after)
         {
             int tries = 0;
             System.Windows.Forms.Timer t = new System.Windows.Forms.Timer { Interval = 30 };
@@ -744,8 +747,9 @@ namespace Pistache
                 bool held = (GetAsyncKeyState(0x12) & 0x8000) != 0 || (GetAsyncKeyState(0x10) & 0x8000) != 0 || (GetAsyncKeyState(0x5B) & 0x8000) != 0 || (GetAsyncKeyState(0x5C) & 0x8000) != 0;
                 if (held && ++tries < 60) return;
                 t.Stop(); t.Dispose();
-                Native.keybd_event(0x11, 0, 0, UIntPtr.Zero); Native.keybd_event(0x56, 0, 0, UIntPtr.Zero);
-                Native.keybd_event(0x56, 0, 2, UIntPtr.Zero); Native.keybd_event(0x11, 0, 2, UIntPtr.Zero);
+                Native.keybd_event(0x11, 0, 0, UIntPtr.Zero); Native.keybd_event(vk, 0, 0, UIntPtr.Zero);
+                Native.keybd_event(vk, 0, 2, UIntPtr.Zero); Native.keybd_event(0x11, 0, 2, UIntPtr.Zero);
+                if (after != null) after();
             };
             t.Start();
         }

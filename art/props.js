@@ -333,3 +333,10 @@ module.exports = P;
   P.cur_open = hand(false);
   P.cur_grab = hand(true);
 })();
+
+// reminder bubbles (board 8): a funny glass with its straw, a bed with its duvet
+P.ic_glass = { pal: { W: 'E8F4FA', B: '6EC1F0', b: '4FA8D8', r: 'E0574A', w: 'FFFFFF', p: '241624', k: 'F0A08C' }, rows: ['..........oo..', '.........oro..', '........oro...', 'ooooooooroooo.', 'oWWWWWWorWWWo.', 'oWWWWWWorWWWo.', 'oBBBBBBrBBBBo.', 'oBwBBBBrBBBBo.', 'oBBpBBBBpBBBo.', 'oBBBBBBBBBBBo.', 'oBkBBppBBkBBo.', 'oBBBBBBBBBBBo.', '.obBBBBBBBBo..', '.obbBBBBBBbo..', '..obbbbbbbo...', '..ooooooooo...'] };
+P.ic_duvet = { pal: { K: 'A0703E', W: 'F7F7F2', B: '6E8FE0', b: '4F6FB8' }, rows: ['..............oooo', '................o.', '...............o..', '..............oooo', 'oo................', 'oKo...............', 'oKooooo...........', 'oKoWWWWoooooooooo.', 'oKoWWWWoBBBBBBBBBo', 'oKoWWWoBBbBBBbBBBo', 'oKoooooBBBBBBBBBBo', 'oKobbbbbbbbbbbbbbo', 'oKoooooooooooooooo', 'oKo............oKo', 'ooo............ooo'] };
+// 0.20.0: new ring tools
+P.tool_case = { pal: { w: "FFFDF4", k: "2B2340", g: "4E9A3C" }, rows: ["oooooooooooo", "owwwwwwwwwwo", "owwkkwwwwwwo", "owkwwkwwwwwo", "owkwwkwgggwo", "owkkkkwwwgwo", "owkwwkwgggwo", "owkwwkwgwgwo", "owwwwwwgggwo", "oooooooooooo"] };
+P.tool_convert = { pal: { g: "4E9A3C", b: "4A7FC0" }, rows: ["......o....", "oooooogo...", "ogggggggo..", "oooooogo...", "....o.o....", "...oboooooo", "..obbbbbbbo", "...oboooooo", "....o......"] };

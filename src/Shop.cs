@@ -102,7 +102,7 @@ namespace Pistache
         List<ShopItem> items; int tab, page;
         long flashAt, shakeAt; string flashId, shakeId; Timer anim;
         Rectangle[] tabRects = new Rectangle[6]; List<KeyValuePair<Rectangle, ShopItem>> cards = new List<KeyValuePair<Rectangle, ShopItem>>();
-        string openGroup; ShopItem pendingBuy; bool pendingDraft; Rectangle yesRect, noRect;
+        string openGroup; ShopItem pendingBuy; bool pendingDraft, pendingWear; Rectangle yesRect, noRect, wardRect;
         Rectangle prevRect, nextRect, closeRect = new Rectangle(W - 17, 6, 12, 12), minRect = new Rectangle(W - 31, 6, 12, 12);
         public PixelShop(FrogForm f, int category) : base(f, 236, 170)
         { tab = Math.Max(0, Math.Min(4, category));
@@ -116,6 +116,15 @@ namespace Pistache
             anim.Start();
         }
         public void ShowTab(int category) { tab = Math.Max(0, Math.Min(4, category)); page = 0; openGroup = null; ResetDraft(); Invalidate(); }
+        // from the wardrobe: a locked thing, already tried on, ready to buy
+        public void Offer(string id)
+        {
+            var it = items.Find(i => i.Id == id); if (it == null) return;
+            tab = it.Cat; openGroup = null; pendingBuy = null; pendingDraft = pendingWear = false; ResetDraft();
+            string[] slots = tab == 4 ? FitStyle : FitHabits; fitSub = Math.Max(0, Array.IndexOf(slots, it.Slot));
+            var list = items.FindAll(i => i.Slot == it.Slot && i.Cat == tab); fitPage = Math.Max(0, list.IndexOf(it)) / (tab == 4 ? 6 : 9);
+            if (draft.ContainsKey(it.Slot)) draft[it.Slot] = it.Value; Invalidate();
+        }
         protected override void OnFormClosed(FormClosedEventArgs e) { anim.Stop(); base.OnFormClosed(e); }
 
         // ------------------------------------------------------------ state of an item
@@ -234,6 +243,12 @@ namespace Pistache
             if (p.Coins < total) { shakeId = "total"; shakeAt = now; return; }
             p.Coins -= total;
             foreach (var kv in draft) { var it = ItemFor(kv.Key, kv.Value); if (it != null && !Owned(it)) p.Add("own:" + it.Id, 1); }
+            p.Save(); flashId = "total"; flashAt = now;
+            pendingWear = true;      // "Le mettre maintenant ?"
+        }
+        void WearDraft()
+        {
+            var p = frog.PetData; long now = Program.NowMs();
             frog.S.Hat = draft["hat"]; frog.S.Save();
             p.Glasses = draft["glasses"]; p.Scarf = draft["scarf"]; p.Bow = draft["bow"]; p.Outfit = draft["outfit"]; p.Mask = draft["mask"];
             p.Skin = int.Parse(draft["skin"]); p.Pattern = int.Parse(draft["pattern"]); p.PatternColor = int.Parse(draft["patcolor"]); p.Eyes = int.Parse(draft["eyes"]); p.Belly = int.Parse(draft["belly"]);
@@ -255,12 +270,21 @@ namespace Pistache
             string tt = total.ToString();
             PText("TOTAL", 8, 147, 0x34332C, 0); PIcon("coin", 46, 150, 6, 6, false); PText(tt, 51, 147, red ? 0xD8343F : 0x34332C, 0);
             bool changed = DraftChanged();
+            if (total == 0)
+            {   // nothing to buy here: what she owns is worn from the wardrobe
+                cancelRect = validRect = Rectangle.Empty; wardRect = new Rectangle(4, 156, 89, 12);
+                Box(wardRect.X, wardRect.Y, wardRect.Width, wardRect.Height, 0x7BC043, 0x2F6B3A, 2); PText("GARDE-ROBE", wardRect.X + (89 - TextW("GARDE-ROBE")) / 2, wardRect.Y + 3, 0xFFFFFF, 0);
+            }
+            else
+            {
+            wardRect = Rectangle.Empty;
             cancelRect = new Rectangle(4, 156, 44, 12); validRect = new Rectangle(49, 156, 44, 12);
             Box(cancelRect.X, cancelRect.Y, cancelRect.Width, cancelRect.Height, 0xE9E0BE, 0xC9BC8E, 2); PText("ANNULER", cancelRect.X + 1, cancelRect.Y + 3, 0x8A7E5A, 0);
             bool flash = flashId == "total" && now - flashAt < 400;
             bool pulse = changed && (now / 400) % 2 == 0;
             Box(validRect.X, validRect.Y, validRect.Width, validRect.Height, changed ? (flash ? 0x4E9A3C : pulse ? 0x9BD36A : 0x7BC043) : 0xB9B39C, changed ? 0x2F6B3A : 0xA8A08A, 2);
-            PText(total > 0 ? "ACHETER" : "VALIDER", validRect.X + (total > 0 ? 0 : 0) + 1, validRect.Y + 3, 0xFFFFFF, 0);
+            PText("ACHETER", validRect.X + 1, validRect.Y + 3, 0xFFFFFF, 0);
+            }
             // sub-shelves
             string[] slots = style ? FitStyle : FitHabits;
             for (int i = 0; i < 6; i++) subRects[i] = Rectangle.Empty;
@@ -329,8 +353,9 @@ namespace Pistache
             for (int i = 0; i < slots.Length; i++) if (subRects[i].Contains(pt)) { fitSub = i; fitPage = 0; return true; }
             if (fPrevRect.Contains(pt) && fitPage > 0) { fitPage--; return true; }
             if (fNextRect.Contains(pt)) { fitPage++; return true; }
+            if (wardRect.Contains(pt)) { Wardrobe.Open(frog, tab == 4 ? 2 : 0); return true; }
             if (cancelRect.Contains(pt)) { ResetDraft(); return true; }
-            if (validRect.Contains(pt)) { if (DraftChanged()) { if (DraftTotal() > 0) { pendingDraft = true; pendingBuy = null; } else Validate(); } return true; }
+            if (validRect.Contains(pt)) { if (DraftTotal() > 0) { pendingDraft = true; pendingBuy = null; } return true; }
             foreach (var c in cells) if (c.Key.Contains(pt)) { draft[c.Value.Slot] = c.Value.Value; return true; }
             return false;
         }
@@ -346,9 +371,10 @@ namespace Pistache
             var pt = new Point(e.X / S, e.Y / S);
             if (closeRect.Contains(pt)) { Close(); return; }
             if (minRect.Contains(pt)) { WindowState = FormWindowState.Minimized; return; }
-            if (pendingBuy != null || pendingDraft)
+            if (pendingBuy != null || pendingDraft || pendingWear)
             {   // the little confirmation
-                if (yesRect.Contains(pt)) { if (pendingDraft) { pendingDraft = false; Validate(); } else { var it = pendingBuy; pendingBuy = null; DoPick(it); } }
+                if (pendingWear) { pendingWear = false; if (yesRect.Contains(pt)) WearDraft(); else ResetDraft(); }
+                else if (yesRect.Contains(pt)) { if (pendingDraft) { pendingDraft = false; Validate(); } else { var it = pendingBuy; pendingBuy = null; DoPick(it); } }
                 else { pendingBuy = null; pendingDraft = false; }
                 Invalidate(); return;
             }
@@ -388,7 +414,7 @@ namespace Pistache
                 PText(Catalog.Cats[i], x + (37 - TextW(Catalog.Cats[i])) / 2, 38, sel ? 0x2F6B3A : 0x8A7E5A, 0);
             }
             if (tab == 3 || tab == 4) PaintFitting(p, now); else PaintCards(p, now);
-            if (pendingBuy != null || pendingDraft) PaintConfirm(p);
+            if (pendingBuy != null || pendingDraft || pendingWear) PaintConfirm(p);
             Blit(e);
         }
         // "Acheter … ?" with the price, Oui / Non
@@ -397,6 +423,15 @@ namespace Pistache
             for (int i = 0; i < px.Length; i++) if (i / pw > 22) { int c = px[i] & 0xFFFFFF; int r = (c >> 16) * 3 / 5, g = ((c >> 8) & 255) * 3 / 5, b = (c & 255) * 3 / 5; px[i] = Rgb((r << 16) | (g << 8) | b); }
             int bw = 150, bh = 62, bx = (pw - bw) / 2, by = 60;
             Box(bx, by, bw, bh, 0xFFFDF4, 0x2F6B3A, 4);
+            if (pendingWear)
+            {
+                PText("C'EST À TOI !", bx + (bw - TextW("C'EST À TOI !")) / 2, by + 9, 0x2F6B3A, 0);
+                PText("LE METTRE MAINTENANT ?", bx + (bw - TextW("LE METTRE MAINTENANT ?")) / 2, by + 23, 0x34332C, 0);
+                noRect = new Rectangle(bx + 12, by + 44, 58, 12); yesRect = new Rectangle(bx + bw - 68, by + 44, 50, 12);
+                Box(noRect.X, noRect.Y, noRect.Width, noRect.Height, 0xE9E0BE, 0xC9BC8E, 2); PText("PLUS TARD", noRect.X + (58 - TextW("PLUS TARD")) / 2, noRect.Y + 3, 0x8A7E5A, 0);
+                Box(yesRect.X, yesRect.Y, yesRect.Width, yesRect.Height, 0x7BC043, 0x4E9A3C, 2); PText("OUI", yesRect.X + (50 - TextW("OUI")) / 2, yesRect.Y + 3, 0xFFFFFF, 0);
+                return;
+            }
             string name = pendingDraft ? "CES ARTICLES" : pendingBuy.Name; if (name.Length > 16) name = name.Substring(0, 16);
             int price = pendingDraft ? DraftTotal() : pendingBuy.Price;
             PText("ACHETER", bx + (bw - TextW("ACHETER")) / 2, by + 7, 0x34332C, 0);

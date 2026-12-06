@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.19.0** (décembre 2026).
+Version actuelle : **0.20.0** (décembre 2026).
 
 ---
 
@@ -115,7 +115,7 @@ Version actuelle : **0.19.0** (décembre 2026).
 | `src/Ui.cs` | Thème, contrôles « mignons », icône de notification, menu popup, choix du chapeau. |
 | `src/Settings.cs` | Fenêtre Réglages en pixel art (PixelSettings). |
 | `src/Organizer.cs` | Rappels, Mes tâches (bulle `AgendaForm`, analyseur `NlDate`), agenda GitHub (`GitSync`), presse-papiers, dossiers récents. |
-| `src/Quick.cs` | Outils rapides : fichiers récents, caractères et textes tout prêts (`Typer`, `Snippets`), minuteur sablier, pense-bête, fenêtres `ToolsRingForm` et `SnippetsForm`. |
+| `src/Quick.cs` | Outils rapides : fichiers récents, couleur / aperçu selon le contenu (`ContentLook`), caractères et textes tout prêts (`Typer`, `Snippets`), sablier-objet (`TimerForm`), pense-bête, fenêtres `ToolsRingForm` (glisser-déposer) et `SnippetsForm`. |
 | `src/Services.cs` | Réglages (`settings.ini`), lancement avec Windows, raccourcis, connexion des hooks Claude, mises à jour. |
 | `setup/Setup.cs` | Installateur graphique (contient `Pistache.exe` en ressource). |
 | `assets/app.manifest` | Manifeste Windows des deux .exe (asInvoker + Windows 10/11 déclaré : pas d’Assistant Compatibilité des programmes). |
@@ -128,7 +128,9 @@ Version actuelle : **0.19.0** (décembre 2026).
 | `src/PixelUi.cs` | Base des fenêtres pixel art (police, cadres, boutons réduire / fermer, glisser). |
 | `src/Book.cs` | Fiche de Pistache (santé, souvenirs, badges) en pixel art. |
 | `src/Tub.cs` | Bassine d'eau. |
-| `src/Shop.cs` | Boutique en pixel art (police en pixels, rayons, achat = porter). |
+| `src/Shop.cs` | Boutique en pixel art (rayons, cabine d'essayage ; acheter puis « Le mettre maintenant ? »). |
+| `src/Wardrobe.cs` | Garde-robe : porter ce qu'elle possède (Chapeaux, Tenues, Couleurs, Yeux) ; un objet verrouillé ouvre la boutique avec l'objet essayé (`PixelShop.Offer`). |
+| `src/Convert.cs` | Outils Majuscules / minuscules (`TextTools`, Ctrl+C puis Ctrl+V) et Convertir (`UnitConv`, `Rates`, fenêtre `ConvertForm`). |
 | `art/expressions.js` | Expressions ajoutées (toc toc, pleure, applaudit, yeux de chiot, mal de mer, fatiguée, douche, malade, toute propre). |
 | `art/proposals*.js` → `proposals/` (planches 1, 2, 3) | Planches de propositions visuelles envoyées pour validation (croissance, peaux, motifs, jouets, derniers âges…). |
 | `assets/` | Images générées (embarquées dans l'exe). Ne pas modifier à la main : relancer `build.ps1`. |
@@ -179,6 +181,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
+- 0.20.0 : yeux « pupille de grenouille », sortie du lit quand Claude travaille la nuit, rappels en grande bulle (elle te montre du doigt), cercles dossiers / fichiers colorés selon le contenu (`ContentLook`), sablier-objet avec physique, police complétée, nouvelles fenêtres Textes tout prêts et Mon cercle d'outils (glisser-déposer), garde-robe (`Wardrobe.cs`) séparée de la boutique, outils Majuscules / minuscules et Convertir (`Convert.cs`, taux BCE via frankfurter mis en cache dans `taux.txt`).
 - 0.19.0 : fichiers récents, dossier Captures, caractères spéciaux, minuteur sablier, textes tout prêts, cercle d'outils personnalisable, pense-bête, Mes tâches en bulle de BD (Quick.cs).
 - 0.18.2 : nouvelle fenêtre Mes tâches (saisie en français naturel avec aperçu, liste par jour, calendrier à la demande ; classe NlDate dans Organizer.cs).
 - 0.18.1 : désinstallation propre (accents, plus d’Assistant Compatibilité), installateur avec barre de progression qui se ferme seul, barre de progression pour GitHub, géante plus dure à déclencher, noms des dossiers visibles, menu autour de la souris qui se ferme au clic dehors.
