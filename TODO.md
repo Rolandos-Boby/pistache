@@ -3,6 +3,14 @@
 Liste vivante des idées validées, des réglages à affiner et des sujets à reprendre plus tard.
 Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 
+## ⏸️ En pause (6 décembre 2026) : où reprendre
+- Dernière version publiée : **0.20.0** (tout est sur GitHub, release avec Pistache.exe et PistacheSetup.exe)
+- En attente de ta réponse : planche 9 (`proposals/propositions9.html`)
+  - « Demander à Claude » : choix de la façon de parler à Claude (A : `claude -p` conseillé ; B : ouvrir l’appli ; C : clé API), raccourci Alt+Maj+A ?, Corriger / Traduire en remplacement direct ou en bulle ?, demandes de départ
+  - Icône du rappel « Au lit » : A lit + couette (actuel), B oreiller, C elle sous la couette, D bonnet de nuit, E réveil épuisé
+- À vérifier en vrai (pas testable sans taper à ta place) : l’outil Majuscules / minuscules sur un texte sélectionné ; clic sur un objet grisé de la garde-robe → boutique avec l’objet essayé
+- Si « Demander à Claude » est choisi en A : vérifier d’abord que `claude -p` sait lire l’image d’une zone capturée
+
 ## Tamagotchi (v0.8.0)
 - ✅ Jauges : bonheur, énergie, faim, propreté (visibles seulement avec le menu clic droit, panneau à gauche ou à droite selon la place)
 - ✅ Les jauges ne baissent pas quand le PC est éteint (seulement quand Pistache tourne)
