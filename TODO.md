@@ -3,14 +3,16 @@
 Liste vivante des idées validées, des réglages à affiner et des sujets à reprendre plus tard.
 Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 
-## ⏸️ En pause (6 décembre 2026) : où reprendre
-- Dernière version publiée : **0.20.0** (tout est sur GitHub, release avec Pistache.exe et PistacheSetup.exe)
-- En attente de ta réponse : planche 9 (`proposals/propositions9.html`)
-  - « Demander à Claude » : choix de la façon de parler à Claude (A : `claude -p` conseillé ; B : ouvrir l’appli ; C : clé API), raccourci Alt+Maj+A ?, Corriger / Traduire en remplacement direct ou en bulle ?, demandes de départ
-  - Icône du rappel « Au lit » : A lit + couette (actuel), B oreiller, C elle sous la couette, D bonnet de nuit, E réveil épuisé
-- À vérifier en vrai (pas testable sans taper à ta place) : l’outil Majuscules / minuscules sur un texte sélectionné ; clic sur un objet grisé de la garde-robe → boutique avec l’objet essayé
-- Si « Demander à Claude » est choisi en A : vérifier d’abord que `claude -p` sait lire l’image d’une zone capturée
-
+## ⏸️ En pause : où reprendre (mis à jour le 8 décembre 2026)
+- Dernière version publiée : **0.20.0** (tout est sur GitHub)
+- Validé (planche 9) : « Demander à Claude » (déroulé, fenêtre « Mes demandes à Claude », réponse dans une bulle) ; icône du lit A (lit + couette, déjà en place)
+- En attente de ta réponse : **planche 10** (`proposals/propositions10.html`)
+  - Demander à Claude v2 : une seule touche, elle devine ce que tu montres (texte, lien, fichier, rien → zone) + bouton « Demander à Claude » dans la bulle de capture ; réponse avec « Continuer avec Claude » en grand (on continue dans la bulle), Copier, Remplacer, appli Claude en petit
+  - Un seul **Dressing** (tes affaires + celles à acheter, essai sur elle, bouton Acheter sous elle, filtres Tout / À moi / À acheter) ; la boutique ne garde que Manger, Jouer, Soins
+  - **Réglages** en 6 onglets (Pistache, Prendre soin, Pour toi, Outils, Claude, Système) avec des parties qui se déplient
+  - Menus : noms sous les bulles du clic droit ; menu de l'icône avec Mes tâches et Pause 1 h
+  - Questions : 6 onglets ok ? Mes tâches dans le clic droit sans Tamagotchi ? petite promo ? pause 1 h ?
+- À vérifier en vrai : outil Majuscules / minuscules ; garde-robe → boutique (sera remplacé par le Dressing unique)
 ## Tamagotchi (v0.8.0)
 - ✅ Jauges : bonheur, énergie, faim, propreté (visibles seulement avec le menu clic droit, panneau à gauche ou à droite selon la place)
 - ✅ Les jauges ne baissent pas quand le PC est éteint (seulement quand Pistache tourne)
