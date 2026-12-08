@@ -26,8 +26,8 @@ namespace Pistache
         public long LastUpdateCheck;
         public bool Trampoline, Hoop, HoopRight = true;
         public int TrampX, TrampY, HoopX, HoopY, TrampSize, HoopSize;
-        public bool DevInfinite, Tub; public int DevCoinsBackup, TubX, TubY;
-        public string HotShot = "Alt+Shift+S", HotPick = "Alt+Shift+C", HotText = "Alt+Shift+T", HotColors = "none", HotMenu = "Alt+Shift+Space", HotClip = "Alt+Shift+V", HotRemind = "Alt+Shift+A", HotFolders = "Alt+Shift+D", HotFiles = "Alt+Shift+F", HotChars = "Alt+Shift+E", HotSnip = "Alt+Shift+X", HotTimer = "Alt+Shift+M", RingTools = "", AgendaMode = "", AgendaRepo = "", ColorFormat = "hex", RecentColors = "", ShotDir = "";
+        public bool DevInfinite, Tub, AskInRing; public int DevCoinsBackup, TubX, TubY;
+        public string HotShot = "Alt+Shift+S", HotPick = "Alt+Shift+C", HotText = "Alt+Shift+T", HotColors = "none", HotMenu = "Alt+Shift+Space", HotClip = "Alt+Shift+V", HotRemind = "Alt+Shift+A", HotFolders = "Alt+Shift+D", HotFiles = "Alt+Shift+F", HotChars = "Alt+Shift+E", HotSnip = "Alt+Shift+X", HotTimer = "Alt+Shift+M", HotAsk = "Alt+Shift+Q", RingTools = "", AgendaMode = "", AgendaRepo = "", ColorFormat = "hex", RecentColors = "", ShotDir = "";
         public bool WaterOn = true, BedOn = true; public int WaterEvery = 45, BedHour = 22, Lifespan = 7;   // minutes, hour (24 = midnight…), days
 
         static string FilePath { get { return Path.Combine(Program.DataDir, "settings.ini"); } }
@@ -93,7 +93,9 @@ namespace Pistache
                         case "hotChars": s.HotChars = v; break;
                         case "hotSnip": s.HotSnip = v; break;
                         case "hotTimer": s.HotTimer = v; break;
+                        case "hotAsk": s.HotAsk = v; break;
                         case "ringTools": s.RingTools = v; break;
+                        case "askInRing": s.AskInRing = v == "1"; break;
                         case "agendaMode": s.AgendaMode = v; break;
                         case "agendaRepo": s.AgendaRepo = v; break;
                         case "colorFormat": s.ColorFormat = v == "rgb" || v == "hsl" ? v : "hex"; break;
@@ -132,7 +134,7 @@ namespace Pistache
                 sb.Append("hoop=").Append(Hoop ? 1 : 0).Append("\r\n").Append("hoopRight=").Append(HoopRight ? 1 : 0).Append("\r\n").Append("hoopX=").Append(HoopX).Append("\r\n").Append("hoopY=").Append(HoopY).Append("\r\n");
                 sb.Append("waterOn=").Append(WaterOn ? 1 : 0).Append("\r\n").Append("bedOn=").Append(BedOn ? 1 : 0).Append("\r\n").Append("waterEvery=").Append(WaterEvery).Append("\r\n").Append("bedHour=").Append(BedHour).Append("\r\n").Append("lifespan=").Append(Lifespan).Append("\r\n");
                 sb.Append("tub=").Append(Tub ? 1 : 0).Append("\r\n").Append("tubX=").Append(TubX).Append("\r\n").Append("tubY=").Append(TubY).Append("\r\n").Append("devInfinite=").Append(DevInfinite ? 1 : 0).Append("\r\n").Append("devCoinsBackup=").Append(DevCoinsBackup).Append("\r\n");
-                sb.Append("hotShot=").Append(HotShot).Append("\r\n").Append("hotPick=").Append(HotPick).Append("\r\n").Append("hotText=").Append(HotText).Append("\r\n").Append("hotColors=").Append(HotColors).Append("\r\n").Append("hotMenu=").Append(HotMenu).Append("\r\n").Append("hotClip=").Append(HotClip).Append("\r\n").Append("hotRemind=").Append(HotRemind).Append("\r\n").Append("hotFolders=").Append(HotFolders).Append("\r\n").Append("hotFiles=").Append(HotFiles).Append("\r\n").Append("hotChars=").Append(HotChars).Append("\r\n").Append("hotSnip=").Append(HotSnip).Append("\r\n").Append("hotTimer=").Append(HotTimer).Append("\r\n").Append("ringTools=").Append(RingTools).Append("\r\n").Append("agendaMode=").Append(AgendaMode).Append("\r\n").Append("agendaRepo=").Append(AgendaRepo).Append("\r\n");
+                sb.Append("hotShot=").Append(HotShot).Append("\r\n").Append("hotPick=").Append(HotPick).Append("\r\n").Append("hotText=").Append(HotText).Append("\r\n").Append("hotColors=").Append(HotColors).Append("\r\n").Append("hotMenu=").Append(HotMenu).Append("\r\n").Append("hotClip=").Append(HotClip).Append("\r\n").Append("hotRemind=").Append(HotRemind).Append("\r\n").Append("hotFolders=").Append(HotFolders).Append("\r\n").Append("hotFiles=").Append(HotFiles).Append("\r\n").Append("hotChars=").Append(HotChars).Append("\r\n").Append("hotSnip=").Append(HotSnip).Append("\r\n").Append("hotTimer=").Append(HotTimer).Append("\r\n").Append("hotAsk=").Append(HotAsk).Append("\r\n").Append("askInRing=").Append(AskInRing ? 1 : 0).Append("\r\n").Append("ringTools=").Append(RingTools).Append("\r\n").Append("agendaMode=").Append(AgendaMode).Append("\r\n").Append("agendaRepo=").Append(AgendaRepo).Append("\r\n");
                 sb.Append("colorFormat=").Append(ColorFormat).Append("\r\n").Append("recentColors=").Append(RecentColors).Append("\r\n").Append("shotDir=").Append(ShotDir).Append("\r\n");
                 sb.Append("trampSize=").Append(TrampSize).Append("\r\n").Append("hoopSize=").Append(HoopSize).Append("\r\n");
                 File.WriteAllText(FilePath, sb.ToString());

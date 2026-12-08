@@ -98,14 +98,14 @@ namespace Pistache
 
     class PixelShop : PixelBase
     {
-        const int W = 236, H = 170;
+        const int W = 236, H = 170, ShopShelves = 3;
         List<ShopItem> items; int tab, page;
         long flashAt, shakeAt; string flashId, shakeId; Timer anim;
         Rectangle[] tabRects = new Rectangle[6]; List<KeyValuePair<Rectangle, ShopItem>> cards = new List<KeyValuePair<Rectangle, ShopItem>>();
         string openGroup; ShopItem pendingBuy; bool pendingDraft, pendingWear; Rectangle yesRect, noRect, wardRect;
         Rectangle prevRect, nextRect, closeRect = new Rectangle(W - 17, 6, 12, 12), minRect = new Rectangle(W - 31, 6, 12, 12);
         public PixelShop(FrogForm f, int category) : base(f, 236, 170)
-        { tab = Math.Max(0, Math.Min(4, category));
+        { tab = Math.Max(0, Math.Min(2, category));
             items = Catalog.All(f.Spr);
             Text = "Boutique"; Icon = f.AppIcon;
             FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; ShowInTaskbar = true; KeyPreview = true;
@@ -115,7 +115,7 @@ namespace Pistache
             anim = new Timer { Interval = 40 }; anim.Tick += delegate { if (Program.NowMs() - Math.Max(flashAt, shakeAt) < 500 || ((tab == 3 || tab == 4) && DraftChanged() && Program.NowMs() % 400 < 45)) Invalidate(); };
             anim.Start();
         }
-        public void ShowTab(int category) { tab = Math.Max(0, Math.Min(4, category)); page = 0; openGroup = null; ResetDraft(); Invalidate(); }
+        public void ShowTab(int category) { tab = Math.Max(0, Math.Min(2, category)); page = 0; openGroup = null; ResetDraft(); Invalidate(); }
         // from the wardrobe: a locked thing, already tried on, ready to buy
         public void Offer(string id)
         {
@@ -378,7 +378,7 @@ namespace Pistache
                 else { pendingBuy = null; pendingDraft = false; }
                 Invalidate(); return;
             }
-            for (int i = 0; i < Catalog.Cats.Length; i++) if (tabRects[i].Contains(pt)) { tab = i; page = 0; openGroup = null; fitSub = 0; fitPage = 0; Invalidate(); return; }
+            for (int i = 0; i < ShopShelves; i++) if (tabRects[i].Contains(pt)) { tab = i; page = 0; openGroup = null; fitSub = 0; fitPage = 0; Invalidate(); return; }
             if ((tab == 3 || tab == 4) && ClickFitting(pt)) { Invalidate(); return; }
             if (prevRect.Contains(pt) && page > 0) { page--; Invalidate(); return; }
             if (nextRect.Contains(pt)) { page++; Invalidate(); return; }
@@ -405,13 +405,13 @@ namespace Pistache
             string coins = p.Coins.ToString();
             PIcon("coin", W - 44 - TextW(coins) - 8, 11, 10, 10, false); PText(coins, W - 42 - TextW(coins), 8, 0xFFFFFF, 0x2F6B3A);
             HeaderButtons(closeRect, minRect);
-            // shelves
-            for (int i = 0; i < Catalog.Cats.Length; i++)
+            // shelves: eat, play, care (clothes and colours are in the dressing room)
+            for (int i = 0; i < ShopShelves; i++)
             {
-                int x = 6 + i * 38; bool sel = i == tab; tabRects[i] = new Rectangle(x, 25, 37, 22);
-                Box(x, 25, 37, 22, sel ? 0xFFFDF4 : 0xE9E0BE, sel ? 0x7BC043 : 0xC9BC8E, 2);
-                PIcon(Catalog.CatIcons[i], x + 18, 31, 20, 10, false);
-                PText(Catalog.Cats[i], x + (37 - TextW(Catalog.Cats[i])) / 2, 38, sel ? 0x2F6B3A : 0x8A7E5A, 0);
+                int x = 6 + i * 75; bool sel = i == tab; tabRects[i] = new Rectangle(x, 25, 74, 22);
+                Box(x, 25, 74, 22, sel ? 0xFFFDF4 : 0xE9E0BE, sel ? 0x7BC043 : 0xC9BC8E, 2);
+                PIcon(Catalog.CatIcons[i], x + 37, 31, 20, 10, false);
+                PText(Catalog.Cats[i], x + (74 - TextW(Catalog.Cats[i])) / 2, 38, sel ? 0x2F6B3A : 0x8A7E5A, 0);
             }
             if (tab == 3 || tab == 4) PaintFitting(p, now); else PaintCards(p, now);
             if (pendingBuy != null || pendingDraft || pendingWear) PaintConfirm(p);

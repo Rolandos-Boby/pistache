@@ -3,16 +3,24 @@
 Liste vivante des idées validées, des réglages à affiner et des sujets à reprendre plus tard.
 Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 
-## ⏸️ En pause : où reprendre (mis à jour le 8 décembre 2026)
-- Dernière version publiée : **0.20.0** (tout est sur GitHub)
-- Validé (planche 9) : « Demander à Claude » (déroulé, fenêtre « Mes demandes à Claude », réponse dans une bulle) ; icône du lit A (lit + couette, déjà en place)
-- En attente de ta réponse : **planche 10** (`proposals/propositions10.html`)
-  - Demander à Claude v2 : une seule touche, elle devine ce que tu montres (texte, lien, fichier, rien → zone) + bouton « Demander à Claude » dans la bulle de capture ; réponse avec « Continuer avec Claude » en grand (on continue dans la bulle), Copier, Remplacer, appli Claude en petit
-  - Un seul **Dressing** (tes affaires + celles à acheter, essai sur elle, bouton Acheter sous elle, filtres Tout / À moi / À acheter) ; la boutique ne garde que Manger, Jouer, Soins
-  - **Réglages** en 6 onglets (Pistache, Prendre soin, Pour toi, Outils, Claude, Système) avec des parties qui se déplient
-  - Menus : noms sous les bulles du clic droit ; menu de l'icône avec Mes tâches et Pause 1 h
-  - Questions : 6 onglets ok ? Mes tâches dans le clic droit sans Tamagotchi ? petite promo ? pause 1 h ?
-- À vérifier en vrai : outil Majuscules / minuscules ; garde-robe → boutique (sera remplacé par le Dressing unique)
+## ⏸️ Où reprendre (mis à jour le 8 décembre 2026)
+- Dernière version publiée : **0.21.0** (tout est sur GitHub)
+- Planche 10 faite (points 1 et 2 validés, menus « je te fais confiance »)
+- À faire une seule fois : connecter Claude Code (Réglages › Claude › « Me connecter », puis taper /login) pour que « Demander à Claude » réponde
+- À vérifier en vrai : « Demander à Claude » sur un vrai texte sélectionné, un lien, un fichier de l'Explorateur ; Remplacer ; outil Majuscules / minuscules
+- Pas fait (mis de côté) : la petite promo
+## Fait en 0.21.0 : Demander à Claude, Dressing unique, Réglages en 6 onglets (planche 10)
+- ✅ **Demander à Claude** (Alt+Maj+Q, car Alt+Maj+A est déjà le rappel rapide) : elle devine ce que tu montres (texte sélectionné, lien, fichier choisi dans l'Explorateur, sinon une zone à capturer), dit ce qu'elle a compris au centre du cercle, puis tes demandes autour (Résumer, Corriger l'orthographe, Traduire en anglais, Expliquer simplement, Répondre poliment)
+- ✅ Réponse dans une grande bulle : « Continuer avec Claude » en grand (on continue dans la bulle, même conversation), Copier, Remplacer (ou Coller), « ou dans l'appli Claude » en petit ; elle réfléchit pendant que Claude travaille
+- ✅ Bouton « Demander à Claude » dans la bulle d'une capture
+- ✅ Fenêtre « Mes demandes à Claude » : nom, ce que Claude doit faire, réponse en bulle ou remplacement du texte, icône ; état de Claude Code et bouton « Me connecter »
+- ✅ Passe par Claude Code (claude -p, ton abonnement) ; rien n'est envoyé sans ta demande
+- ✅ **Dressing** unique (remplace la garde-robe et les rayons Habits / Style de la boutique) : Couleurs (peau, taches, teinte, ventre) et Yeux d'abord, puis Chapeaux et Tenues ; tes affaires en haut, celles à acheter en dessous ; clic = essai sur elle avec « Acheter » sous elle ; pièces dans l'en-tête
+- ✅ Boutique réduite à Manger, Jouer, Soins (ouverte depuis ces sous-menus)
+- ✅ **Réglages** en 6 onglets (Pistache, Prendre soin, Pour toi, Outils, Claude, Système) avec des parties qui se déplient (résumé gris quand elles sont fermées) ; raccourcis groupés Écran / Écrire / Retrouver / Temps
+- ✅ Menu autour d'elle sans noms : Manger, Jouer, Soins, Dressing, Réglages (Tamagotchi) ou Dormir, Dressing, Tâches, Réglages
+- ✅ Menu de l'icône près de l'heure en pixel art (clic gauche ou droit) : Visible, Mes tâches, Réglages, Pause 1 h (elle part une heure et revient toute seule), Quitter
+- ✅ Les fenêtres de Pistache passent devant même quand une autre appli est active
 ## Tamagotchi (v0.8.0)
 - ✅ Jauges : bonheur, énergie, faim, propreté (visibles seulement avec le menu clic droit, panneau à gauche ou à droite selon la place)
 - ✅ Les jauges ne baissent pas quand le PC est éteint (seulement quand Pistache tourne)

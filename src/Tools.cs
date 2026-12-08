@@ -102,10 +102,10 @@ namespace Pistache
         long toolSince, toolUntil, tintAt = -1;
         Color tintColor; Bitmap tintSheet, tintFrom; Color tintSheetColor;
         Form toolForm;                            // the selection / picker window while one is open
-        public bool[] HotBusy = new bool[12];      // a shortcut another app already owns
+        public bool[] HotBusy = new bool[13];      // a shortcut another app already owns
         SwatchForm swatchForm;
 
-        public string[] HotCombos { get { return new[] { S.HotShot, S.HotPick, S.HotText, S.HotColors, S.HotMenu, S.HotClip, S.HotRemind, S.HotFolders, S.HotFiles, S.HotChars, S.HotSnip, S.HotTimer }; } }
+        public string[] HotCombos { get { return new[] { S.HotShot, S.HotPick, S.HotText, S.HotColors, S.HotMenu, S.HotClip, S.HotRemind, S.HotFolders, S.HotFiles, S.HotChars, S.HotSnip, S.HotTimer, S.HotAsk }; } }
         public bool ToolBusy { get { return toolForm != null && !toolForm.IsDisposed; } }
 
         // ---------------------------------------------------------- shortcuts (whole Windows)
@@ -115,14 +115,14 @@ namespace Pistache
             hotkeysDone = true;
             UnregisterHotkeys();
             string[] c = HotCombos;
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < 13; i++)
             {
                 uint mods; Keys k; HotBusy[i] = false;
                 if (!Hotkeys.Parse(c[i], out mods, out k)) continue;
                 if (!Hotkeys.RegisterHotKey(Handle, 0x5101 + i, mods | 0x4000, (uint)k)) { HotBusy[i] = true; Program.Log("hotkey taken: " + c[i]); }
             }
         }
-        public void UnregisterHotkeys() { if (!IsHandleCreated) return; for (int i = 0; i < 12; i++) Hotkeys.UnregisterHotKey(Handle, 0x5101 + i); }
+        public void UnregisterHotkeys() { if (!IsHandleCreated) return; for (int i = 0; i < 13; i++) Hotkeys.UnregisterHotKey(Handle, 0x5101 + i); }
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == 0x0312)
@@ -134,6 +134,7 @@ namespace Pistache
                 else if (id == 0x510A) RadialMenu.ToggleRing(this, Cursor.Position, scale, "chars");
                 else if (id == 0x510B) RadialMenu.ToggleRing(this, Cursor.Position, scale, "snippets");
                 else if (id == 0x510C) RadialMenu.ToggleRing(this, Cursor.Position, scale, "timer");
+                else if (id == 0x510D) Ask.Start(this, Cursor.Position);
                 return;
             }
             if (m.Msg == 0x031D) ClipStore.Capture();          // something was copied
@@ -142,7 +143,7 @@ namespace Pistache
 
         // ---------------------------------------------------------- the left-click menu
         public void ShowWorkMenu() { RadialMenu.ToggleWork(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale); }
-        public void ShowToolSettings() { var m = Main; if (m != null && m.tray != null) m.tray.ShowSettingsTab(5); }
+        public void ShowToolSettings() { var m = Main; if (m != null && m.tray != null) m.tray.ShowSettingsTab(3); }
         // run a tool a moment after the menu closed, so it is not in the frozen picture
         public static void Later(int ms, Action a)
         {
@@ -374,7 +375,7 @@ namespace Pistache
             finally { foreach (var f in hide) Hotkeys.Hide(f, false); }
         }
         internal void ToolClosed() { toolForm = null; ToolFront(false); }
-        internal void ToolCancel() { ToolClosed(); toolMode = null; typing = false; }
+        internal void ToolCancel() { ToolClosed(); toolMode = null; typing = false; shotFor = null; }
 
         // ---------------------------------------------------------- screenshot and text from the screen
         public void StartShot(bool ocr)
@@ -392,6 +393,7 @@ namespace Pistache
         }
         internal void ShotTaken(Rectangle screen, Bitmap crop)
         {
+            if (ShotForSomeone(screen, crop)) return;
             ToolClosed();
             long now = Program.NowMs();
             toolMode = "flash"; toolSince = now; toolUntil = now + 900;
@@ -657,6 +659,25 @@ namespace Pistache
                 case "t_conv2": ConvertForm.DevInput("20 €"); break;
                 case "t_conv3": ConvertForm.DevInput("70 °F"); break;
                 case "t_case": RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale, "case"); break;
+                case "t_ask": case "t_askwait": case "t_asklogin":
+                    {   // Demander à Claude, with a made-up text (nothing is copied, nothing is sent)
+                        var fake = new Ask.Source { Kind = "text", Selected = true, Text = "La réunion de jeudi est déplacée à 14 h. Merci d'apporter le devis signé. Léa remplace Marc ce mois-ci, pour toutes les questions sur le projet." };
+                        if (k == "t_ask") { Ask.StartWith(this, new Point(wa.X + 700, wa.Y + 500), fake); break; }
+                        if (Ask.Bubble != null && !Ask.Bubble.IsDisposed) Ask.Bubble.Close();
+                        var b = new AskBubble(this, Ask.Items[0], fake); Ask.Bubble = b; b.Open(); b.DevBusy();
+                        if (k == "t_asklogin") b.DevGot(null, true);
+                        break;
+                    }
+                case "t_askans": if (Ask.Bubble != null && !Ask.Bubble.IsDisposed) Ask.Bubble.DevGot("- La réunion passe à jeudi, 14 h.\n- Apporter le devis signé.\n- Léa remplace Marc ce mois-ci : c'est elle qu'il faut contacter pour toutes les questions sur le projet.", false); break;
+                case "t_askrep": if (Ask.Bubble != null && !Ask.Bubble.IsDisposed) Ask.Bubble.DevReply("Et Marc revient quand ?", "Le message ne le dit pas. Marc est remplacé « ce mois-ci » : il revient sans doute le mois prochain."); break;
+                case "t_asks": AsksForm.Open(this); break;
+                case "t_askcap":
+                    {
+                        var bmp = new Bitmap(150, 96);
+                        using (var gg = Graphics.FromImage(bmp)) { gg.Clear(System.Drawing.Color.FromArgb(234, 243, 253)); gg.FillRectangle(new SolidBrush(System.Drawing.Color.FromArgb(242, 201, 76)), 12, 12, 50, 34); gg.FillEllipse(new SolidBrush(System.Drawing.Color.FromArgb(127, 178, 232)), 84, 14, 34, 34); for (int x = 12; x < 138; x += 9) gg.FillRectangle(Brushes.Gray, x, 70, 6, 4); }
+                        string pth = Path.Combine(ClaudeCli.WorkDir, "demo.png"); try { bmp.Save(pth, ImageFormat.Png); } catch { }
+                        ShowTalk(bmp, null, pth); break;
+                    }
                 case "t_timer": TimerForm.Start(this, 1); break;
                 case "t_postit": NoteForm.Toggle(this); break;
                 case "t_ringall": RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale, "work"); break;
@@ -1168,7 +1189,7 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
     class TalkBubble : NearFrogForm
     {
         Bitmap thumb; string text, file; string[] lines; bool right = true, down, dragging; Point downAt;
-        int BW, BH, wu, hu; float zoom = 1;
+        int BW, BH, wu, hu; float zoom = 1; Rectangle chip; const string ChipText = "Demander à Claude";
         const int Z = 2, TAIL = 3 * Z, TXU = 14, TX = TXU * Z;
         public TalkBubble(FrogForm f, Bitmap th, string txt, string path) : base(f)
         {
@@ -1183,6 +1204,10 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
                 lines = l.ToArray();
                 int mw = 0; foreach (var s in lines) mw = Math.Max(mw, PixDraw.TextW(s));
                 wu = Math.Max(40, mw + 11); hu = lines.Length * 11 + 7;
+            }
+            {   // ask Claude about it
+                int cw = PixDraw.TextW(ChipText) + 22;
+                wu = Math.Max(wu, cw + 8); chip = new Rectangle(4, hu - 2, cw, 13); hu = chip.Bottom + 4;
             }
             BW = wu * Z; BH = hu * Z + TAIL; W = BW; H = BH;
             Cursor = Cursors.Hand;
@@ -1224,6 +1249,13 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
         {
             if (!down) return;
             down = false;
+            if (!dragging && chip.Contains(new Point(e.X / Z, e.Y / Z)))
+            {
+                var s = file != null ? new Ask.Source { Kind = "image", Path = file } : new Ask.Source { Kind = "text", Text = text };
+                uint pid = 0; var fg = Native.GetForegroundWindow(); if (fg != IntPtr.Zero) Native.GetWindowThreadProcessId(fg, out pid);
+                if (pid != (uint)Process.GetCurrentProcess().Id) s.Hwnd = fg;
+                Close(); Ask.StartWith(frog, Cursor.Position, s); return;
+            }
             if (!dragging) { if (file != null) try { Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { } Close(); return; }
             dragging = false;
             if (zoom <= 0.4f && frog.EatBubble(Cursor.Position, file, text)) { Close(); return; }
@@ -1259,6 +1291,11 @@ foreach ($l in $res.Lines) { [Console]::Out.WriteLine($l.Text) }
                 }
             }
             else for (int i = 0; i < lines.Length; i++) PixDraw.Text(g, lines[i], 5 * Z, (4 + i * 11) * Z, A(Color.FromArgb(43, 35, 64), a), Z);
+            int cx = chip.X * Z, cy = chip.Y * Z;
+            using (var bb = new SolidBrush(A(Color.FromArgb(0xD9, 0x77, 0x57), a))) PixDraw.Steps(g, bb, cx, cy, chip.Width, chip.Height, Z);
+            using (var bf = new SolidBrush(A(Color.FromArgb(0xFC, 0xED, 0xE6), a))) PixDraw.Steps(g, bf, cx + Z, cy + Z, chip.Width - 2, chip.Height - 2, Z);
+            PixDraw.Sprite(g, frog, "btn_claude", cx + 5 * Z, cy + 3 * Z, Z);
+            PixDraw.Text(g, ChipText, cx + 17 * Z, cy + 2 * Z, A(Color.FromArgb(0xA9, 0x4F, 0x32), a), Z);
         }
     }
 

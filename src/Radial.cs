@@ -11,10 +11,10 @@ namespace Pistache
 {
     class RadialMenu : Form
     {
-        class Btn { public string Icon, Label, Badge, Text; public Action Do; public PointF Target; public int Count = -1, Fill = -1; public bool Off, Sub, On, Name, Bare; public ContentLook.Look Look; public bool IsFile; }
+        class Btn { public string Icon, Label, Badge, Text; public Action Do; public PointF Target; public int Count = -1, Fill = -1; public bool Off, Sub, On, Name, Bare, Two; public ContentLook.Look Look; public bool IsFile; }
         // every tool that can be in the ring: id, icon, name (Settings › Outils › Mon cercle d'outils chooses which and in which order)
         public static readonly string[][] ToolDefs = {
-            new[] { "claude", "btn_claude", "Claude" }, new[] { "shot", "tool_cam", "Capture" }, new[] { "text", "tool_text", "Texte de l'écran", "Texte" },
+            new[] { "claude", "btn_claude", "Claude" }, new[] { "ask", "tool_ask", "Demander à Claude", "Demander" }, new[] { "shot", "tool_cam", "Capture" }, new[] { "text", "tool_text", "Texte de l'écran", "Texte" },
             new[] { "pick", "tool_pick", "Pipette" }, new[] { "colors", "tool_swatch", "Couleurs" }, new[] { "remind", "tool_sign", "Rappel" },
             new[] { "clip", "tool_clip", "Presse-papiers", "Presse-pap." }, new[] { "folders", "tool_folder", "Dossiers" }, new[] { "files", "tool_files", "Fichiers récents", "Fichiers" },
             new[] { "chars", "tool_chars", "Caractères" }, new[] { "snippets", "tool_snip", "Textes tout prêts", "Textes" }, new[] { "timer", "tool_timer", "Minuteur" },
@@ -26,6 +26,11 @@ namespace Pistache
             var l = new List<string>();
             foreach (var id in (s.RingTools ?? "").Split(',')) { string t = id.Trim(); if (t.Length > 0 && !l.Contains(t)) foreach (var d in ToolDefs) if (d[0] == t) { l.Add(t); break; } }
             if (l.Count == 0) foreach (var d in ToolDefs) l.Add(d[0]);
+            else if (!s.AskInRing && !l.Contains("ask"))
+            {   // 0.21: "Demander à Claude" joins a ring you already chose, once (after Claude)
+                l.Insert(Math.Max(0, l.IndexOf("claude") + 1), "ask");
+                s.AskInRing = true; s.RingTools = string.Join(",", l.ToArray()); s.Save();
+            }
             return l.ToArray();
         }
         static readonly string[] Chars = { "É", "È", "À", "—", "€", "…", "œ", "°", "→" };
@@ -35,7 +40,7 @@ namespace Pistache
             switch (id)
             {
                 case "shot": return S0.HotShot; case "text": return S0.HotText; case "pick": return S0.HotPick; case "remind": return S0.HotRemind; case "clip": return S0.HotClip;
-                case "folders": return S0.HotFolders; case "files": return S0.HotFiles; case "chars": return S0.HotChars; case "snippets": return S0.HotSnip; case "timer": return S0.HotTimer;
+                case "folders": return S0.HotFolders; case "files": return S0.HotFiles; case "chars": return S0.HotChars; case "snippets": return S0.HotSnip; case "timer": return S0.HotTimer; case "ask": return S0.HotAsk;
                 case "colors": return S0.HotColors == "none" ? null : S0.HotColors;
             }
             return null;
@@ -58,6 +63,7 @@ namespace Pistache
                 case "files": case "chars": case "snippets": case "timer": case "case":
                     a = delegate { if (around) Go(id); else { Close(); FrogForm.Later(60, delegate { ToggleRing(fr, Cursor.Position, fr.Scale, id); }); } }; break;
                 case "note": a = delegate { Close(); NoteForm.Toggle(fr); }; break;
+                case "ask": a = delegate { Close(); var at = Cursor.Position; FrogForm.Later(60, delegate { Ask.Start(fr, at); }); }; break;
                 case "agenda": a = delegate { Close(); fr.ShowAgenda(); }; break;
                 default: a = delegate { Close(); fr.ShowToolSettings(); }; break;
             }
@@ -98,6 +104,7 @@ namespace Pistache
         Timer timer;
         string level = "root";
         bool dirty = true, settled;
+        string centerText;                  // Demander à Claude: what she understood, in the middle of the ring
 
         public RadialMenu(FrogForm f, Point headScreen, int scale, string start) : this(f, headScreen, scale, start, false, start) { }
         public RadialMenu(FrogForm f, Point headScreen, int scale, string start, bool around) : this(f, headScreen, scale, start, around, start) { }
@@ -130,15 +137,15 @@ namespace Pistache
         void Go(string lvl) { Build(lvl); }
         void Build(string lvl)
         {
-            level = lvl; btns.Clear();
+            level = lvl; btns.Clear(); centerText = null;
             var p = frog.PetData; bool tama = frog.S.Tamagotchi;
             switch (lvl)
             {
                 case "root":
                     if (tama) { Add("m_eat", delegate { Go("eat"); }).Sub = true; Add("m_play", delegate { Go("play"); }).Sub = true; Add("m_care", delegate { Go("care"); }).Sub = true; }
                     else Add("btn_sleep", delegate { frog.ToggleSleep(); Close(); });
-                    Add("m_shop", delegate { Close(); frog.ShowShop(0); });            // the shop: buy
-                    Add("m_dress", delegate { Close(); frog.ShowWardrobe(); });        // the wardrobe: wear what she owns
+                    Add("m_dress", delegate { Close(); frog.ShowWardrobe(); });        // the dressing room: wear, try on, buy
+                    if (!tama) Add("tool_agenda", delegate { Close(); frog.ShowAgenda(); });
                     Add("m_gear", delegate { Close(); frog.ShowSettings(); });
                     break;
                 case "eat":
@@ -149,6 +156,7 @@ namespace Pistache
                         int fi = i; var b = Add(icons[i], delegate { Close(); frog.FeedFromMenu(fi); });
                         if (i > 0) { b.Count = p.Count(Pet.FoodKeys[i]); b.Off = b.Count <= 0; }
                     }
+                    Add("m_shop", delegate { Close(); frog.ShowShop(0); });            // more food: the shop
                     break;
                 case "play":
                     Add("m_back", delegate { Go("root"); });
@@ -158,6 +166,7 @@ namespace Pistache
                     Add("m_tramp", delegate { frog.ToggleTrampoline(); Go("play"); }).On = frog.TrampolineOn;
                     Add("m_hoop", delegate { frog.ToggleHoop(); Go("play"); }).On = frog.HoopOn;
                     Add("m_tub", delegate { frog.ToggleTub(); Go("play"); }).On = frog.TubOn;
+                    Add("m_shop", delegate { Close(); frog.ShowShop(1); });            // more toys: the shop
                     break;
                 case "care":
                     Add("m_back", delegate { Go("root"); });
@@ -166,6 +175,7 @@ namespace Pistache
                     Add("pouf_plain", delegate { Close(); frog.ToggleBed(); }).On = frog.BedOut;
                     var med = Add("m_pill", delegate { Close(); frog.GiveMedicine(); }); med.Count = p.Count("medicament"); med.Off = !p.Sick && med.Count <= 0;
                     Add("btn_book", delegate { Close(); frog.ShowCarnet(); });
+                    Add("m_shop", delegate { Close(); frog.ShowShop(2); });            // care things: the shop
                     break;
                 case "work":
                 case "work2":
@@ -238,10 +248,17 @@ namespace Pistache
                         if (TimerForm.Running) { var x = Add("tool_x", delegate { Close(); TimerForm.Stop(); }); x.Label = "Arrêter"; x.Name = true; }
                         break;
                     }
+                case "ask":
+                    {   // your requests to Claude; in the middle, what it is about
+                        var fr = frog; var src = Ask.Pending;
+                        foreach (var q0 in Ask.Items) { var q = q0; var b = Add(q.Icon, delegate { Close(); Ask.Choose(fr, q); }); b.Label = q.Name.Length > 0 ? q.Name : "(sans nom)"; b.Name = true; b.Two = true; }
+                        var m = Add("tool_more", delegate { Close(); AsksForm.Open(fr); }); m.Label = "Mes demandes"; m.Name = true; m.Two = true;
+                        centerText = src != null ? src.Label : "Rien : une zone";
+                        break;
+                    }
                 case "dress":
                     Add("m_back", delegate { Go("root"); });
-                    Add("m_dress", delegate { Close(); frog.ShowWardrobe(); });          // what she owns: the wardrobe
-                    Add("m_shop", delegate { Close(); frog.ShowShop(3); });              // more: the shop
+                    Add("m_dress", delegate { Close(); frog.ShowWardrobe(); });
                     break;
             }
             int n = btns.Count;
@@ -249,6 +266,7 @@ namespace Pistache
             {
                 bool names = false; foreach (var b0 in btns) if (b0.Name) names = true;      // the names (up to ~120 px wide) must not touch each other
                 float rr = (float)Math.Max(34 * s, (names ? 124 : 2.3 * r + 3 * s) / (2 * Math.Sin(Math.PI / Math.Max(2, n))));
+                if (lvl == "ask") rr = Math.Max(rr, 150);              // room for what she understood, in the middle
                 rr = Math.Min(rr, names ? center.X - r - 2 * s - 28 : center.X - r * 1.25f);
                 for (int i = 0; i < n; i++) { double a = -Math.PI / 2 + 2 * Math.PI * i / n; btns[i].Target = new PointF(center.X + (float)(Math.Cos(a) * rr), center.Y + (float)(Math.Sin(a) * rr)); }
                 openAt = Program.NowMs(); hover = -1; dirty = true; settled = false; return;
@@ -377,8 +395,9 @@ namespace Pistache
                     }
                 }
                 if (now - openAt > 200)
-                    for (int i = 0; i < btns.Count; i++) if (btns[i].Name && btns[i].Label != null) DrawName(g, Pos(i, now), btns[i].Label);
-                if (hover >= 0 && btns[hover].Label != null && now - openAt > 150) DrawLabel(g, btns[hover].Label);
+                    for (int i = 0; i < btns.Count; i++) if (btns[i].Name && btns[i].Label != null) DrawName(g, Pos(i, now), btns[i].Label, btns[i].Two);
+                if (centerText != null) DrawCenter(g, centerText, now);
+                else if (hover >= 0 && btns[hover].Label != null && now - openAt > 150) DrawLabel(g, btns[hover].Label);
                 Native.Present(this, bmp, Left, Top);
             }
         }
@@ -429,12 +448,26 @@ namespace Pistache
             g.PixelOffsetMode = PixelOffsetMode.Default;
         }
         // a folder's name, always shown under it: 3 words at most, cut if still too long (pixel font)
-        void DrawName(Graphics g, PointF p, string name)
+        void DrawName(Graphics g, PointF p, string name, bool two)
         {
             var words = name.Split(new[] { ' ', '_', '-', '.' }, StringSplitOptions.RemoveEmptyEntries);
             string t = words.Length > 3 ? string.Join(" ", words, 0, 3) + "..." : name;
             int z = 2, maxU = 52;
-            t = PixDraw.Fit(t, maxU);
+            if (two && PixDraw.TextW(name) > 74)
+            {   // a request's name: on two lines
+                var w2 = PixDraw.Wrap(name, 74);
+                string l1 = PixDraw.Fit(w2[0], 74), l2 = PixDraw.Fit(string.Join(" ", w2.GetRange(1, w2.Count - 1).ToArray()), 74);
+                int wu2 = Math.Max(PixDraw.TextW(l1), PixDraw.TextW(l2)) + 6, ww = wu2 * z, hh = 22 * z;
+                float x2 = Math.Max(2, Math.Min(Width - ww - 2, p.X - ww / 2f)), y2 = Math.Min(Height - hh - 2, p.Y + r + 2 * s);
+                var old2 = g.SmoothingMode; g.SmoothingMode = SmoothingMode.None;
+                using (var b = new SolidBrush(Color.FromArgb(14, 13, 21))) PixDraw.Steps(g, b, (int)x2, (int)y2, wu2, 22, z);
+                using (var b = new SolidBrush(Color.FromArgb(255, 253, 244))) PixDraw.Steps(g, b, (int)x2 + z, (int)y2 + z, wu2 - 2, 20, z);
+                PixDraw.Text(g, l1, (int)x2 + (ww - PixDraw.TextW(l1) * z) / 2, (int)y2 + 2 * z, Color.FromArgb(43, 35, 64), z);
+                PixDraw.Text(g, l2, (int)x2 + (ww - PixDraw.TextW(l2) * z) / 2, (int)y2 + 11 * z, Color.FromArgb(43, 35, 64), z);
+                g.SmoothingMode = old2;
+                return;
+            }
+            if (two) t = PixDraw.Fit(name, 74); else t = PixDraw.Fit(t, maxU);
             int wu = PixDraw.TextW(t) + 6, w = wu * z, h = 12 * z;
             float x = p.X - w / 2f, y = p.Y + r + 2 * s;
             x = Math.Max(2, Math.Min(Width - w - 2, x)); y = Math.Min(Height - h - 2, y);
@@ -447,6 +480,28 @@ namespace Pistache
                 g.FillRectangle(b, x, y + z, z, h - 2 * z); g.FillRectangle(b, x + w - z, y + z, z, h - 2 * z);
             }
             PixDraw.Text(g, t, (int)x + 3 * z, (int)y + 2 * z, Color.FromArgb(43, 35, 64), z);
+            g.SmoothingMode = old;
+        }
+        // Demander à Claude: Claude's mark in the middle, and what she understood under it (a text, a link, a file, nothing: a zone)
+        void DrawCenter(Graphics g, string text, long now)
+        {
+            float k = (float)Math.Max(0, Math.Min(1, (now - openAt) / 180.0)); if (k <= 0) return;
+            var old = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias;
+            float cr = r * 0.95f * k;
+            using (var b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, center.X - cr + s * 0.5f, center.Y - cr + s, cr * 2, cr * 2);
+            using (var b = new SolidBrush(Color.FromArgb(252, 237, 230))) g.FillEllipse(b, center.X - cr, center.Y - cr, cr * 2, cr * 2);
+            using (var pen = new Pen(Color.FromArgb(217, 119, 87), Math.Max(2f, s * 0.6f))) g.DrawEllipse(pen, center.X - cr, center.Y - cr, cr * 2, cr * 2);
+            g.SmoothingMode = SmoothingMode.None;
+            int iz = Math.Max(2, s - 1); var isz = PixDraw.SpriteSize(frog, "btn_claude");
+            if (k > 0.6f) PixDraw.Sprite(g, frog, "btn_claude", (int)(center.X - isz.Width * iz / 2f), (int)(center.Y - isz.Height * iz / 2f), iz);
+            if (k >= 1)
+            {
+                int z = 2; string t = PixDraw.Fit(text, 84); int wu = PixDraw.TextW(t) + 10, w = wu * z, h = 13 * z;
+                int x = (int)(center.X - w / 2f), y = (int)(center.Y + r + 3 * s);
+                using (var b = new SolidBrush(Color.FromArgb(78, 154, 60))) PixDraw.Steps(g, b, x, y, wu, 13, z);
+                using (var b = new SolidBrush(Color.FromArgb(233, 245, 220))) PixDraw.Steps(g, b, x + z, y + z, wu - 2, 11, z);
+                PixDraw.Text(g, t, x + 5 * z, y + 2 * z, Color.FromArgb(47, 107, 58), z);
+            }
             g.SmoothingMode = old;
         }
         // the name of the hovered tool, between her head and the arc

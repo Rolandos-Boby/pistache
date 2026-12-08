@@ -167,6 +167,7 @@ namespace Pistache
         public void SetActive(bool on)
         {
             if (on == allowShow) return;
+            PauseCleared();
             allowShow = on; S.Enabled = on; S.Save();
             if (on)
             {
@@ -326,7 +327,7 @@ namespace Pistache
                 case "drop": platform = IntPtr.Zero; py -= 300; fallTopY = py; vy = 0; vx = 0; grounded = false; thrown = true; impactVy = 0; throwSpeed = 0; break;
                 case "hang": if (hangPhase == 0) StartHang(now); break;
                 case "tongue": if (tonguePhase == 0) StartTongue(Cursor.Position, false, now); break;
-                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": case "t_ring": case "t_pick2": case "t_drag": case "t_drag2": case "t_giant": case "t_remind": case "t_clip": case "t_folders": case "t_agenda": case "t_quick": case "t_files": case "t_chars": case "t_timering": case "t_snipdemo": case "t_snipset": case "t_ringset": case "t_timer": case "t_postit": case "t_ringall": case "t_agdemo": case "t_agtype": case "t_agpick": case "t_setup": case "t_tuto": case "t_note": case "t_link": case "t_convert": case "t_conv2": case "t_conv3": case "t_case": ToolDev(k); break;
+                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": case "t_ring": case "t_pick2": case "t_drag": case "t_drag2": case "t_giant": case "t_remind": case "t_clip": case "t_folders": case "t_agenda": case "t_quick": case "t_files": case "t_chars": case "t_timering": case "t_snipdemo": case "t_snipset": case "t_ringset": case "t_timer": case "t_postit": case "t_ringall": case "t_agdemo": case "t_agtype": case "t_agpick": case "t_setup": case "t_tuto": case "t_note": case "t_link": case "t_convert": case "t_conv2": case "t_conv3": case "t_case": case "t_ask": case "t_askwait": case "t_askans": case "t_askrep": case "t_asklogin": case "t_asks": case "t_askcap": ToolDev(k); break;
                 case "idle": cryUntil = clapUntil = seasickUntil = panicUntil = angryUntil = grumpyUntil = laughUntil = joyUntil = doneUntil = danceUntil = happyUntil = 0; forceSleep = false; agitation = 0; redness = 0; cooling = false; break;
             }
         }
@@ -593,7 +594,7 @@ namespace Pistache
                 string dc = Environment.GetEnvironmentVariable("PISTACHE_DEVCMD");
                 if (!string.IsNullOrEmpty(dc)) foreach (string part in dc.Split(';')) { var kv = part.Split('@'); long at; if (kv.Length == 2 && long.TryParse(kv[1], out at)) devQueue.Add(new KeyValuePair<long, string>(now + at, kv[0])); }
             }
-            for (int qi = devQueue.Count - 1; qi >= 0; qi--) if (now >= devQueue[qi].Key) { string c = devQueue[qi].Value; devQueue.RemoveAt(qi); if (c == "radial") RadialMenu.Toggle(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale); else if (c == "settings") ShowSettings(); else if (c == "workshop") ShowWorkshop(); else if (c == "shop") ShowShop(); else if (c == "shop3") ShowShop(3); else if (c == "carnet") ShowCarnet(); else if (c == "look") ShowCustomize(); else if (c == "wardrobe") ShowWardrobe(); else if (c == "wardrobe1") Wardrobe.Open(this, 1); else DevTrigger(c); }
+            for (int qi = devQueue.Count - 1; qi >= 0; qi--) if (now >= devQueue[qi].Key) { string c = devQueue[qi].Value; devQueue.RemoveAt(qi); if (c == "radial") RadialMenu.Toggle(this, new Point(CenterX, (int)py + (FY + 8) * scale), scale); else if (c == "settings") ShowSettings(); else if (c.StartsWith("settings") && c.Length == 9) { if (tray != null) tray.ShowSettingsTab(c[8] - '0'); } else if (c == "setopen") { if (tray != null) tray.DevSettingsOpenAll(); } else if (c == "setscroll") { if (tray != null) tray.DevSettingsScroll(170); } else if (c == "traymenu") { if (tray != null) tray.ShowPopup(null); } else if (c == "pausetest") { PauseFor(8000); if (tray != null) tray.ShowPopup(null); } else if (c == "workshop") ShowWorkshop(); else if (c == "shop") ShowShop(); else if (c == "shop3") ShowShop(3); else if (c == "carnet") ShowCarnet(); else if (c == "look") ShowCustomize(); else if (c == "wardrobe") ShowWardrobe(); else if (c == "wardrobe1") Wardrobe.Open(this, 1); else if (c == "dresstry") { Wardrobe.Open(this, 2); Wardrobe.DevTry(2, 0); } else if (c == "dresstry3") { Wardrobe.Open(this, 3); Wardrobe.DevTry(3, 1); } else DevTrigger(c); }
 
             // --- claude events
             if (now - lastRefresh > 400) { lastRefresh = now; claude.Refresh(null); }
@@ -729,6 +730,7 @@ namespace Pistache
             else if (bedUntil > now) next = "bedtime";
             else if (waterAsk) next = "water";
             else if (claude.Busy) next = (now - claude.BusySinceMs) > 20000 ? "intense" : "think";
+            else if (AskBusy) next = "askthink";
             else if (danceUntil > now) next = "dance";
             else if (joyUntil > now || happyUntil > now) next = "joy";
             else if (S.Tamagotchi && PetData.Sick && (now / 1000) % 25 < 8) next = "sick";
@@ -1629,6 +1631,7 @@ namespace Pistache
                     frame = "alert";
                     if ((now / 350) % 2 == 0) overlays.Add(new KeyValuePair<string, Point>("bang", new Point(FX + 34, FY - 2)));
                     break;
+                case "askthink": frame = ((now / 2600) % 2 == 0 ? "think_" : "thinkL_") + breath; break;     // Claude answers her request (the bubble says so)
                 case "think":
                 case "thinkdots":
                 case "intense":

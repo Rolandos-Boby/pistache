@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.20.0** (décembre 2026).
+Version actuelle : **0.21.0** (décembre 2026).
 
 ---
 
@@ -70,6 +70,7 @@ Version actuelle : **0.20.0** (décembre 2026).
 - Cercle d'outils : `RadialMenu.ToolDefs` (15 outils) ; le réglage `ringTools` (ids séparés par des virgules, vide = tous) choisit lesquels et l'ordre ; fenêtre `ToolsRingForm`. Textes tout prêts : `SnippetsForm`.
 - Pense-bête : `NoteForm` (post-it à côté d'elle, pense-bete.txt, restauré au démarrage ; se décale si le sablier est à gauche).
 - Mes tâches : `AgendaForm` est une bulle de BD (échelle 2 au lieu de 3, fond transparent par TransparencyKey, queue vers sa bouche, suit la grenouille, se ferme quand elle perd le focus).
+- Demander à Claude (Alt+Maj+Q, Ask.cs) : `Ask.Detect` devine la source (texte sélectionné par un Ctrl+C simulé puis presse-papiers remis, lien, fichier choisi dans l'Explorateur, sinon zone capturée via `StartShotFor`) ; cercle des demandes (`ToggleRing(..., "ask")`, demandes dans demandes.txt) ; `ClaudeCli` lance le claude.exe de Claude Code (`-p --output-format json`, `--resume` pour « Continuer ») ; réponse dans `AskBubble` ; fenêtre `AsksForm`. Il faut une connexion Claude Code (/login) une fois.
 - Texte (Alt+Maj+T) : OCR de Windows (Windows.Media.Ocr via un petit script PowerShell écrit dans le dossier de données) ; elle tape à la machine à écrire ; texte copié.
 
 ### Bien-être
@@ -90,9 +91,10 @@ Version actuelle : **0.20.0** (décembre 2026).
 - Petits cœurs quand elle est vraiment contente (nourrie par toi, après avoir joué, toute propre, panier).
 
 ### Interface
-- Clic droit : menu en arc (Manger, Jouer, Soins, Boutique, Réglages, avec sous-menus) + panneau des jauges, lisible même en ×2. Un second clic droit referme.
-- Icône dans la zone de notification : menu, activer/désactiver, réglages.
-- Réglages en pixel art (src/Settings.cs, classe PixelSettings sur la base PixelBase) en onglets : Général (démarrage, visible, taille, place, apparence), Humeur, Bien-être, Tamagotchi, Claude, Mises à jour, Atelier (outil de test de toutes les animations).
+- Clic droit : menu en arc sans noms (Manger, Jouer, Soins, Dressing, Réglages ; sans Tamagotchi : Dormir, Dressing, Tâches, Réglages) + panneau des jauges. Un second clic droit referme. La boutique (Manger, Jouer, Soins) s'ouvre depuis les sous-menus.
+- Dressing (Wardrobe.cs) : Couleurs, Yeux, Chapeaux, Tenues ; affaires possédées puis à acheter ; essai sur elle et « Acheter ».
+- Icône dans la zone de notification (TrayMenu.cs) : menu pixel art Visible, Mes tâches, Réglages, Pause 1 h (`PauseHour`), Quitter.
+- Réglages en pixel art (src/Settings.cs, classe PixelSettings sur la base PixelBase) en 6 onglets avec parties dépliables : Pistache, Prendre soin, Pour toi, Outils, Claude, Système (l'atelier d'animations est dans Système › Avancé).
 - Lit : la nuit (heure du coucher → 8 h), après 30 s sans rien elle va chercher son lit (le pouf choisi dans la boutique) et dort dedans ; une action qui démarre (message, Claude au travail, clic) la fait sortir et repousser le lit. Aussi posable depuis Soins ; clic droit dessus = l’enlever.
 - Plus de réaction à la musique de l’ordinateur.
 - Mises à jour automatiques depuis les releases GitHub (une fois par jour ou bouton « Vérifier »).
@@ -112,8 +114,10 @@ Version actuelle : **0.20.0** (décembre 2026).
 | `src/TamaUi.cs` | Couleurs (`Looks`), pommeau de douche, carnet de santé, boutique, fenêtre d'apparence / création. |
 | `src/Radial.cs` | Menus en arc (clic droit : soins / jeux ; clic gauche : outils) + panneau des jauges ; atelier d'animations (outil de dev). |
 | `src/Tools.cs` | Outils de travail : raccourcis globaux (`RegisterHotKey`), capture (`SelectForm`, `FlashForm`), pipette (`PickForm`, `PickTongue`, teinte de sa peau), OCR (`Ocr`), bulle et carrés de couleurs à côté d'elle (`ToolBubble`, `SwatchForm`). |
-| `src/Ui.cs` | Thème, contrôles « mignons », icône de notification, menu popup, choix du chapeau. |
-| `src/Settings.cs` | Fenêtre Réglages en pixel art (PixelSettings). |
+| `src/Ui.cs` | Thème, contrôles « mignons », icône de notification (`Tray`), choix du chapeau. |
+| `src/TrayMenu.cs` | Menu pixel art de l'icône de notification et pause d'une heure (`PauseHour`). |
+| `src/Ask.cs` | Demander à Claude : détection de la source, demandes, appel de Claude Code (`ClaudeCli`), bulle de réponse (`AskBubble`), fenêtre `AsksForm`. |
+| `src/Settings.cs` | Fenêtre Réglages en pixel art (PixelSettings), 6 onglets, parties dépliables. |
 | `src/Organizer.cs` | Rappels, Mes tâches (bulle `AgendaForm`, analyseur `NlDate`), agenda GitHub (`GitSync`), presse-papiers, dossiers récents. |
 | `src/Quick.cs` | Outils rapides : fichiers récents, couleur / aperçu selon le contenu (`ContentLook`), caractères et textes tout prêts (`Typer`, `Snippets`), sablier-objet (`TimerForm`), pense-bête, fenêtres `ToolsRingForm` (glisser-déposer) et `SnippetsForm`. |
 | `src/Services.cs` | Réglages (`settings.ini`), lancement avec Windows, raccourcis, connexion des hooks Claude, mises à jour. |
@@ -128,8 +132,8 @@ Version actuelle : **0.20.0** (décembre 2026).
 | `src/PixelUi.cs` | Base des fenêtres pixel art (police, cadres, boutons réduire / fermer, glisser). |
 | `src/Book.cs` | Fiche de Pistache (santé, souvenirs, badges) en pixel art. |
 | `src/Tub.cs` | Bassine d'eau. |
-| `src/Shop.cs` | Boutique en pixel art (rayons, cabine d'essayage ; acheter puis « Le mettre maintenant ? »). |
-| `src/Wardrobe.cs` | Garde-robe : porter ce qu'elle possède (Chapeaux, Tenues, Couleurs, Yeux) ; un objet verrouillé ouvre la boutique avec l'objet essayé (`PixelShop.Offer`). |
+| `src/Shop.cs` | Boutique en pixel art (Manger, Jouer, Soins). |
+| `src/Wardrobe.cs` | Dressing : Couleurs, Yeux, Chapeaux, Tenues ; ses affaires puis celles à acheter, essai sur elle, achat (`Wardrobe.Offer`). |
 | `src/Convert.cs` | Outils Majuscules / minuscules (`TextTools`, Ctrl+C puis Ctrl+V) et Convertir (`UnitConv`, `Rates`, fenêtre `ConvertForm`). |
 | `art/expressions.js` | Expressions ajoutées (toc toc, pleure, applaudit, yeux de chiot, mal de mer, fatiguée, douche, malade, toute propre). |
 | `art/proposals*.js` → `proposals/` (planches 1, 2, 3) | Planches de propositions visuelles envoyées pour validation (croissance, peaux, motifs, jouets, derniers âges…). |
@@ -182,6 +186,7 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
 - 0.20.0 : yeux « pupille de grenouille », sortie du lit quand Claude travaille la nuit, rappels en grande bulle (elle te montre du doigt), cercles dossiers / fichiers colorés selon le contenu (`ContentLook`), sablier-objet avec physique, police complétée, nouvelles fenêtres Textes tout prêts et Mon cercle d'outils (glisser-déposer), garde-robe (`Wardrobe.cs`) séparée de la boutique, outils Majuscules / minuscules et Convertir (`Convert.cs`, taux BCE via frankfurter mis en cache dans `taux.txt`).
+- 0.21.0 : « Demander à Claude » (Alt+Maj+Q, `Ask.cs`, réponse dans une bulle avec Continuer / Copier / Remplacer, passe par Claude Code), Dressing unique (garde-robe + habits de la boutique), boutique réduite à Manger / Jouer / Soins, Réglages en 6 onglets dépliables, menu autour d'elle sans noms, menu pixel art de l'icône avec Pause 1 h (`TrayMenu.cs`).
 - 0.19.0 : fichiers récents, dossier Captures, caractères spéciaux, minuteur sablier, textes tout prêts, cercle d'outils personnalisable, pense-bête, Mes tâches en bulle de BD (Quick.cs).
 - 0.18.2 : nouvelle fenêtre Mes tâches (saisie en français naturel avec aperçu, liste par jour, calendrier à la demande ; classe NlDate dans Organizer.cs).
 - 0.18.1 : désinstallation propre (accents, plus d’Assistant Compatibilité), installateur avec barre de progression qui se ferme seul, barre de progression pour GitHub, géante plus dure à déclencher, noms des dossiers visibles, menu autour de la souris qui se ferme au clic dehors.

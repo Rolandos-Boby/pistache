@@ -301,6 +301,14 @@ P.sn_pin = { pal: { r: "E0574A", w: "FFFDF4" }, rows: ["..ooo..", ".orrro.", "or
 P.sn_user = { pal: { s: "F2C9A0", b: "7FB2E8" }, rows: ["..ooo..", ".ossso.", ".ossso.", "..ooo..", ".obbbo.", "obbbbbo", "ooooooo"] };
 P.sn_chat = { pal: { w: "FFFDF4", k: "8A8798" }, rows: ["ooooooooo", "owwwwwwwo", "owkwkwkwo", "owwwwwwwo", "ooooooooo", "..oo....."] };
 P.sn_star = { pal: { y: "F7C948" }, rows: ["...o...", "..oyo..", "ooyyyoo", ".oyyyo.", ".oyoyo.", "oo...oo"] };
+// ---- Demander à Claude: the tool (a speech bubble with Claude's mark) and icons for the requests
+P.tool_ask = { pal: { w: "FFFDF4", X: "D97757" }, rows: ["ooooooooooo", "owwwwXwwwwo", "owwXwXwXwwo", "owwwXXXwwwo", "owXXXXXXXwo", "owwwXXXwwwo", "owwXwXwXwwo", "owwwwXwwwwo", "ooooooooooo", "..owo......", "..oo.......", "..o........"] };
+P.ask_list = { pal: { w: "FFFDF4", k: "8A8798" }, rows: ["ooooooooo", "owwwwwwwo", "owkkkkkwo", "owwwwwwwo", "owkkkkwwo", "owwwwwwwo", "owkkkwwwo", "owwwwwwwo", "ooooooooo"] };
+P.ask_check = { pal: { g: "6BBF59" }, rows: ["........oo", ".......ogo", "oo....ogo.", "ogo..ogo..", ".ogoogo...", "..oggo....", "...oo....."] };
+// ---- the menu of the icon next to the clock: Visible (an eye), Pause 1 h
+P.ic_eye = { pal: { w: "FFFDF4", g: "6BBF59", k: "2B2340" }, rows: ["...ooooo...", ".oowwwwwoo.", "owwwgggwwwo", "owwggkggwwo", "owwwgggwwwo", ".oowwwwwoo.", "...ooooo..."] };
+P.ic_pause = { pal: { b: "7FB2E8", w: "FFFDF4" }, rows: ["..ooooo..", ".obbbbbo.", "obbwbwbbo", "obbwbwbbo", "obbwbwbbo", "obbwbwbbo", "obbwbwbbo", ".obbbbbo.", "..ooooo.."] };
+P.ask_bulb = { pal: { y: "F7C948", w: "FFFDF4", k: "8A8798" }, rows: ["..ooooo..", ".oyyyyyo.", "oywyyyyyo", "oywyyyyyo", ".oyyyyyo.", "..oyyyo..", "..okkko..", "..okkko..", "...ooo..."] };
 
 module.exports = P;
 
