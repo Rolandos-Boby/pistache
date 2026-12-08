@@ -4,15 +4,18 @@ Liste vivante des idées validées, des réglages à affiner et des sujets à re
 Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 
 ## ⏸️ Où reprendre (mis à jour le 8 décembre 2026)
-- Dernière version publiée : **0.22.0** (tout est sur GitHub)
+- Dernière version publiée : **0.22.1** (tout est sur GitHub)
 - Planche 10 faite (points 1 et 2 validés, menus « je te fais confiance »)
 - À faire une seule fois : connecter Claude Code (Réglages › Claude › « Me connecter », puis taper /login) pour que « Demander à Claude » réponde
 - À vérifier en vrai : « Demander à Claude » sur un vrai texte sélectionné, un lien, un fichier de l'Explorateur ; Remplacer ; outil Majuscules / minuscules
 - Proposé, en attente de ta réponse : « Me connecter » sans fenêtre noire (lancer `claude auth login --claudeai` caché : le navigateur s'ouvre, tu cliques Autoriser, Pistache dit « Connectée ! » ; vérifier avec `claude auth status --json` au lieu du fichier .credentials.json)
 - Planches 11 à 13 : la transe est validée et faite en 0.22.0 (à regarder en vrai : Alt+Maj+Espace, puis survoler les outils)
 - Pas fait (mis de côté) : la petite promo
+## Fait en 0.22.1
+- ✅ Quand le cercle se ferme, un petit nuage apparaît au centre, là où elle était, pendant qu'elle revient à sa place
+- ✅ Plus de mot « POUF » écrit dans les nuages (à l'aller comme au retour)
 ## Fait en 0.22.0 : Pistache en transe au milieu du cercle (planches 11 à 13)
-- ✅ Quand un cercle s'ouvre sous la souris (Alt+Maj+Espace, Demander à Claude, Dossiers, Fichiers, Caractères, Textes, Minuteur…), elle se **téléporte** au milieu : « ! » à sa place, nuage POUF, petite étoile puis flash de lumière avec une onde au centre
+- ✅ Quand un cercle s'ouvre sous la souris (Alt+Maj+Espace, Demander à Claude, Dossiers, Fichiers, Caractères, Textes, Minuteur…), elle se **téléporte** au milieu : « ! » à sa place, petit nuage, petite étoile puis flash de lumière avec une onde au centre
 - ✅ Sa transe : **yeux un quart plus gros**, intérieur **nuit étoilée** (bleu nuit, petites étoiles qui bougent à peine et scintillent chacune à son tour), **très grande bouche**, **mains jointes** sous la bouche, bras fondus dans le corps (bord vert foncé, plus de trait noir sur elle)
 - ✅ Derrière elle : les **rayons dorés en étoile qui tournent** et des **petites étoiles qui scintillent** ; elle **flotte** tout doucement de haut en bas avec sa petite ombre
 - ✅ Sa **langue suit la souris** et se **colle à l'outil** survolé ; le nom de l'outil (et ce qu'elle a compris pour Demander à Claude) s'affiche sous elle

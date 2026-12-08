@@ -1,7 +1,7 @@
 // The trance of the tool ring around the mouse (validated boards 11 to 13). When a ring opens under the mouse she teleports to its
-// middle ("!", POUF at her place, a flash in the middle), floats there in her trance (cosmic eyes, very wide open mouth, praying hands)
+// middle ("!", a puff at her place, a flash in the middle), floats there in her trance (cosmic eyes, very wide open mouth, praying hands)
 // in front of golden rays that turn and little stars that twinkle, and her tongue follows the mouse to the tool under it.
-// When the ring closes she pops back home just as fast.
+// When the ring closes, a puff where she was in the middle and she pops back home just as fast (a puff fading over her).
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -48,7 +48,7 @@ namespace Pistache
             int ph = TrancePhase(now);
             return ph == 3 ? "B" + (now - TranceBackAt) / 55 : ph == 1 ? "!" : "";
         }
-        // while she is away: only the POUF where she was (then nothing); true when this frame is drawn here
+        // while she is away: only the puff where she was (then nothing); true when this frame is drawn here
         bool RenderTranceAway(long now)
         {
             if (TrancePhase(now) != 2) return false;
@@ -60,7 +60,7 @@ namespace Pistache
             using (var bmp = new Bitmap(CW * scale, CH * scale, PixelFormat.Format32bppArgb))
             using (var g = Graphics.FromImage(bmp))
             {
-                if (step < 4) DrawPuff(g, new[] { 0.55, 1.0, 0.85, 0.45 }[step], step == 1 || step == 2, step * 0.6);
+                if (step < 4) DrawPuff(g, TranceArt.PuffOut[step], step * 0.6);
                 Native.Present(this, bmp, x, y);
             }
             lastKey = k; lastX = x; lastY = y;
@@ -71,15 +71,13 @@ namespace Pistache
         {
             if (TrancePhase(now) != 3) return;
             int step = (int)((now - TranceBackAt) / 55);
-            if (step < 4) DrawPuff(g, new[] { 1.0, 0.8, 0.5, 0.25 }[step], false, 0);
+            if (step < 4) DrawPuff(g, new[] { 1.0, 0.8, 0.5, 0.25 }[step], 0);
         }
         // a white cloud of little balls (her window: sprite pixels times scale)
-        void DrawPuff(Graphics g, double k, bool word, double rise)
+        void DrawPuff(Graphics g, double k, double rise)
         {
-            int[][] balls = { new[] { 0, 0, 7 }, new[] { -7, 3, 5 }, new[] { 7, 4, 5 }, new[] { -3, -6, 5 }, new[] { 5, -5, 4 } };
-            int cx = FX + 20, cy = FY + 26 - (int)rise;
             var L = new TranceArt.Layer(CW, CH);
-            foreach (var b in balls) TranceArt.Disc(L, cx + (int)Math.Round(b[0] * 1.3 * (0.6 + 0.4 * k)), cy + (int)Math.Round(b[1] * 1.3 * (0.6 + 0.4 * k)), Math.Max(1, (int)Math.Round(b[2] * 1.3 * k)), 0xFFFFFF, 0xC9C4D6);
+            TranceArt.Puff(L, FX + 20, FY + 26 - (int)rise, k);
             using (var bmp = L.ToBitmap())
             {
                 var im = g.InterpolationMode; var po = g.PixelOffsetMode;
@@ -87,7 +85,6 @@ namespace Pistache
                 g.DrawImage(bmp, new Rectangle(0, 0, CW * scale, CH * scale));
                 g.InterpolationMode = im; g.PixelOffsetMode = po;
             }
-            if (word) { int z = Math.Max(1, scale - 1), w = PixDraw.TextW("POUF") * z; PixDraw.Text(g, "POUF", cx * scale - w / 2, cy * scale - 3 * z, System.Drawing.Color.FromArgb(90, 86, 112), z); }
         }
         // her trance picture (step i of 16) with her hat, at x, y in pixels, z pixels per sprite pixel
         public void DrawTranceSelf(Graphics g, int x, int y, int z, int i)
@@ -102,6 +99,48 @@ namespace Pistache
                 g.DrawImage(Spr.HatSheet, new Rectangle(x + Spr.HatAt.X * z, y + (Spr.HatAt.Y - hr.Height + sh) * z, hr.Width * z, hr.Height * z), hr, GraphicsUnit.Pixel);
             }
         }
+    }
+
+    // the puff where she was in the middle of the ring, when it closes (the ring is already gone; she pops back home meanwhile).
+    // Click-through, never in captures (GrabScreen hides all her windows).
+    class PuffForm : Form
+    {
+        const int N = 40;                   // sprite pixels a side
+        int s, step = -1; long born; Timer timer;
+        public static void Pop(Point middle, int scale)
+        {
+            if (Program.Quitting) return;
+            try { var f = new PuffForm(middle, scale); f.Step(); f.Show(); Native.SetWindowPos(f.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); } catch { }
+        }
+        PuffForm(Point c, int scale)
+        {
+            s = Math.Max(1, scale);
+            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
+            Size = new Size(N * s, N * s); Location = new Point(c.X - N * s / 2, c.Y - N * s / 2);
+            born = Program.NowMs();
+            timer = new Timer(); timer.Interval = 15; timer.Tick += delegate { Step(); }; timer.Start();
+        }
+        protected override CreateParams CreateParams
+        {
+            get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_TOPMOST | Native.WS_EX_NOACTIVATE | 0x20; return cp; }
+        }
+        protected override bool ShowWithoutActivation { get { return true; } }
+        void Step()
+        {
+            int st = (int)((Program.NowMs() - born) / 60);
+            if (st >= TranceArt.PuffOut.Length) { timer.Stop(); Close(); return; }
+            if (st == step) return; step = st;
+            var L = new TranceArt.Layer(N, N); TranceArt.Puff(L, N / 2, N / 2 - (int)(st * 0.6), TranceArt.PuffOut[st]);
+            using (var small = L.ToBitmap())
+            using (var bmp = new Bitmap(N * s, N * s, PixelFormat.Format32bppArgb))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.DrawImage(small, new Rectangle(0, 0, N * s, N * s));
+                Native.Present(this, bmp, Left, Top);
+            }
+        }
+        protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); timer.Dispose(); base.OnFormClosed(e); }
     }
 
     // pixel drawing for the trance (same helpers as the boards): one int per sprite pixel, drawn z times bigger
@@ -169,6 +208,13 @@ namespace Pistache
                     double d = Math.Sqrt(x * x + y * y); if (d > r + 0.3) continue;
                     g.Set(cx + x, cy + y, line >= 0 && d > r - 0.8 ? line : fill);
                 }
+        }
+        // a white cloud of little balls (k: its size, 0 to 1), no word in it
+        public static readonly double[] PuffOut = { 0.55, 1.0, 0.85, 0.45 };
+        static readonly int[][] PuffBalls = { new[] { 0, 0, 7 }, new[] { -7, 3, 5 }, new[] { 7, 4, 5 }, new[] { -3, -6, 5 }, new[] { 5, -5, 4 } };
+        public static void Puff(Layer g, int cx, int cy, double k)
+        {
+            foreach (var b in PuffBalls) Disc(g, cx + (int)Math.Round(b[0] * 1.3 * (0.6 + 0.4 * k)), cy + (int)Math.Round(b[1] * 1.3 * (0.6 + 0.4 * k)), Math.Max(1, (int)Math.Round(b[2] * 1.3 * k)), 0xFFFFFF, 0xC9C4D6);
         }
         public static void RingLine(Layer g, int cx, int cy, double R, int c, bool dashed)
         {

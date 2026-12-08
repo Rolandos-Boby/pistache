@@ -317,7 +317,11 @@ namespace Pistache
             if (ring) Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);          // above everything
             else Native.SetWindowPos(Handle, frog.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);   // just behind the frog
         }
-        protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); timer.Dispose(); if (current == this) current = null; if (trance) { frog.TranceBack(); DevCursor = null; DevHover = -1; } base.OnFormClosed(e); }
+        protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); timer.Dispose(); if (current == this) current = null; if (trance)
+            {   // a puff where she was in the middle (if she had arrived), and she pops back home
+                if (Program.NowMs() - born >= 220) PuffForm.Pop(new Point(Left + gx0 + (ncx + 20) * s, Top + gy0 + (ncy + 24) * s), s);
+                frog.TranceBack(); DevCursor = null; DevHover = -1;
+            } base.OnFormClosed(e); }
 
         PointF Pos(int i, long now)
         {
