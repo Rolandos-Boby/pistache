@@ -8,6 +8,7 @@ Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 - Planche 10 faite (points 1 et 2 validés, menus « je te fais confiance »)
 - À faire une seule fois : connecter Claude Code (Réglages › Claude › « Me connecter », puis taper /login) pour que « Demander à Claude » réponde
 - À vérifier en vrai : « Demander à Claude » sur un vrai texte sélectionné, un lien, un fichier de l'Explorateur ; Remplacer ; outil Majuscules / minuscules
+- Proposé, en attente de ta réponse : « Me connecter » sans fenêtre noire (lancer `claude auth login --claudeai` caché : le navigateur s'ouvre, tu cliques Autoriser, Pistache dit « Connectée ! » ; vérifier avec `claude auth status --json` au lieu du fichier .credentials.json)
 - Pas fait (mis de côté) : la petite promo
 ## Fait en 0.21.0 : Demander à Claude, Dressing unique, Réglages en 6 onglets (planche 10)
 - ✅ **Demander à Claude** (Alt+Maj+Q, car Alt+Maj+A est déjà le rappel rapide) : elle devine ce que tu montres (texte sélectionné, lien, fichier choisi dans l'Explorateur, sinon une zone à capturer), dit ce qu'elle a compris au centre du cercle, puis tes demandes autour (Résumer, Corriger l'orthographe, Traduire en anglais, Expliquer simplement, Répondre poliment)
