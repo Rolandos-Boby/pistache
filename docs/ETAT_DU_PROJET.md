@@ -2,7 +2,7 @@
 
 Ce document résume tout ce qui existe, comment c'est construit, et comment reprendre le travail depuis un autre ordinateur (avec ou sans Claude Code). Il complète le [README](../README.md) (présentation pour les utilisateurs) et le [TODO](../TODO.md) (ce qui reste à faire et à rediscuter).
 
-Version actuelle : **0.21.0** (décembre 2026).
+Version actuelle : **0.22.0** (décembre 2026).
 
 ---
 
@@ -60,6 +60,7 @@ Version actuelle : **0.21.0** (décembre 2026).
 - Mes couleurs (2 fois Alt+Maj+C, ou menu « Couleurs » ; raccourci séparé optionnel) : les 6 dernières en gros carrés au-dessus de sa tête, clic = recopier.
 - Après une capture ou un texte : bulle de BD au-dessus d'elle (queue d'un seul trait) ; glissée, elle rétrécit vers sa bouche, et n'est mangée (jointe dans la dernière conversation Claude) que toute petite dans la bouche.
 - Menu sous la souris (Alt+Maj+Espace) : tous les outils en cercle autour du curseur (au-dessus d'elle : 6 + « Plus d'outils »).
+- Transe (Trance.cs, planches 11 à 13) : à l'ouverture d'un cercle sous la souris (`RadialMenu` avec `ring`), `FrogForm.TranceGo` (« ! » puis POUF dans sa propre fenêtre, qui devient transparente) et le cercle la dessine au milieu (`DrawTrance` : calques en pixels de sprite alignés sur elle, rayons `TranceArt.Background` qui tournent, étoiles, ombre, image `trance_0..15` + chapeau, langue vers la souris ou collée à l'outil survolé, flash d'arrivée) ; `OnFormClosed` → `TranceBack` (nuage qui se dissipe sur elle). Réglage `trance` (Réglages › Outils).
 - Molette sur elle : taille 1 à 5 ; forcée au-delà de 5 (3 crans en 0,7 s) : GiantForm (grenouille énorme dessinée en code, bave animée, roule à gauche), puis retour en taille 2 en roulant (rollTarget -720) et rire.
 - Bulles (ToolBubble, TalkBubble, RemindBubble) en pixel art via PixDraw (police de PixelBase, coins en escalier, queue intégrée), bord à sa couleur.
 - Rappels / Mes tâches (Organizer.cs) : Alt+Maj+A ou menu ; AgendaForm (pixel) ; Agenda.Due() vérifié chaque seconde ; toolMode "remind" (panneau « ! », sauts) ; rappels vus dans rappels-vus.txt.
@@ -113,6 +114,7 @@ Version actuelle : **0.21.0** (décembre 2026).
 | `src/Pet.cs` | Modèle Tamagotchi (jauges, pièces, objets, badges, croissance), sauvegardé dans `pet.ini`. |
 | `src/TamaUi.cs` | Couleurs (`Looks`), pommeau de douche, carnet de santé, boutique, fenêtre d'apparence / création. |
 | `src/Radial.cs` | Menus en arc (clic droit : soins / jeux ; clic gauche : outils) + panneau des jauges ; atelier d'animations (outil de dev). |
+| `src/Trance.cs` | Transe au milieu du cercle sous la souris : téléportation (« ! », POUF, retour), dessin en pixels (`TranceArt` : rayons, étoiles, ombre, langue). |
 | `src/Tools.cs` | Outils de travail : raccourcis globaux (`RegisterHotKey`), capture (`SelectForm`, `FlashForm`), pipette (`PickForm`, `PickTongue`, teinte de sa peau), OCR (`Ocr`), bulle et carrés de couleurs à côté d'elle (`ToolBubble`, `SwatchForm`). |
 | `src/Ui.cs` | Thème, contrôles « mignons », icône de notification (`Tray`), choix du chapeau. |
 | `src/TrayMenu.cs` | Menu pixel art de l'icône de notification et pause d'une heure (`PauseHour`). |
@@ -123,7 +125,7 @@ Version actuelle : **0.21.0** (décembre 2026).
 | `src/Services.cs` | Réglages (`settings.ini`), lancement avec Windows, raccourcis, connexion des hooks Claude, mises à jour. |
 | `setup/Setup.cs` | Installateur graphique (contient `Pistache.exe` en ressource). |
 | `assets/app.manifest` | Manifeste Windows des deux .exe (asInvoker + Windows 10/11 déclaré : pas d’Assistant Compatibilité des programmes). |
-| `art/gen3.js` | Génère toutes les images (corps, yeux, bouches, 133 images × 5 niveaux de rougeur), l'icône et `assets/manifest.json`. |
+| `art/gen3.js` | Génère toutes les images (corps, yeux, bouches, 167 images × 5 niveaux de rougeur, dont les 16 images de la transe `trance_N`), l'icône et `assets/manifest.json`. |
 | `art/extras.js` | Chapeaux et petites images (bulles, icônes, confettis…). |
 | `art/props.js` | Jouets et icônes du menu (trampoline, panier, pommeau, manette, canard, jauges…). |
 | `art/ages.js` | Les 9 âges : proportions et décorations (pattes, sourcils, barbes, mèche). `gen3.js` produit une planche par âge (`assets/stageN.png`). |
@@ -156,6 +158,7 @@ Données utilisateur : `%LOCALAPPDATA%\Pistache\` (`settings.ini`, `pet.ini`, `s
 - Variable `PISTACHE_DEVCMD` : joue des actions à des instants donnés, par ex. `PISTACHE_DEVCMD="tramp@1500;bounce@2500;radial@9000"`.
   Outils : `t_menu t_shot t_shotend t_ocr t_pick t_pickmove t_pickend t_swatch t_esc` (sélection et clic simulés).
   Actions : `water bed bed2 think intense done victory knock fail testfail testok listen voice sleep love laugh salto annoyed angry grumpy panic seasick battery music eat gulp fly hop drag gold shower ball balldrop ballfar tugsim tramp hoop bounce dunk bonk clean dirty sick hungry drop hang tongue idle`, plus `radial settings workshop shop carnet look`.
+  Transe : `t_trancecur` (cercle avec une souris inventée), `t_trancehov` (un outil survolé), `t_tranceclose` (fermer).
 - `PISTACHE_DEBUG=1` : journal des changements d'animation dans `debug.log`.
 - `PISTACHE_NO_AUTOCONNECT=1` : ne touche pas aux hooks Claude au démarrage.
 - Réglages › Atelier : toutes les animations, bulles, besoins, effets et âges, classés par catégories ; et n'importe quelle image.
@@ -185,8 +188,9 @@ Les Pistache installées proposent la mise à jour d'elles-mêmes (elles cherche
 - 0.9.1 : grand panier avec vraie physique, trampoline plus grand + saltos, chapeaux posés sur les yeux, jauges lisibles, cœurs.
 - 0.9.2 : elle va chercher la balle même très loin après quelques secondes ; ce document.
 - 0.9.3 : petite main au survol de Pistache et de ses jouets.
-- 0.20.0 : yeux « pupille de grenouille », sortie du lit quand Claude travaille la nuit, rappels en grande bulle (elle te montre du doigt), cercles dossiers / fichiers colorés selon le contenu (`ContentLook`), sablier-objet avec physique, police complétée, nouvelles fenêtres Textes tout prêts et Mon cercle d'outils (glisser-déposer), garde-robe (`Wardrobe.cs`) séparée de la boutique, outils Majuscules / minuscules et Convertir (`Convert.cs`, taux BCE via frankfurter mis en cache dans `taux.txt`).
+- 0.22.0 : Pistache en transe au milieu du cercle sous la souris (`Trance.cs`) : téléportation, yeux cosmiques, très grande bouche, mains jointes, rayons dorés qui tournent, langue qui suit la souris ; images `trance_N` dans `gen3.js` (tous les âges et toutes les couleurs) ; réglage « Pistache en transe ».
 - 0.21.0 : « Demander à Claude » (Alt+Maj+Q, `Ask.cs`, réponse dans une bulle avec Continuer / Copier / Remplacer, passe par Claude Code), Dressing unique (garde-robe + habits de la boutique), boutique réduite à Manger / Jouer / Soins, Réglages en 6 onglets dépliables, menu autour d'elle sans noms, menu pixel art de l'icône avec Pause 1 h (`TrayMenu.cs`).
+- 0.20.0 : yeux « pupille de grenouille », sortie du lit quand Claude travaille la nuit, rappels en grande bulle (elle te montre du doigt), cercles dossiers / fichiers colorés selon le contenu (`ContentLook`), sablier-objet avec physique, police complétée, nouvelles fenêtres Textes tout prêts et Mon cercle d'outils (glisser-déposer), garde-robe (`Wardrobe.cs`) séparée de la boutique, outils Majuscules / minuscules et Convertir (`Convert.cs`, taux BCE via frankfurter mis en cache dans `taux.txt`).
 - 0.19.0 : fichiers récents, dossier Captures, caractères spéciaux, minuteur sablier, textes tout prêts, cercle d'outils personnalisable, pense-bête, Mes tâches en bulle de BD (Quick.cs).
 - 0.18.2 : nouvelle fenêtre Mes tâches (saisie en français naturel avec aperçu, liste par jour, calendrier à la demande ; classe NlDate dans Organizer.cs).
 - 0.18.1 : désinstallation propre (accents, plus d’Assistant Compatibilité), installateur avec barre de progression qui se ferme seul, barre de progression pour GitHub, géante plus dure à déclencher, noms des dossiers visibles, menu autour de la souris qui se ferme au clic dehors.

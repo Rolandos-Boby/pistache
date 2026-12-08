@@ -122,6 +122,7 @@ namespace Pistache
                     {   // her tools
                         var c = NewCard(l, "Mon cercle d'outils", RadialMenu.RingIds(s).Length + " outils");
                         c.Rows.Add(Button("Outils affichés", "Clic gauche sur elle", "Choisir", delegate { ToolsRingForm.Open(frog); }));
+                        c.Rows.Add(Toggle("Pistache en transe", "Au milieu du cercle sous la souris", delegate { return s.Trance; }, delegate (bool v) { s.Trance = v; s.Save(); }));
                         c = NewCard(l, "Raccourcis", frog.HotCombos.Length + " raccourcis");
                         string[] names = { "Capture d'écran", "Pipette", "Texte de l'écran", "Mes couleurs", "Menu sous la souris", "Presse-papiers", "Rappel rapide", "Mes dossiers", "Fichiers récents", "Caractères", "Textes tout prêts", "Minuteur", "Demander à Claude" };
                         string[] groups = { "Écran", "Écrire", "Retrouver", "Temps" };

@@ -636,6 +636,9 @@ namespace Pistache
                 case "t_esc": if (ToolBusy) toolForm.Close(); break;
                 case "t_home": ResetPosition(); break;
                 case "t_ring": RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale); break;
+                case "t_trancecur": RadialMenu.CloseAll(); RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale); RadialMenu.DevCursor = new Point(115, 70); break;
+                case "t_trancehov": RadialMenu.CloseAll(); RadialMenu.ToggleRing(this, new Point(wa.X + 700, wa.Y + 500), scale); RadialMenu.DevHover = 2; break;
+                case "t_tranceclose": RadialMenu.CloseAll(); break;
                 case "t_pick2": PickKey(); break;
                 case "t_giant": StartGiant(); break;
                 case "t_remind": StartRemind(new AgItem { Text = "Sortir le linge", HasDue = true, Due = DateTime.Now }); break;

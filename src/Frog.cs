@@ -327,7 +327,7 @@ namespace Pistache
                 case "drop": platform = IntPtr.Zero; py -= 300; fallTopY = py; vy = 0; vx = 0; grounded = false; thrown = true; impactVy = 0; throwSpeed = 0; break;
                 case "hang": if (hangPhase == 0) StartHang(now); break;
                 case "tongue": if (tonguePhase == 0) StartTongue(Cursor.Position, false, now); break;
-                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": case "t_ring": case "t_pick2": case "t_drag": case "t_drag2": case "t_giant": case "t_remind": case "t_clip": case "t_folders": case "t_agenda": case "t_quick": case "t_files": case "t_chars": case "t_timering": case "t_snipdemo": case "t_snipset": case "t_ringset": case "t_timer": case "t_postit": case "t_ringall": case "t_agdemo": case "t_agtype": case "t_agpick": case "t_setup": case "t_tuto": case "t_note": case "t_link": case "t_convert": case "t_conv2": case "t_conv3": case "t_case": case "t_ask": case "t_askwait": case "t_askans": case "t_askrep": case "t_asklogin": case "t_asks": case "t_askcap": ToolDev(k); break;
+                case "t_menu": case "t_shot": case "t_ocr": case "t_shotend": case "t_pick": case "t_pickmove": case "t_pickend": case "t_swatch": case "t_esc": case "t_home": case "t_ring": case "t_pick2": case "t_drag": case "t_drag2": case "t_giant": case "t_remind": case "t_clip": case "t_folders": case "t_agenda": case "t_quick": case "t_files": case "t_chars": case "t_timering": case "t_snipdemo": case "t_snipset": case "t_ringset": case "t_timer": case "t_postit": case "t_ringall": case "t_agdemo": case "t_agtype": case "t_agpick": case "t_setup": case "t_tuto": case "t_note": case "t_link": case "t_convert": case "t_conv2": case "t_conv3": case "t_case": case "t_ask": case "t_askwait": case "t_askans": case "t_askrep": case "t_asklogin": case "t_asks": case "t_askcap": case "t_trancecur": case "t_trancehov": case "t_tranceclose": ToolDev(k); break;
                 case "idle": cryUntil = clapUntil = seasickUntil = panicUntil = angryUntil = grumpyUntil = laughUntil = joyUntil = doneUntil = danceUntil = happyUntil = 0; forceSleep = false; agitation = 0; redness = 0; cooling = false; break;
             }
         }
@@ -1555,6 +1555,7 @@ namespace Pistache
 
         void Render(long now, Point cur)
         {
+            if (RenderTranceAway(now)) return;      // in the middle of the tool ring (Trance.cs)
             int breath = (now / 900) % 2 == 0 ? 0 : 1;
             headphones = false;
             int jitter = (int)((now / 90) % 2);
@@ -1679,6 +1680,7 @@ namespace Pistache
                     break;
             }
             if (devFrameUntil > now) frame = devFrame;
+            if (TrancePhase(now) == 1) { frame = "alert"; overlays.Add(new KeyValuePair<string, Point>("bang", new Point(FX + 34, FY - 2))); }     // the ring opens: "!"
             if (mode == "sleep" && now - modeSince < 50) nextPeek = now + 8000;
 
             bool whiteOut = !IsCompanion && EvolveWhite(now);
@@ -1698,6 +1700,7 @@ namespace Pistache
 
             var key = new System.Text.StringBuilder(frame).Append('|').Append(scale).Append('|').Append(h0).Append(':').Append(fracQ).Append(':').Append(redQ)
                 .Append('|').Append((int)rot).Append('|').Append((int)(sqY * 60)).Append(',').Append((int)(sqX * 60)).Append(wallSide).Append(hat).Append(nameTag).Append(halo).Append(S.Tamagotchi ? PetData.Dirt * 2 + (PetData.Neglected ? 1 : 0) : 0).Append((int)(knockZoom * 100)).Append(whiteOut ? "W" + Spr.Stage : "").Append(PetData.Scarf).Append(PetData.Bow).Append(PetData.Outfit).Append(PetData.Mask).Append(NightCap ? "N" : "").Append(headphones ? "H" : "").Append(ToolKey(now));
+            key.Append(TranceKey(now));
             foreach (var o in overlays) key.Append(o.Key).Append(o.Value.X).Append(',').Append(o.Value.Y).Append(';');
             foreach (var p in parts) key.Append(p.Kind).Append((int)p.X).Append(',').Append((int)p.Y).Append(';');
             string k = key.ToString();
@@ -1752,6 +1755,7 @@ namespace Pistache
                 foreach (var o in overlays) DrawOverlay(g, o.Key, o.Value.X, o.Value.Y);
                 foreach (var p in parts) DrawOverlay(g, p.Kind == "dropf" ? "drop" : p.Kind, (int)p.X, (int)p.Y);
                 ToolDraw(g, now);
+                DrawTranceBack(g, now);
                 if (nameTag) DrawNameTag(g);
                 Native.Present(this, bmp, x, y);
             }

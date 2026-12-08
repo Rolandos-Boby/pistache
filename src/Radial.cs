@@ -105,6 +105,10 @@ namespace Pistache
         string level = "root";
         bool dirty = true, settled;
         string centerText;                  // Demander à Claude: what she understood, in the middle of the ring
+        bool trance;                        // rings around the mouse: she came to the middle, in her trance (Trance.cs)
+        long lastAnim; Point lastCur; float ringR;
+        TranceArt.Layer back, front; int gx0, gy0, ncx, ncy;      // sprite-pixel layers, aligned on her pixels (ncx, ncy: her top left)
+        public static Point? DevCursor; public static int DevHover = -1;     // smoke tests: a pretend mouse (offset from the middle)
 
         public RadialMenu(FrogForm f, Point headScreen, int scale, string start) : this(f, headScreen, scale, start, false, start) { }
         public RadialMenu(FrogForm f, Point headScreen, int scale, string start, bool around) : this(f, headScreen, scale, start, around, start) { }
@@ -128,6 +132,14 @@ namespace Pistache
                 Location = new Point(Math.Max(wa.Left, Math.Min(wa.Right - arcW, headScreen.X - arcW / 2)), Math.Max(wa.Top, Math.Min(wa.Bottom - arcW, headScreen.Y - arcW / 2)));
             }
             panel = panelW > 0 ? new Rectangle(panelLeft ? 2 : arcW - 2, h - panelH - pad, panelW - 2, panelH) : Rectangle.Empty;
+            trance = ring && frog.CanTrance();
+            if (trance)
+            {
+                int fx0 = (int)Math.Round(center.X) - 20 * s, fy0 = (int)Math.Round(center.Y) - 20 * s;
+                ncx = fx0 / s + 1; ncy = fy0 / s + 1; gx0 = fx0 - ncx * s; gy0 = fy0 - ncy * s;
+                back = new TranceArt.Layer((Width - gx0) / s + 1, (Height - gy0) / s + 1); front = new TranceArt.Layer(back.W, back.H);
+                frog.TranceGo();
+            }
             Build(start);
             born = Program.NowMs();
             timer = new Timer(); timer.Interval = 15; timer.Tick += delegate { Step(); }; timer.Start();
@@ -267,7 +279,9 @@ namespace Pistache
                 bool names = false; foreach (var b0 in btns) if (b0.Name) names = true;      // the names (up to ~120 px wide) must not touch each other
                 float rr = (float)Math.Max(34 * s, (names ? 124 : 2.3 * r + 3 * s) / (2 * Math.Sin(Math.PI / Math.Max(2, n))));
                 if (lvl == "ask") rr = Math.Max(rr, 150);              // room for what she understood, in the middle
+                if (trance) rr = Math.Max(rr, 44 * s);                 // room for her, and for the name under her
                 rr = Math.Min(rr, names ? center.X - r - 2 * s - 28 : center.X - r * 1.25f);
+                ringR = rr;
                 for (int i = 0; i < n; i++) { double a = -Math.PI / 2 + 2 * Math.PI * i / n; btns[i].Target = new PointF(center.X + (float)(Math.Cos(a) * rr), center.Y + (float)(Math.Sin(a) * rr)); }
                 openAt = Program.NowMs(); hover = -1; dirty = true; settled = false; return;
             }
@@ -303,7 +317,7 @@ namespace Pistache
             if (ring) Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);          // above everything
             else Native.SetWindowPos(Handle, frog.Handle, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);   // just behind the frog
         }
-        protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); timer.Dispose(); if (current == this) current = null; base.OnFormClosed(e); }
+        protected override void OnFormClosed(FormClosedEventArgs e) { timer.Stop(); timer.Dispose(); if (current == this) current = null; if (trance) { frog.TranceBack(); DevCursor = null; DevHover = -1; } base.OnFormClosed(e); }
 
         PointF Pos(int i, long now)
         {
@@ -340,6 +354,12 @@ namespace Pistache
             if (now - openAt < 450) dirty = true;
             else if (!settled) { settled = true; dirty = true; }        // always one last frame, fully open (even if a tick was late)
             if (level == "root" && now % 1000 < 20) dirty = true;      // keep the needs panel fresh
+            if (trance)
+            {   // she floats, the rays turn, her tongue follows the mouse
+                if (DevHover >= 0 && DevHover < btns.Count) hover = DevHover;
+                Point cp = Cursor.Position;
+                if (now - lastAnim >= 66 || (cp != lastCur && now - lastAnim >= 30)) { dirty = true; lastAnim = now; lastCur = cp; }
+            }
             if (!dirty && hover == lastHover) return;
             dirty = false; lastHover = hover;
             using (var bmp = new Bitmap(Width, Height, PixelFormat.Format32bppArgb))
@@ -347,6 +367,7 @@ namespace Pistache
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 if (!panel.IsEmpty) DrawPanel(g, now);
+                if (trance) DrawTrance(g, now, false);
                 for (int i = 0; i < btns.Count; i++)
                 {
                     var p = Pos(i, now);
@@ -394,6 +415,7 @@ namespace Pistache
                         { g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.DrawString(btns[i].Count > 99 ? "99" : btns[i].Count.ToString(), f, Brushes.White, new RectangleF(cx - cr, cy - cr, cr * 2, cr * 2), sf); }
                     }
                 }
+                if (trance) DrawTrance(g, now, true);
                 if (now - openAt > 200)
                     for (int i = 0; i < btns.Count; i++) if (btns[i].Name && btns[i].Label != null) DrawName(g, Pos(i, now), btns[i].Label, btns[i].Two);
                 if (centerText != null) DrawCenter(g, centerText, now);
@@ -488,21 +510,73 @@ namespace Pistache
             float k = (float)Math.Max(0, Math.Min(1, (now - openAt) / 180.0)); if (k <= 0) return;
             var old = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias;
             float cr = r * 0.95f * k;
-            using (var b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, center.X - cr + s * 0.5f, center.Y - cr + s, cr * 2, cr * 2);
-            using (var b = new SolidBrush(Color.FromArgb(252, 237, 230))) g.FillEllipse(b, center.X - cr, center.Y - cr, cr * 2, cr * 2);
-            using (var pen = new Pen(Color.FromArgb(217, 119, 87), Math.Max(2f, s * 0.6f))) g.DrawEllipse(pen, center.X - cr, center.Y - cr, cr * 2, cr * 2);
+            if (!trance)
+            {
+                using (var b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillEllipse(b, center.X - cr + s * 0.5f, center.Y - cr + s, cr * 2, cr * 2);
+                using (var b = new SolidBrush(Color.FromArgb(252, 237, 230))) g.FillEllipse(b, center.X - cr, center.Y - cr, cr * 2, cr * 2);
+                using (var pen = new Pen(Color.FromArgb(217, 119, 87), Math.Max(2f, s * 0.6f))) g.DrawEllipse(pen, center.X - cr, center.Y - cr, cr * 2, cr * 2);
+            }
             g.SmoothingMode = SmoothingMode.None;
             int iz = Math.Max(2, s - 1); var isz = PixDraw.SpriteSize(frog, "btn_claude");
-            if (k > 0.6f) PixDraw.Sprite(g, frog, "btn_claude", (int)(center.X - isz.Width * iz / 2f), (int)(center.Y - isz.Height * iz / 2f), iz);
+            if (k > 0.6f && !trance) PixDraw.Sprite(g, frog, "btn_claude", (int)(center.X - isz.Width * iz / 2f), (int)(center.Y - isz.Height * iz / 2f), iz);
             if (k >= 1)
             {
                 int z = 2; string t = PixDraw.Fit(text, 84); int wu = PixDraw.TextW(t) + 10, w = wu * z, h = 13 * z;
-                int x = (int)(center.X - w / 2f), y = (int)(center.Y + r + 3 * s);
+                int x = (int)(center.X - w / 2f), y = trance ? (int)Math.Min(Height - h - 2, center.Y + 22 * s) : (int)(center.Y + r + 3 * s);
                 using (var b = new SolidBrush(Color.FromArgb(78, 154, 60))) PixDraw.Steps(g, b, x, y, wu, 13, z);
                 using (var b = new SolidBrush(Color.FromArgb(233, 245, 220))) PixDraw.Steps(g, b, x + z, y + z, wu - 2, 11, z);
                 PixDraw.Text(g, t, x + 5 * z, y + 2 * z, Color.FromArgb(47, 107, 58), z);
             }
             g.SmoothingMode = old;
+        }
+        // the trance (Trance.cs): golden rays, little stars and her shadow behind her, then her; over the tools: her tongue, and the flash
+        // of her arrival. Everything in sprite pixels, s times bigger, on her own pixel grid.
+        void DrawTrance(Graphics g, long now, bool top)
+        {
+            long el = now - born; int t = (int)(el / 133);
+            int dy = (int)Math.Round(1.2 * Math.Sin(2 * Math.PI * (t % 24) / 24.0));     // she floats up and down, very softly
+            int bcx = ncx + 20, bcy = ncy + 18;                                           // the middle of her: the rays turn around it
+            bool here = el >= 220;                                                        // she appears under the flash
+            var L = top ? front : back; L.Clear();
+            if (!top)
+            {
+                if (el >= 200) { double k = Math.Min(1, (el - 200) / 220.0); k = 1 - (1 - k) * (1 - k); TranceArt.Background(L, bcx, bcy, el, Math.Max(6, (int)Math.Round(40 * k))); }
+                if (el >= 320) TranceArt.Twinkles(L, bcx, bcy, t);
+                if (here) TranceArt.Shadow(L, ncx + 20, ncy + 41, 12 + dy, 2);
+            }
+            else
+            {
+                if (here && el >= 380)
+                {   // her tongue: stuck on the tool under the mouse, else on the mouse itself
+                    double mx = ncx + 20, my = ncy + 25 + dy, tx = 0, ty = 0; bool show = false;
+                    if (hover >= 0 && !btns[hover].Off)
+                    {
+                        var p = Pos(hover, now); double bx = (p.X - gx0) / (double)s, by = (p.Y - gy0) / (double)s;
+                        double d = Math.Sqrt((bx - mx) * (bx - mx) + (by - my) * (by - my)), rad = r * 1.12 / s;
+                        if (d > rad + 6) { double k = (d - rad) / d; tx = mx + (bx - mx) * k; ty = my + (by - my) * k; show = true; }
+                    }
+                    else
+                    {
+                        Point c = DevCursor.HasValue ? new Point((int)center.X + DevCursor.Value.X, (int)center.Y + DevCursor.Value.Y) : PointToClient(Cursor.Position);
+                        double cx2 = (c.X - gx0) / (double)s, cy2 = (c.Y - gy0) / (double)s, d = Math.Sqrt((cx2 - mx) * (cx2 - mx) + (cy2 - my) * (cy2 - my)), max = (ringR + r) / s;
+                        if (d > 18) { double k = Math.Min(1, max / d); tx = mx + (cx2 - mx) * k; ty = my + (cy2 - my) * k; show = true; }
+                    }
+                    if (show) TranceArt.Tongue(L, mx, my, tx, ty);
+                }
+                if (el >= 50 && el < 160) TranceArt.Star(L, bcx, bcy, (int)Math.Min(3, 1 + (el - 50) / 35), 0xFFE27A, 0xFFFFFF);
+                if (el >= 140 && el < 330)
+                {   // the flash: a white light, a big white star, a ring of light going out
+                    double f = (el - 140) / 190.0;
+                    if (f < 0.6) TranceArt.Glow(L, bcx, bcy, 16, 0xFFFBE6, 0.5);
+                    if (f < 0.75) TranceArt.Star(L, bcx, bcy, Math.Max(2, (int)Math.Round(9 * (1 - f))), 0xFFFFFF, 0xFFFFFF);
+                    TranceArt.RingLine(L, bcx, bcy, 10 + 22 * f, 0xFFFFFF, true);
+                }
+            }
+            var im = g.InterpolationMode; var po = g.PixelOffsetMode;
+            g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (var bmp = L.ToBitmap()) g.DrawImage(bmp, new Rectangle(gx0, gy0, L.W * s, L.H * s));
+            if (!top && here) frog.DrawTranceSelf(g, gx0 + ncx * s, gy0 + (ncy + dy) * s, s, (int)(el / 267));
+            g.InterpolationMode = im; g.PixelOffsetMode = po;
         }
         // the name of the hovered tool, between her head and the arc
         void DrawLabel(Graphics g, string text)
@@ -511,7 +585,7 @@ namespace Pistache
             using (var f = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
             {
                 var sz = g.MeasureString(text, f);
-                float w = sz.Width + 16, h = 24, x = center.X - w / 2, y = ring ? center.Y - h / 2 : center.Y - R * 0.5f - h / 2;
+                float w = sz.Width + 16, h = 24, x = center.X - w / 2, y = ring ? (trance ? Math.Min(Height - h - 2, center.Y + 22 * s) : center.Y - h / 2) : center.Y - R * 0.5f - h / 2;
                 x = Math.Max(2, Math.Min(Width - w - 2, x));
                 using (var path = Theme.Round(new RectangleF(x, y, w, h), 10))
                 {

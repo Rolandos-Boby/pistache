@@ -19,7 +19,7 @@ namespace Pistache
     {
         public int Scale = 3;
         public int X;
-        public bool Enabled = true, Listen = true, Tongue = true, Flies = true, AutoUpdate = true, AutoConnect = true, Seasonal = true, Dance = true, HideFullscreen = true, Tamagotchi = true;
+        public bool Enabled = true, Listen = true, Tongue = true, Flies = true, AutoUpdate = true, AutoConnect = true, Seasonal = true, Dance = true, HideFullscreen = true, Tamagotchi = true, Trance = true;
         public int SleepAfter = 30, FliesEaten, FilesEaten;
         public string Hat = "auto";
         public string Repo = "Rolandos-Boby/pistache";
@@ -49,6 +49,7 @@ namespace Pistache
                         case "enabled": s.Enabled = v == "1"; break;
                         case "listen": s.Listen = v == "1"; break;
                         case "tongue": s.Tongue = v == "1"; break;
+                        case "trance": s.Trance = v != "0"; break;
                         case "flies": s.Flies = v == "1"; break;
                         case "autoUpdate": s.AutoUpdate = v == "1"; break;
                         case "autoConnect": s.AutoConnect = v == "1"; break;
@@ -117,6 +118,7 @@ namespace Pistache
                 sb.Append("enabled=").Append(Enabled ? 1 : 0).Append("\r\n");
                 sb.Append("listen=").Append(Listen ? 1 : 0).Append("\r\n");
                 sb.Append("tongue=").Append(Tongue ? 1 : 0).Append("\r\n");
+                sb.Append("trance=").Append(Trance ? 1 : 0).Append("\r\n");
                 sb.Append("flies=").Append(Flies ? 1 : 0).Append("\r\n");
                 sb.Append("autoUpdate=").Append(AutoUpdate ? 1 : 0).Append("\r\n");
                 sb.Append("autoConnect=").Append(AutoConnect ? 1 : 0).Append("\r\n");

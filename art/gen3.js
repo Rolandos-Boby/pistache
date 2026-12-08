@@ -62,6 +62,7 @@ function body(){
 
 // eye: look=[dx,dy] in -1..1 ; lid: none|half|closed|angry|tired|happy|scared|wide|squint
 function eye(g,cx,cy,side,lid,look){
+  if(EYE_HOOK) return EYE_HOOK(g,cx,cy,side,lid,look);
   const R=P.eyeR, x0=Math.floor(cx-R-1),x1=Math.ceil(cx+R+1),y0=Math.floor(cy-R-1),y1=Math.ceil(cy+R+1);
   const inE=(x,y)=>Math.hypot(x+0.5-cx,y+0.5-cy)<=R;
   if(lid==='laugh'){ const bx=Math.floor(cx), by=Math.floor(cy); const pts=[[-2,-2],[-1,-1],[0,0],[-1,1],[-2,2],[-1,-2],[0,-1],[1,0],[0,1],[-1,2]]; for(const [a,b] of pts){ const x=bx+(side<0? a : -a-1)+ (side<0?0:0), y=by+b; g[y][x]='o'; } g[by+3][bx+(side<0?-3:2)]='B'; g[by+4][bx+(side<0?-3:2)]='b'; return; }
@@ -196,6 +197,63 @@ const OVER={
 const overGrid=(rows)=>{const h=rows.length,w=Math.max(...rows.map(r=>r.length));return Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>{const c=rows[y][x]; return !c||c==='.'?'':PAL[c];}));};
 
 // ---------- build all frames ----------
+// ---- the trance of the tool ring around the mouse (validated boards 11 to 13): she comes to the middle of the ring with her eyes
+// a quarter bigger and a starry night inside them (16 steps: the little stars drift and twinkle, each on its own), a very wide open mouth,
+// and praying hands under it; the forearms melt into her body (dark green edge on her, black only outside)
+let EYE_HOOK=null;
+const TWK=['FFFFFF','FFFFFF','DCE8FF','A9C4FF','','A9C4FF','DCE8FF','FFFFFF'], TRANCE_N=16;
+function cosmicEye(t){ return function(g,cx,cy,side){
+  const R=P.eyeR, inE=(x,y)=>Math.hypot(x+0.5-cx,y+0.5-cy)<=R;
+  const inside=(x,y)=>inE(x,y)&&inE(x+1,y)&&inE(x-1,y)&&inE(x,y+1)&&inE(x,y-1);
+  for(let y=Math.floor(cy-R-1);y<=Math.ceil(cy+R+1);y++)for(let x=Math.floor(cx-R-1);x<=Math.ceil(cx+R+1);x++){
+    if(!g[y]||x<0||x>=W||!inE(x,y)) continue;
+    if(!inside(x,y)){ g[y][x]='o'; continue; }
+    const dy=y+0.5-cy; g[y][x]= dy<-R*0.3?'141A44':dy<R*0.35?'262A6E':'43338E';
+  }
+  const put=(px,py,c)=>{ const x=Math.floor(px),y=Math.floor(py); if(g[y]&&inside(x,y)) g[y][x]=c; };
+  for(let i=0;i<8;i++){ const r=0.25+((i*37+(side>0?11:0))%10)/13, a0=i*2.4+(side>0?1:0), ph=(i*3+(side>0?2:0))%8;
+    const a=a0+0.35*Math.sin(2*Math.PI*t/TRANCE_N+i), c=TWK[(t+ph)%8];
+    if(c) put(cx+Math.cos(a)*r*(R-1.2), cy+Math.sin(a)*r*(R-1.2), c); }
+  put(cx-R*0.5,cy-R*0.55,'FFFFFF'); put(cx-R*0.5+1,cy-R*0.55,'FFFFFF'); put(cx-R*0.5,cy-R*0.55+1,'DCE8FF');   // the shine of the eye
+};}
+// on a finished frame (colours): a very wide open mouth, less deep than gape so the hands fit under it
+function wideMouth(f){
+  const top=P.mouthY, w=Math.min(22,(P.mouthW+6)&~1), d=P.mouthW>=14?6:5, M='422B40', set2=(x,y,c)=>{ if(f[y]&&x>=0&&x<W) f[y][x]=c; };
+  for(let x=CX-w/2;x<CX+w/2;x++) set2(x,top,M);
+  let hb=0;
+  for(let i=1;i<=d;i++){ const hw=Math.max(1,Math.round(w/2*Math.sqrt(1-Math.pow(i/(d+1),2)))), a=CX-hw, b=CX+hw-1;
+    for(let x=a;x<=b;x++) set2(x,top+i,i>d-2?'EC7C86':'5A2438'); set2(a-1,top+i,M); set2(b+1,top+i,M); hb=hw; }
+  for(let x=CX-hb;x<CX+hb;x++) set2(x,top+d+1,M);
+  set2(CX-w/2+1,top+1,'F4F4EE'); set2(CX+w/2-2,top+1,'F4F4EE');
+}
+const HANDS_T=['..oo.oo..','.ohhoggo.','.ohhoggo.','.ohhoggo.','.ohhoggo.','oohhoggoo','ohhhogggo','ohhhogggo','.ooooooo.'];
+function prayHands(f,edge){
+  const top=P.mouthY+7, ay=Math.round(P.by+P.bh/2-2), ox=Math.round(P.bw/2-3), K=PAL.o;
+  const on=(x,y)=>!!(f[y]&&f[y][x]&&f[y][x]!==K);            // on her body (not the outline, not outside)
+  const A=Array.from({length:H},()=>Array(W).fill(''));
+  for(const s of [-1,1]){ const x0=CX+s*ox, x1=CX+s*5, n=Math.abs(x1-x0)*2;
+    for(let i=0;i<=n;i++){ const x=Math.round(x0+(x1-x0)*i/n); for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]) if(A[ay+dy]) A[ay+dy][x+dx]=PAL.g; } }
+  const O=A.map(r=>r.slice());
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(A[y][x]){ if(!A[y-1]||!A[y-1][x]) O[y][x]=PAL.h; else if(!A[y+1]||!A[y+1][x]) O[y][x]=PAL.d; continue; }
+    if([[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>A[y+b]&&A[y+b][x+a])) O[y][x]= on(x,y) ? edge : K;
+  }
+  O.forEach((r,y)=>r.forEach((v,x)=>{ if(v) f[y][x]=v; }));
+  const pal={o:K,h:PAL.h,g:PAL.g};
+  HANDS_T.forEach((r,y)=>[...r].forEach((c,x)=>{ if(c!=='.'&&f[top+y]) f[top+y][CX-4+x]=pal[c]; }));
+  for(const x of [CX-4,CX+4]) for(const y of [ay-1,ay]) if(f[y]&&f[y][x]===K&&y>=top) f[y][x]=edge;      // the forearms flow into the hands
+}
+function tranceFrames(){
+  const out={}, P0=P, B0=BASE, arms=!P0.noArms;
+  P=Object.assign({},P0,{noArms:true,er:P0.er*1.25,eyeR:P0.eyeR*1.25,ex:P0.ex+0.3,ey:P0.ey-1}); BASE=body();
+  for(let t=0;t<TRANCE_N;t++){
+    EYE_HOOK=cosmicEye(t); const f=frame({mouth:'none',blush:'K'}); EYE_HOOK=null;
+    wideMouth(f); if(arms) prayHands(f,PAL.d);
+    f.shift=Math.floor(P.ey-P.er)-Math.floor(P0.ey-P0.er);      // the hat sits higher on the bigger eyes
+    out['trance_'+t]=f;
+  }
+  P=P0; BASE=B0; return out;
+}
 function buildFrames(){
 const frames={};
 const dirs=[-1,0,1];
@@ -241,6 +299,7 @@ for(const [k,spec] of [['point',{lid:'sparkle',mouth:'grin',blush:'K'}],['points
 
 // validated expressions (board G) and Tamagotchi faces
 Object.assign(frames, EXPR.make(frame, P, mix));
+Object.assign(frames, tranceFrames());
 return frames;
 }
 const frames=buildFrames();

@@ -4,15 +4,21 @@ Liste vivante des idées validées, des réglages à affiner et des sujets à re
 Légende : ✅ fait · 🚧 en cours · ⏳ à faire · 💭 à rediscuter
 
 ## ⏸️ Où reprendre (mis à jour le 8 décembre 2026)
-- Dernière version publiée : **0.21.0** (tout est sur GitHub)
+- Dernière version publiée : **0.22.0** (tout est sur GitHub)
 - Planche 10 faite (points 1 et 2 validés, menus « je te fais confiance »)
 - À faire une seule fois : connecter Claude Code (Réglages › Claude › « Me connecter », puis taper /login) pour que « Demander à Claude » réponde
 - À vérifier en vrai : « Demander à Claude » sur un vrai texte sélectionné, un lien, un fichier de l'Explorateur ; Remplacer ; outil Majuscules / minuscules
 - Proposé, en attente de ta réponse : « Me connecter » sans fenêtre noire (lancer `claude auth login --claudeai` caché : le navigateur s'ouvre, tu cliques Autoriser, Pistache dit « Connectée ! » ; vérifier avec `claude auth status --json` au lieu du fichier .credentials.json)
-- Planche 11 : validé l'arrivée en **téléportation** (flash de lumière), les **rayons dorés en étoile** derrière elle (qui doivent tourner, avec des petites étoiles qui scintillent) et la **langue qui suit la souris** ; pas validé : les grands yeux blancs (trop loin de son style)
-- Planche 12 : validé le **fond aux rayons qui tournent** avec les petites étoiles, les **yeux cosmiques** (à grossir), la **très grande bouche**, les **mains jointes en prière** (à redessiner), un **flottement très doux** ; pas aimé : les autres bras (section 4)
-- En attente de ta réponse : **planche 13** (`proposals/propositions13.html`) : yeux cosmiques un quart ou un tiers plus gros avec des étoiles qui bougent dedans (nuit étoilée, nébuleuse, avec sa pupille, éclipse), mains jointes redessinées (en pointe 🙏 devant le bas de la bouche, bras d'un trait, juste les mains, qui brillent, plus haut ; ou bouche plus large avec les mains dessous), flottement (haut et bas, en rond, de temps en temps)
+- Planches 11 à 13 : la transe est validée et faite en 0.22.0 (à regarder en vrai : Alt+Maj+Espace, puis survoler les outils)
 - Pas fait (mis de côté) : la petite promo
+## Fait en 0.22.0 : Pistache en transe au milieu du cercle (planches 11 à 13)
+- ✅ Quand un cercle s'ouvre sous la souris (Alt+Maj+Espace, Demander à Claude, Dossiers, Fichiers, Caractères, Textes, Minuteur…), elle se **téléporte** au milieu : « ! » à sa place, nuage POUF, petite étoile puis flash de lumière avec une onde au centre
+- ✅ Sa transe : **yeux un quart plus gros**, intérieur **nuit étoilée** (bleu nuit, petites étoiles qui bougent à peine et scintillent chacune à son tour), **très grande bouche**, **mains jointes** sous la bouche, bras fondus dans le corps (bord vert foncé, plus de trait noir sur elle)
+- ✅ Derrière elle : les **rayons dorés en étoile qui tournent** et des **petites étoiles qui scintillent** ; elle **flotte** tout doucement de haut en bas avec sa petite ombre
+- ✅ Sa **langue suit la souris** et se **colle à l'outil** survolé ; le nom de l'outil (et ce qu'elle a compris pour Demander à Claude) s'affiche sous elle
+- ✅ Le cercle se ferme (clic sur un outil, Échap, clic ailleurs) : elle **revient à sa place** aussi vite, dans un petit nuage ; les captures d'écran ne la montrent jamais
+- ✅ Garde ses couleurs (peau, taches, ventre), son âge et son chapeau ; le têtard n'a pas de bras, donc pas de mains jointes
+- ✅ Réglages › Outils › Mon cercle d'outils : « Pistache en transe » (activé par défaut) pour l'arrêter
 ## Fait en 0.21.0 : Demander à Claude, Dressing unique, Réglages en 6 onglets (planche 10)
 - ✅ **Demander à Claude** (Alt+Maj+Q, car Alt+Maj+A est déjà le rappel rapide) : elle devine ce que tu montres (texte sélectionné, lien, fichier choisi dans l'Explorateur, sinon une zone à capturer), dit ce qu'elle a compris au centre du cercle, puis tes demandes autour (Résumer, Corriger l'orthographe, Traduire en anglais, Expliquer simplement, Répondre poliment)
 - ✅ Réponse dans une grande bulle : « Continuer avec Claude » en grand (on continue dans la bulle, même conversation), Copier, Remplacer (ou Coller), « ou dans l'appli Claude » en petit ; elle réfléchit pendant que Claude travaille
